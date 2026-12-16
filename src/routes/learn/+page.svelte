@@ -3,11 +3,11 @@
 	import { TONES } from '$lib/learn/tones';
 	import { onMount } from 'svelte';
 
-	type Progress = { done: string[]; xp: number; streak: number; todayXp: number; next: string | null };
+	type Progress = { done: string[]; xp: number; streak: number; todayXp: number; next: string | null; pieces: number };
 	let { data }: { data: { progress: Progress | null } } = $props();
 
 	const GOAL = 30;
-	const progress = $derived(data.progress ?? { done: [], xp: 0, streak: 0, todayXp: 0, next: LESSONS[0]?.id ?? null });
+	const progress = $derived(data.progress ?? { done: [], xp: 0, streak: 0, todayXp: 0, next: LESSONS[0]?.id ?? null, pieces: 0 });
 	const done = $derived(new Set(progress.done));
 	const total = LESSONS.length;
 	// Zigzag like a trail: 0, right, 0, left.
@@ -28,7 +28,7 @@
 <main class="learn">
 	<header class="learn-top">
 		<div class="titles">
-			<p class="kicker">Creator course · {progress.done.length} of {total}</p>
+			<p class="kicker">Content quests · {progress.done.length} of {total}</p>
 			<h1>Learn</h1>
 		</div>
 		<div class="stats" aria-label="Progress">
@@ -57,10 +57,20 @@
 		</div>
 	</div>
 
+	<a class="card bank-link" href="/learn/bank">
+		<div>
+			<p class="guide-title">Content bank</p>
+			<p class="small muted">{progress.pieces} {progress.pieces === 1 ? 'piece' : 'pieces'} ready to film or post</p>
+		</div>
+		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+			<path d="M7 4l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+		</svg>
+	</a>
+
 	{#each COURSE as section, si (section.id)}
 		<section class="course-section">
 			<div class="band" style:--tone={TONES[section.units[0].tone].fill} style:--tone-edge={TONES[section.units[0].tone].edge}>
-				<p class="band-kicker">Section {si + 1}</p>
+				<p class="band-kicker">Part {si + 1}</p>
 				<h2>{section.title}</h2>
 				<p class="band-sub">{section.subtitle}</p>
 			</div>
@@ -102,7 +112,7 @@
 										{/if}
 									</a>
 								{/if}
-								<span class="stop-label" class:muted={s === 'locked'}>{lesson.title}</span>
+								<span class="stop-label" class:muted={s === 'locked'}>{lesson.title}<span class="stop-model">{lesson.model}</span></span>
 							</li>
 						{/each}
 					</ol>
@@ -179,7 +189,10 @@
 	.node:active { transform: translateY(4px); border-bottom-width: 2px; }
 	.node:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
 	.node.is-locked { background: var(--fill); color: var(--muted); border-bottom-color: var(--line); }
-	.stop-label { font-size: 13px; line-height: 1.25; text-align: center; font-weight: 500; }
+	.stop-label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.25; text-align: center; font-weight: 600; }
+	.stop-model { font-size: 12px; font-weight: 400; color: var(--muted); }
+	.bank-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; text-decoration: none; color: var(--muted); }
+	.bank-link .guide-title { color: var(--ink); }
 	.bubble {
 		position: absolute;
 		top: -34px;

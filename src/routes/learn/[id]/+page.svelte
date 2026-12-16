@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { findLesson, graded, lessonXp, type Step } from '$lib/learn/course';
+	import { assemble, findLesson, graded, lessonXp, slotsOf, type Step } from '$lib/learn/course';
+	import { scriptReader } from '$lib/script-reader';
 	import { seededShuffle, TONES } from '$lib/learn/tones';
 
 	let { data } = $props();
@@ -18,7 +19,10 @@
 
 	// Per-step answer state, reset on every step.
 	let picked = $state<number | null>(null);
-	let written = $state('');
+	// What you write survives across steps and lands in the finished piece. Prefilled from your last run.
+	// svelte-ignore state_referenced_locally
+	let answers = $state<Record<string, string>>({ ...data.drafts });
+	let copied = $state(false);
 	let order = $state<string[]>([]);
 	let matched = $state<string[]>([]);
 	let left = $state<string | null>(null);
@@ -41,14 +45,14 @@
 	const ready = $derived.by(() => {
 		if (step.kind === 'choice') return picked !== null;
 		if (step.kind === 'order') return order.length === step.items.length;
-		if (step.kind === 'write') return written.trim().length > 0;
+		if (step.kind === 'write') return (answers[step.slot] ?? '').trim().length > 0;
 		if (step.kind === 'match') return matched.length === step.pairs.length;
 		return true;
 	});
 
 	function reset() {
 		picked = null;
-		written = '';
+		copied = false;
 		order = [];
 		matched = [];
 		left = null;
@@ -60,7 +64,7 @@
 	function check() {
 		if (!ready) return;
 		const s = step;
-		if (s.kind === 'learn' || s.kind === 'mission') return next();
+		if (s.kind === 'learn' || s.kind === 'mission' || s.kind === 'ship') return next();
 		if (s.kind === 'choice') {
 			const ok = picked === s.answer;
 			if (ok) right++;
@@ -73,7 +77,8 @@
 			if (!slipped) right++;
 			checked = { ok: !slipped, title: slipped ? 'All matched, with a slip.' : 'All matched.', body: '' };
 		} else if (s.kind === 'write') {
-			checked = { ok: true, title: 'One way to say it', body: s.example };
+			const same = answers[s.slot].trim() === s.example.trim();
+			checked = { ok: true, title: 'In your piece.', body: same ? '' : `Another way to say it: ${s.example}` };
 		}
 	}
 
@@ -109,6 +114,17 @@
 		return step.kind === 'match' && step.pairs.some((p) => p[1] === value && matched.includes(p[0]));
 	}
 
+	const piece = $derived(assemble(lesson, answers));
+
+	async function copy() {
+		try {
+			await navigator.clipboard.writeText(piece);
+			copied = true;
+		} catch {
+			copied = false;
+		}
+	}
+
 	function onKey(event: KeyboardEvent) {
 		if (event.key !== 'Enter' || event.target instanceof HTMLTextAreaElement || finished) return;
 		if (checked) next();
@@ -134,7 +150,7 @@
 	{#if finished}
 		<section class="body done">
 			<p class="kicker">{found!.unit.title}</p>
-			<h1>Lesson complete</h1>
+			<h1>Post ready</h1>
 			<div class="tiles">
 				<div class="tile">
 					<p class="tile-label">XP</p>
@@ -145,7 +161,7 @@
 					<p class="tile-num">{gradedCount ? Math.round((right / gradedCount) * 100) : 100}%</p>
 				</div>
 			</div>
-			<p class="lede">{lesson.title}, done. The next stop is open on the trail.</p>
+			<p class="lede">{lesson.title} is in your content bank. The next quest is open on the trail.</p>
 		</section>
 		<footer class="foot">
 			<form
@@ -159,6 +175,9 @@
 				}}
 			>
 				<input type="hidden" name="right" value={right} />
+				{#each slotsOf(lesson) as slot}
+					<input type="hidden" name="slot_{slot}" value={answers[slot] ?? ''} />
+				{/each}
 				<button class="press" disabled={sending}>{sending ? 'Saving…' : 'Continue'}</button>
 			</form>
 		</footer>
@@ -238,7 +257,18 @@
 					<h1 class="q">{step.prompt}</h1>
 					<p class="small muted" style="margin-top: 8px">{step.hint}</p>
 					<label class="visually-hidden" for="write">Your answer</label>
-					<textarea id="write" class="write" rows="5" bind:value={written} readonly={Boolean(checked)} placeholder="Type it the way you would say it"></textarea>
+					<textarea id="write" class="write" rows="5" bind:value={answers[step.slot]} readonly={Boolean(checked)} placeholder="Type it the way you would say it"></textarea>
+					{#if !checked && !(answers[step.slot] ?? '').trim()}
+						<button class="text-btn use" onclick={() => (answers[step.slot] = step.example)}>Start from an example</button>
+					{/if}
+				{:else if step.kind === 'ship'}
+					<h1 class="q">Your piece is ready</h1>
+					<p class="small muted" style="margin-top: 6px">{lesson.format} · modeled on {lesson.model}</p>
+					<pre class="piece">{piece}</pre>
+					<div class="piece-actions">
+						<button class="tilekey act" onclick={() => scriptReader.set({ title: lesson.title, text: piece })}>Teleprompter</button>
+						<button class="tilekey act" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+					</div>
 				{:else if step.kind === 'mission'}
 					<p class="kicker">Mission</p>
 					<div class="mission">
@@ -259,7 +289,7 @@
 				<button class="press" onclick={next}>Continue</button>
 			{:else}
 				<button class="press" disabled={!ready} onclick={check}>
-					{step.kind === 'learn' ? 'Got it' : step.kind === 'mission' ? 'I’ll do it' : 'Check'}
+					{step.kind === 'learn' ? 'Got it' : step.kind === 'mission' ? 'I’ll do it' : step.kind === 'ship' ? 'Keep it' : step.kind === 'write' ? 'Save' : 'Check'}
 				</button>
 			{/if}
 		</footer>
@@ -327,6 +357,21 @@
 
 	.write { width: 100%; margin-top: 16px; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); resize: none; font-size: 16px; line-height: 1.45; }
 	.write:focus { outline: none; border-color: var(--tone); }
+	.use { margin-top: 10px; color: var(--tone); font-weight: 600; }
+	.piece {
+		margin: 16px 0 0;
+		padding: 16px;
+		border-radius: var(--radius-card);
+		background: var(--card);
+		border: 2px solid var(--tone);
+		font-family: var(--font);
+		font-size: 15px;
+		line-height: 1.5;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.piece-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+	.act { text-align: center; font-weight: 600; }
 	.mission { margin-top: 8px; padding: 18px; border-radius: var(--radius-card); background: var(--tone-tint); border: 2px solid var(--tone); }
 
 	.done { text-align: center; padding-top: 56px; }

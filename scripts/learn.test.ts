@@ -1,25 +1,46 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COURSE, LESSONS, findLesson, graded, lessonXp, streak } from '../src/lib/learn/course.ts';
+import { COURSE, LESSONS, assemble, findLesson, graded, lessonXp, slotsOf, streak } from '../src/lib/learn/course.ts';
 
-test('lesson ids are unique and every lesson has a graded step or a mission', () => {
+test('ids are unique and every quest ships a piece', () => {
 	const ids = LESSONS.map((l) => l.id);
 	assert.equal(new Set(ids).size, ids.length);
-	assert.equal(new Set(COURSE.flatMap((s) => s.units.map((u) => u.id))).size, COURSE.flatMap((s) => s.units).length);
-	for (const lesson of LESSONS) assert.ok(lesson.steps.length >= 2, lesson.id);
+	const units = COURSE.flatMap((s) => s.units);
+	assert.equal(new Set(units.map((u) => u.id)).size, units.length);
+	for (const lesson of LESSONS) {
+		const ships = lesson.steps.filter((s) => s.kind === 'ship');
+		assert.equal(ships.length, 1, `${lesson.id} ships once`);
+		const slots = slotsOf(lesson);
+		assert.equal(new Set(slots).size, slots.length, `${lesson.id} slots unique`);
+		const used = [...(ships[0] as { template: string }).template.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+		assert.deepEqual([...new Set(used)].sort(), [...slots].sort(), `${lesson.id} template uses every slot`);
+	}
 });
 
-test('choice answers point at a real option, matches and orders have enough items', () => {
+test('choices point at real options, matches have unique sides, orders have enough items', () => {
 	for (const lesson of LESSONS)
 		for (const step of lesson.steps) {
 			if (step.kind === 'choice') assert.ok(step.answer >= 0 && step.answer < step.options.length, lesson.id);
-			if (step.kind === 'match') assert.ok(step.pairs.length >= 3, lesson.id);
-			if (step.kind === 'order') assert.ok(step.items.length >= 3, lesson.id);
+			if (step.kind === 'match') {
+				assert.ok(step.pairs.length >= 3, lesson.id);
+				assert.equal(new Set(step.pairs.map((p) => p[0])).size, step.pairs.length, lesson.id);
+				assert.equal(new Set(step.pairs.map((p) => p[1])).size, step.pairs.length, lesson.id);
+			}
+			if (step.kind === 'order') assert.equal(new Set(step.items).size, step.items.length, lesson.id);
 		}
 });
 
+test('assemble fills slots and falls back to the example', () => {
+	const found = findLesson('q-dica');
+	assert.ok(found);
+	const text = assemble(found.lesson, { tip: 'Corretor, responda em 5 minutos.', why: '  ' });
+	assert.ok(text.startsWith('Corretor, responda em 5 minutos.'));
+	assert.ok(text.includes('Quem compra uma casa compra o bairro primeiro'));
+	assert.ok(!text.includes('{'));
+});
+
 test('xp pays 10 plus 2 per first-try right, capped by graded steps', () => {
-	const found = findLesson('l-hooks');
+	const found = findLesson('q-origin');
 	assert.ok(found);
 	const max = found.lesson.steps.filter(graded).length;
 	assert.equal(lessonXp(found.lesson, 0), 10);

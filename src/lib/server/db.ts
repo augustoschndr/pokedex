@@ -278,6 +278,15 @@ CREATE TABLE IF NOT EXISTS lesson_done (
   done_at TEXT NOT NULL,
   PRIMARY KEY (user_id, lesson_id, day)
 );
+
+CREATE TABLE IF NOT EXISTS lesson_draft (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  lesson_id TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  text TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, lesson_id, slot)
+);
 `;
 
 function ensureColumn(database: Database.Database, table: string, name: string, definition: string): void {

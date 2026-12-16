@@ -1,22 +1,24 @@
 # Learn (Pokedex v2)
 
-Pokedex v2 adds a Duolingo-style course as the first tab. It teaches what the biggest creators in Brazil and the US do, then rebuilds it for the two brands:
+Pokedex v2 adds a Duolingo-style game as the first tab. It is not a course about other creators: every lesson is a quest that ends with **one real post of yours**, built step by step on the move of a big creator from Brazil or the US, told through your own story and business.
 
-- **Lab · Be Yourself**: Escape Television and @augustoschndr (Signal Blue cobalt).
-- **Package · Build Your Business**: untitledfolderr.co (purple).
+- **Lab · Be Yourself**: Escape Television and @augustoschndr, in English (Signal Blue cobalt).
+- **Package · Build Your Business**: untitledfolderr.co, in Portuguese for agency owners (purple).
 
-The course lives in `src/lib/learn/course.ts`: 4 sections, 9 units, 22 lessons. Lesson ids are stored as progress, so keep them stable when you edit. `scripts/learn.test.ts` checks the content shape.
+The quests live in `src/lib/learn/course.ts`, in parts that follow the 12-week calendar to the March 2027 checkpoint:
 
-| Section | What it teaches |
-| --- | --- |
-| Study the greats | Five kinds of creator (spectacle, operators, creative educators, storytellers, builders in public), who earns, Brazilian cortes and Stories, the seven shared habits, hooks, retention, packaging, and audits of named pieces |
-| Lab | Your mix (builder in public + educator + story), four pillars, three repeating shows |
-| Package | Talk to the buyer, proof formats (Folder reveal, Raio-X, Corretor faça isso), post → DM → call → proposal |
-| Your story and 12 weeks | Six story chapters, the weekly rhythm, four phases from Dec 21 2026 to the March 2027 checkpoint, three numbers to track |
+| Part | Dates | Quests (model → what you walk away with) |
+| --- | --- | --- |
+| Pick your models | now | The greats → your promise in one line |
+| Week 0 · Bank it | Dec 21 – Jan 4 | Bartlett + MrBeast → origin film script · Mark Rober → Abrasom reveal reel (PT) |
+| Weeks 1–3 · Origin | Jan 5 – 25 | Primo Rico / Joel Jota cortes → Turkey cut · Levels + Marc Lou → Checkpoint #1 X thread · Chris Do → Rented vs owned carousel |
+| Weeks 4–7 · Proof | Jan 26 – Feb 22 | Chris Do + Codie Sanchez → Raio-X carousel (PT) · Nath Finanças → Corretor, faça isso reel (PT) · Carlinhos Maia → a day in Stories (PT) |
+| Weeks 8–10 · Teach | Feb 23 – Mar 15 | Hormozi → value equation whiteboard reel (PT) · Marc Lou → SKILO build log |
+| Weeks 11–12 · Offer | Mar 16 – 29 | Hormozi Grand Slam Offer → Core, 5 vagas reel (PT) · CLOSER → the DM that closes |
 
-Step kinds: `learn`, `choice`, `match`, `order`, `write` (shows a model answer, not graded) and `mission` (a real task).
+Each quest: the move (one card), quick checks on *your* version (choice, match, order), then you write each part of the post (`write` steps with a slot name; "Start from an example" fills a draft in your voice), and the `ship` step assembles it from a template. The finished piece opens in the Teleprompter or copies, and lands in the **Content bank** (`/learn/bank`). Missions are the real-world step (film it, send it to Abrasom).
 
-XP is 10 per lesson plus 2 per graded step right first time. The server computes it from the count the phone sends, capped by the lesson. Progress is the `lesson_done` table, one row per lesson per day, so the streak counts real days. Export and delete-all include it.
+What you write is saved in `lesson_draft` and prefilled when you replay. XP is 10 per quest plus 2 per check right first time, computed on the server. `lesson_done` keeps one row per quest per day, so the streak counts real days. Export and delete-all include both tables. Lesson ids and slot names are stored, so keep them stable. `scripts/learn.test.ts` checks that every template uses every slot.
 
 ## Design
 
@@ -31,4 +33,4 @@ The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mech
 - [YouTube Recap 2026, Brazil](https://www.jwave.com.br/2026/12/youtube-recap-2026-confira-os-criadores-musicas-e-assuntos-que-marcaram-o-ano-no-brasil/)
 - [Refero Styles: Duolingo](https://styles.refero.design/style/95b472c5-fc07-46a8-a11f-c5432e290fcd)
 
-Audits of single pieces (MrBeast Squid Game, Mark Rober glitter bomb, Hormozi, Bartlett, Codie Sanchez, Chris Do, Pieter Levels, the Brazilian creators) are written from public knowledge of those works, not from view-count data.
+The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, Turkey hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.

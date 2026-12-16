@@ -1,8 +1,8 @@
 # Pokedex
 
-Augusto's pocket assistant. An installable iPhone PWA for the CEO Operating Plan: a creator course (Learn, new in v2), today's task, this week's list, the plan, and everything else (study, briefs, decisions, settings).
+Augusto's pocket assistant. An installable iPhone PWA for the CEO Operating Plan: a content game (Learn, new in v2), today's task, this week's list, the plan, and everything else (study, briefs, decisions, settings).
 
-v2 adds **Learn**, a Duolingo-style course on how the biggest creators in Brazil and the US grow, rebuilt for Escape Television and untitledfolderr.co. See [docs/LEARN.md](docs/LEARN.md).
+v2 adds **Learn**, a Duolingo-style game where each quest copies a big creator's move and ends with one real post for Escape Television or untitledfolderr.co. See [docs/LEARN.md](docs/LEARN.md).
 
 BALTHA posts content. Augusto reads it on his phone, ticks physical to-dos, and answers decisions. The phone cannot edit briefs. There is no analytics, no third-party push service, and no font or script loaded from a CDN at runtime.
 
