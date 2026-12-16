@@ -306,6 +306,13 @@ CREATE TABLE IF NOT EXISTS journal (
   created_at TEXT NOT NULL,
   crumb_day TEXT
 );
+
+CREATE TABLE IF NOT EXISTS coach_sent (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  day TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  PRIMARY KEY (user_id, day, slot)
+);
 `;
 
 function ensureColumn(database: Database.Database, table: string, name: string, definition: string): void {

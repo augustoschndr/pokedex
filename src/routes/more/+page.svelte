@@ -1,29 +1,45 @@
 <script lang="ts">
 	let { data } = $props();
+
+	const groups = $derived([
+		{
+			name: 'Your writing',
+			rows: [
+				{ href: '/learn/journal', title: 'Journal', sub: 'Every entry, newest first', end: `${data.journalCount}` },
+				{ href: '/learn/bank', title: 'Bank', sub: 'Written and waiting to go out', end: `${data.ready} ready`, hot: data.ready > 0 },
+				{ href: '/learn/bank#posted', title: 'Posted', sub: 'Everything you published', end: `${data.posted}` }
+			]
+		},
+		{
+			name: 'Reference',
+			rows: [
+				{ href: '/study', title: 'Study', sub: 'Frameworks and rules to reread', end: `${data.studyCount}` },
+				{ href: '/briefs', title: 'Briefs', sub: 'Every brief that was posted', end: `${data.briefCount}` },
+				{ href: '/plan', title: 'Plan', sub: 'Phases and what each one needs', end: '' },
+				{ href: '/decisions', title: 'Decisions', sub: 'Asked and answered', end: data.pending ? `${data.pending} waiting` : '', hot: data.pending > 0 }
+			]
+		},
+		{ name: 'App', rows: [{ href: '/settings', title: 'Settings', sub: 'Theme, Home Screen, notifications', end: '' }] }
+	]);
 </script>
 
 <main>
-	<p class="kicker">Library</p>
-	<h1>More</h1>
-	<div class="stack" style="margin-top: 20px">
-		<a class="card prep-link" href="/you">
-			<p class="guide-title">Only you</p>
-			<p class="small muted" style="margin-top: 4px">{data.openTodos} open</p>
-		</a>
-		<a class="card prep-link" href="/study">
-			<p class="guide-title">Study</p>
-			<p class="small muted" style="margin-top: 4px">{data.studyCount} {data.studyCount === 1 ? 'note' : 'notes'}</p>
-		</a>
-		<a class="card prep-link" href="/briefs">
-			<p class="guide-title">Briefs</p>
-			<p class="small muted" style="margin-top: 4px">{data.briefCount} posted</p>
-		</a>
-		<a class="card prep-link" href="/decisions">
-			<p class="guide-title">Decisions</p>
-			<p class="small muted" style="margin-top: 4px">{data.pending} waiting</p>
-		</a>
-		<a class="card prep-link" href="/settings">
-			<p class="guide-title">Settings</p>
-		</a>
-	</div>
+	<p class="kicker">Everything you made and saved</p>
+	<h1>Library</h1>
+	{#each groups as group (group.name)}
+		<section class="section">
+			<h2>{group.name}</h2>
+			<div class="rows">
+				{#each group.rows as row (row.href)}
+					<a class="row" href={row.href}>
+						<div class="row-main">
+							<p class="row-title">{row.title}</p>
+							<p class="row-sub">{row.sub}</p>
+						</div>
+						<span class="row-end" class:is-hot={row.hot}>{row.end} <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+					</a>
+				{/each}
+			</div>
+		</section>
+	{/each}
 </main>

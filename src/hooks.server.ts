@@ -1,6 +1,7 @@
 import { redirect, type Handle } from '@sveltejs/kit';
 import { applyNoStore, isPublicIconPath, uncachedDocument } from '$lib/icons';
 import { credentialCount, readSession } from '$lib/server/auth';
+import { startCoach } from '$lib/server/coach';
 import { boot } from '$lib/server/db';
 import { secureCookie } from '$lib/server/env';
 import { shiftSchedule } from '$lib/server/schedule';
@@ -16,6 +17,7 @@ function isPublic(path: string): boolean {
 export const handle: Handle = async ({ event, resolve }) => {
 	try {
 		boot();
+		startCoach();
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);
 		return new Response('Pokedex is not configured', { status: 500 });
@@ -52,11 +54,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 				throw redirect(303, credentialCount() > 0 ? '/login' : '/setup');
 			}
 		} else if (path === '/' || path === '/login' || path === '/setup') {
-			throw redirect(303, event.locals.user.onboardingDone ? '/learn' : '/onboarding');
+			throw redirect(303, event.locals.user.onboardingDone ? '/today' : '/onboarding');
 		} else if (!event.locals.user.onboardingDone && path !== '/onboarding' && !isPublic(path)) {
 			throw redirect(303, '/onboarding');
 		} else if (event.locals.user.onboardingDone && path === '/onboarding') {
-			throw redirect(303, '/learn');
+			throw redirect(303, '/today');
 		}
 	}
 

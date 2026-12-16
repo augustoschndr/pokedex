@@ -45,7 +45,7 @@
 
 	async function finish() {
 		await fetch('/api/v1/me/onboarding', { method: 'POST' });
-		await goto('/learn');
+		await goto('/today');
 	}
 
 	function acknowledge() {

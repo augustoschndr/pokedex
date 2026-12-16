@@ -57,3 +57,7 @@ The quests are formats, not a course that ends. Each one can be run again: finis
 - Deadlines and decisions: each phase has `ends` and `decisions`. The trail shows the days left and the calls to make. Tapping one opens the journal with "Decision: …", and a saved line ticks it off. After March 29 the card only keeps the rhythm.
 
 Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make after publishing.
+
+## Coach and the five tabs
+
+Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.

@@ -389,7 +389,7 @@ try {
 	await assertStepFits(home, 'notifications');
 	await shot(home, 'onboarding-notifications');
 	await home.getByRole('button', { name: 'Not now' }).click();
-	await home.waitForURL('**/learn');
+	await home.waitForURL('**/today');
 	await standalone.close();
 
 	await page.goto(origin + '/today', { waitUntil: 'networkidle' });
@@ -401,6 +401,7 @@ try {
 		['tab-today', '/today'],
 		['tab-week', '/week'],
 		['tab-you', '/you'],
+		['tab-more', '/more'],
 		['tab-study', '/study'],
 		['tab-decisions', '/decisions']
 	];
@@ -408,6 +409,23 @@ try {
 		await page.goto(origin + href, { waitUntil: 'networkidle' });
 		await shot(page, name);
 		await assertFits(page, name);
+	}
+
+	// SHOTS_ONLY=dir: tall light and dark shots of every page for a design review, then stop.
+	if (process.env.SHOTS_ONLY) {
+		const size = page.viewportSize();
+		await page.setViewportSize({ width: size.width, height: 1900 });
+		const first = await page.evaluate(() => fetch('/api/v1/todos').then((r) => r.json()).then((d) => (d.todos ?? d.items ?? [])[0]?.id ?? ''));
+		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/journal', `/you/${first}`];
+		for (const colorScheme of ['light', 'dark']) {
+			await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
+			for (const href of pages) {
+				await page.goto(origin + href, { waitUntil: 'networkidle' });
+				await page.waitForTimeout(200);
+				await page.screenshot({ path: path.join(process.env.SHOTS_ONLY, `${href.split('/').filter(Boolean).slice(0, 2).join('-')}-${colorScheme}.png`.replace(/-[^-]*cf[^.]*/, '')) });
+			}
+		}
+		process.exit(0);
 	}
 
 	await page.goto(origin + '/week', { waitUntil: 'networkidle' });

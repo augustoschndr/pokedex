@@ -1,6 +1,6 @@
-export const TAB_HREFS = ['/learn', '/today', '/week', '/plan', '/more'] as const;
+export const TAB_HREFS = ['/today', '/learn', '/week', '/you', '/more'] as const;
 
-const MORE_ROOTS = ['/you', '/study', '/decisions', '/settings', '/briefs'] as const;
+const MORE_ROOTS = ['/study', '/decisions', '/settings', '/briefs', '/plan'] as const;
 
 export type TabHref = (typeof TAB_HREFS)[number];
 
@@ -15,8 +15,9 @@ function owns(path: string, root: string): boolean {
 /** A tab root, or the tab that owns a detail route such as /you/:id. */
 export function tabRoot(path: string): TabHref | null {
 	if (isTab(path)) return path;
-	if (owns(path, '/plan') || path === '/week/plan') return '/plan';
+	if (path === '/week/plan') return '/more';
 	if (owns(path, '/week')) return '/week';
+	if (owns(path, '/you')) return '/you';
 	if (MORE_ROOTS.some((root) => owns(path, root))) return '/more';
 	return null;
 }

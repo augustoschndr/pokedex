@@ -3,9 +3,9 @@
 	import { onMount } from 'svelte';
 	import LearnPage from '../../routes/learn/+page.svelte';
 	import MorePage from '../../routes/more/+page.svelte';
-	import PlanPage from '../../routes/plan/+page.svelte';
 	import TodayPage from '../../routes/today/+page.svelte';
 	import WeekPage from '../../routes/week/+page.svelte';
+	import YouPage from '../../routes/you/+page.svelte';
 	import {
 		aimedVelocity,
 		commitDirection,
@@ -27,22 +27,16 @@
 	}: {
 		path: string;
 		pending?: number;
-		tabs: {
-			learn: { progress: unknown };
-			today: { screen: unknown };
-			week: Record<string, unknown>;
-			plan: { plan: unknown };
-			more: { openTodos: number; studyCount: number; briefCount: number; pending: number };
-		};
+		tabs: import('$lib/server/tabs').TabsData;
 		children: import('svelte').Snippet;
 	} = $props();
 
 	const titles: Record<TabHref, string> = {
-		'/learn': 'Learn',
 		'/today': 'Today',
+		'/learn': 'Learn',
 		'/week': 'Week',
-		'/plan': 'Plan',
-		'/more': 'More'
+		'/you': 'Tasks',
+		'/more': 'Library'
 	};
 
 	let shell = $state<HTMLDivElement | null>(null);
@@ -337,8 +331,8 @@
 						<TodayPage data={tabs.today as never} />
 					{:else if href === '/week'}
 						<WeekPage data={tabs.week as never} />
-					{:else if href === '/plan'}
-						<PlanPage data={tabs.plan as never} />
+					{:else if href === '/you'}
+						<YouPage data={tabs.you as never} />
 					{:else}
 						<MorePage data={tabs.more as never} />
 					{/if}

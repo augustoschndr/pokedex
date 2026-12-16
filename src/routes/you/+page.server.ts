@@ -1,6 +1,8 @@
-import { currentTodos } from '$lib/server/content';
+import { redirect } from '@sveltejs/kit';
+import { tabsData } from '$lib/server/tabs';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
-	return locals.user ? currentTodos(locals.user.id) : { intro: '', items: [] };
+	if (!locals.user) throw redirect(303, '/login');
+	return tabsData(locals.user.id).you;
 };

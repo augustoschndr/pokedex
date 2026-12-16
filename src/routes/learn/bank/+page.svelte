@@ -78,7 +78,7 @@
 	{/if}
 
 	{#if data.log.length}
-		<p class="tag log-tag">Posted · {data.log.length}</p>
+		<p class="tag log-tag" id="posted">Posted · {data.log.length}</p>
 		<ul class="log">
 			{#each data.log as post (post.id)}
 				<li>

@@ -1190,6 +1190,7 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'lesson_draft',
 			'post_log',
 			'journal',
+			'coach_sent',
 			'step_comment',
 			'decision_event',
 			'decision',

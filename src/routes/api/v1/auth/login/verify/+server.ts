@@ -22,5 +22,5 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 	if (!result.ok) return json({ ok: false, error: 'passkey_failed' }, 401);
 	setSessionCookie(cookies, result.sessionId);
 	const user = owner();
-	return json({ ok: true, redirect: user.onboarding_done ? '/learn' : '/onboarding' });
+	return json({ ok: true, redirect: user.onboarding_done ? '/today' : '/onboarding' });
 };
