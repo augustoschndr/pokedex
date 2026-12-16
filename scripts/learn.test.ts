@@ -55,3 +55,13 @@ test('streak counts days in a row ending today or yesterday', () => {
 	assert.equal(streak(['2026-12-14'], '2026-12-16'), 0);
 	assert.equal(streak(['2027-01-01', '2026-12-31'], '2027-01-01'), 2);
 });
+
+test('every quest has something real to watch first', () => {
+	for (const lesson of LESSONS) {
+		assert.ok(lesson.watch.length > 0, lesson.id);
+		for (const w of lesson.watch) {
+			assert.match(w.url, /^https:\/\/(www\.youtube\.com\/watch\?v=[\w-]{11}|levels\.io\/)/, w.url);
+			assert.ok(w.title && w.by && w.steal, lesson.id);
+		}
+	}
+});

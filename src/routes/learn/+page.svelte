@@ -118,23 +118,23 @@
 
 <style>
 	.learn-top { padding-top: 4px; }
-	.hero { margin-top: 10px; font-size: 34px; line-height: 1.02; max-width: 12ch; }
-	.hero em { font-size: 1.08em; }
+	.hero { margin-top: 12px; font-size: 34px; line-height: 1.02; max-width: 12ch; }
+	.hero em { font-size: 1.08em; margin-left: 0.06em; }
 	.lstats { margin-top: 24px; }
 	.lstat.is-hot b { color: var(--accent-hot); }
 	.goal-bar { height: 3px; margin-top: 16px; background: var(--line); overflow: hidden; }
 	.goal-bar span { display: block; height: 100%; background: var(--accent); transition: width 500ms var(--ease); }
-	.bank-link { margin-top: 20px; }
+	.bank-link { margin-top: 24px; }
 
-	.course-section { margin-top: 40px; }
-	.band { padding-top: 18px; border-top: 1px solid var(--ink); }
+	.course-section { margin-top: 48px; }
+	.band { padding-top: 16px; border-top: 1px solid var(--ink); }
 	.band .tag { display: flex; align-items: center; gap: 8px; }
 	.dot { width: 8px; height: 8px; border-radius: 2px; background: var(--tone); }
 	.band h2 { margin-top: 8px; font-size: 28px; line-height: 1.05; }
 	.band-sub { margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--muted); max-width: 34ch; }
 
 	.unit { margin-top: 24px; }
-	.unit-head { padding: 0 2px; }
+	.unit-head { padding: 0; }
 	.trail { list-style: none; display: flex; flex-direction: column; align-items: center; gap: 56px; margin-top: 54px; }
 	.stop {
 		position: relative;

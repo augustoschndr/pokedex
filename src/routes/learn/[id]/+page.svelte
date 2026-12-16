@@ -213,6 +213,23 @@
 				{#if step.kind === 'learn'}
 					<h1>{step.title}</h1>
 					<p class="lede prose">{step.body}</p>
+					{#if index === 0}
+						<section class="steal" aria-label="Steal this">
+							<p class="tag">Steal this · watch first</p>
+							{#each lesson.watch as w (w.url)}
+								<a class="watch" href={w.url} target="_blank" rel="noopener noreferrer">
+									<span class="play" aria-hidden="true">
+										<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 2.5v9l7.5-4.5L4 2.5Z" fill="currentColor" /></svg>
+									</span>
+									<span class="watch-copy">
+										<span class="watch-title">{w.title}</span>
+										<span class="watch-by">{w.by}</span>
+										<span class="watch-steal">{w.steal}</span>
+									</span>
+								</a>
+							{/each}
+						</section>
+					{/if}
 					{#if step.points}
 						<ul class="points-list">
 							{#each step.points as point}<li>{point}</li>{/each}
@@ -281,7 +298,7 @@
 					</div>
 				{:else if step.kind === 'write'}
 					<h1 class="q">{step.prompt}</h1>
-					<p class="small muted" style="margin-top: 8px">{step.hint}</p>
+					<p class="small muted" style="margin-top: 12px">{step.hint}</p>
 					<label class="visually-hidden" for="write">Your answer</label>
 					<textarea id="write" class="write" rows="5" bind:value={answers[step.slot]} readonly={Boolean(checked)} placeholder="Type it the way you would say it"></textarea>
 					{#if !checked && !(answers[step.slot] ?? '').trim()}
@@ -289,7 +306,7 @@
 					{/if}
 				{:else if step.kind === 'ship'}
 					<h1 class="q title-light big">Your piece is <em class="serif">ready</em></h1>
-					<p class="small muted" style="margin-top: 6px">{lesson.format} · modeled on {lesson.model}</p>
+					<p class="small muted" style="margin-top: 12px">{lesson.format} · modeled on {lesson.model}</p>
 					<pre class="piece">{piece}</pre>
 					<div class="piece-actions">
 						<button class="tilekey act" onclick={() => scriptReader.set({ title: lesson.title, text: piece })}>Teleprompter</button>
@@ -338,13 +355,24 @@
 	.progress { flex: 1; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; }
 	.progress span { display: block; height: 100%; border-radius: inherit; background: var(--tone); transition: width 360ms var(--ease); }
 
-	.body { flex: 1; overflow-y: auto; padding: 18px var(--pad) 24px; animation: enter 260ms var(--ease) both; }
+	.body { flex: 1; overflow-y: auto; padding: 16px var(--pad) 32px; animation: enter 260ms var(--ease) both; }
 	@keyframes enter { from { opacity: 0; transform: translateX(14px); } }
 	.body h1 { font-size: 26px; line-height: 1.15; margin-top: 2px; }
 	.body h1.q { font-size: 22px; line-height: 1.25; }
 	.prose { margin-top: 12px; }
-	.points-list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
-	.points-list li { padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); line-height: 1.4; font-size: 15px; }
+	.points-list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+	.points-list li { padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); line-height: 1.4; font-size: 15px; }
+
+	.steal { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--ink); }
+	.watch { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+	.watch:first-of-type { margin-top: 4px; }
+	.watch:active { opacity: 0.6; }
+	.play { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--bg); }
+	.play svg { margin-left: 2px; }
+	.watch-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+	.watch-title { font-weight: 600; font-size: 15px; line-height: 1.3; }
+	.watch-by { font-size: 13px; color: var(--muted); }
+	.watch-steal { margin-top: 6px; font-size: 14px; line-height: 1.4; color: var(--ink-soft); }
 
 	.tilekey {
 		user-select: none;
@@ -352,7 +380,7 @@
 		display: block;
 		width: 100%;
 		text-align: left;
-		padding: 13px 14px;
+		padding: 12px 16px;
 		border-radius: 14px;
 		background: var(--card);
 		border: 2px solid var(--line);
@@ -373,20 +401,20 @@
 	.tilekey.is-shake { border-color: var(--danger); animation: shake 380ms var(--ease); }
 	@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 
-	.choices { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
-	.match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
-	.col { display: flex; flex-direction: column; gap: 10px; }
+	.choices { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+	.match { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 24px; }
+	.col { display: grid; grid-auto-rows: 1fr; gap: 8px; }
 	.match .tilekey { text-align: center; min-height: 64px; font-size: 14px; }
 
-	.slots { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
-	.slot { display: flex; align-items: center; min-height: 50px; padding: 0 14px; border-radius: 14px; border: 2px dashed var(--line); color: var(--muted); }
+	.slots { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+	.slot { display: flex; align-items: center; min-height: 50px; padding: 0 16px; border-radius: 14px; border: 2px dashed var(--line); color: var(--muted); }
 	.n { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: var(--fill); font-size: 12px; font-weight: 700; vertical-align: 1px; }
 	.is-placed { border-color: var(--tone); }
-	.bank { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+	.bank { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line-soft); }
 
-	.write { width: 100%; margin-top: 16px; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); resize: none; font-size: 16px; line-height: 1.45; }
+	.write { width: 100%; margin-top: 16px; padding: 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); resize: none; font-size: 16px; line-height: 1.45; }
 	.write:focus { outline: none; border-color: var(--tone); }
-	.use { margin-top: 10px; color: var(--tone); font-weight: 600; }
+	.use { margin-top: 12px; color: var(--tone); font-weight: 600; }
 	.piece {
 		margin: 16px 0 0;
 		padding: 16px;
@@ -399,21 +427,21 @@
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
-	.piece-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+	.piece-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
 	.act { text-align: center; font-weight: 600; }
-	.mission { margin-top: 8px; padding: 18px; border-radius: var(--radius-card); background: var(--tone-tint); border: 2px solid var(--tone); }
+	.mission { margin-top: 12px; padding: 20px; border-radius: var(--radius-card); background: var(--tone-tint); border: 2px solid var(--tone); }
 
 	.body h1.big { font-size: 30px; line-height: 1.05; }
 	.done { padding-top: 40px; }
 	.done h1 { margin-top: 8px; font-size: 44px; line-height: 1; }
-	.done .lstats { margin: 28px 0 22px; }
+	.done .lstats { margin: 24px 0; }
 	.lstats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.seal {
 		display: grid;
 		place-items: center;
 		width: 64px;
 		height: 64px;
-		margin-bottom: 22px;
+		margin-bottom: 24px;
 		border-radius: 50%;
 		background: var(--accent);
 		color: #fff;
@@ -423,7 +451,7 @@
 	@keyframes pop { from { opacity: 0; transform: scale(0.5); } }
 	@keyframes draw { to { stroke-dashoffset: 0; } }
 
-	.foot { padding: 14px var(--pad) calc(16px + var(--sab)); border-top: 1px solid var(--line-soft); transition: background-color 180ms var(--ease); }
+	.foot { padding: 16px var(--pad) calc(16px + var(--sab)); border-top: 1px solid var(--line-soft); transition: background-color 180ms var(--ease); }
 	.foot.is-ok { background: color-mix(in srgb, var(--ok) 12%, var(--bg)); border-top-color: transparent; }
 	.foot.is-no { background: color-mix(in srgb, var(--danger) 10%, var(--bg)); border-top-color: transparent; }
 	.verdict { margin-bottom: 12px; animation: rise 220ms var(--ease) both; }

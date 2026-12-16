@@ -42,3 +42,7 @@ The creator moves are summarized from public knowledge of their work, not from v
 Learn mixes three sources. Pokedex gives the paper ground, the fonts and the pressable trail nodes. proposta.folderr.co gives the components: uppercase `.tag` labels, light 400 titles with one Instrument Serif italic word, the black `.pill-btn` with its arrow circle, the hairline `.lstats` row with big light numbers, and the grid behind the header. Signal Blue gives the accent: cobalt `--accent` for progress and wins, red `--accent-hot` for a live streak. Brand colours stay details (a dot per part, the nodes).
 
 Motion here is not gated on Reduce Motion, on purpose: Baltha keeps that setting on and wants these to play. The one big moment is "Posted for real" in the Content bank.
+
+## Steal this
+
+Every quest carries `watch`: one or two real pieces to watch before writing, each with the one move to steal. They show under the first step. Links were checked against YouTube on 2026-12-15; `scripts/learn.test.ts` only checks their shape, not that they still exist. Spacing in Learn follows 8, 12, 16, 24, 32, 48.

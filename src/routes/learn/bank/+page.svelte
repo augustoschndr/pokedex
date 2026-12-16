@@ -40,12 +40,12 @@
 		</svg>
 		Learn
 	</a>
-	<h1 class="title-light" style="margin-top: 14px; font-size: 38px; line-height: 1">Content <em class="serif">bank</em></h1>
+	<h1 class="title-light" style="margin-top: 16px; font-size: 38px; line-height: 1">Content <em class="serif">bank</em></h1>
 	{#if data.pieces.length === 0}
-		<p class="lede" style="margin-top: 8px">Finish a quest and its post lands here, ready for the Teleprompter.</p>
+		<p class="lede" style="margin-top: 12px">Finish a quest and its post lands here, ready for the Teleprompter.</p>
 	{:else}
-		<p class="lede" style="margin-top: 8px">Everything you wrote, assembled. Post it for real, then mark it here: +{POST_XP} XP, the biggest win in the game.</p>
-		<div class="stack" style="margin-top: 20px">
+		<p class="lede" style="margin-top: 12px">Everything you wrote, assembled. Post it for real, then mark it here: +{POST_XP} XP, the biggest win in the game.</p>
+		<div class="stack" style="margin-top: 24px">
 			{#each data.pieces as piece (piece.id)}
 				<article class="card">
 					<div class="bank-head">
@@ -105,10 +105,10 @@
 		max-height: 220px;
 		overflow-y: auto;
 	}
-	.bank-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+	.bank-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 	.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 	.badge { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
-	.posted-btn { margin-top: 14px; }
+	.posted-btn { margin-top: 16px; }
 	.won {
 		position: fixed;
 		inset: 0;
