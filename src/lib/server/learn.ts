@@ -29,10 +29,11 @@ export function learnProgress(userId: string): LearnProgress {
 		.all(userId) as { lesson_id: string; xp: number; day: string }[];
 	const now = today();
 	const rows = [...done, ...posts];
-	const ids = [...new Set(done.map((r) => r.lesson_id))];
+	// Only quests that still exist, so a renamed quest never leaves a count that can't reach zero.
+	const ids = [...new Set(done.map((r) => r.lesson_id))].filter((id) => findLesson(id));
 	return {
 		done: ids,
-		posted: posts.map((r) => r.lesson_id),
+		posted: posts.map((r) => r.lesson_id).filter((id) => ids.includes(id)),
 		xp: rows.reduce((sum, r) => sum + r.xp, 0),
 		streak: streak(
 			rows.map((r) => r.day),
