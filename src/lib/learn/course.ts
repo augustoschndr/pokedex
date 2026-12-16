@@ -21,7 +21,8 @@ export type Step =
 export type Watch = { title: string; by: string; url: string; steal: string };
 export type Lesson = { id: string; title: string; model: string; format: string; watch: Watch[]; steps: Step[] };
 export type Unit = { id: string; title: string; goal: string; tone: Tone; lessons: Lesson[] };
-export type Section = { id: string; title: string; subtitle: string; units: Unit[] };
+/** ends = the phase deadline (ISO day); decisions = the calls to make before it. */
+export type Section = { id: string; title: string; subtitle: string; ends?: string; decisions?: string[]; units: Unit[] };
 
 export const COURSE: Section[] = [
 	{
@@ -89,6 +90,63 @@ export const COURSE: Section[] = [
 									'My promise: {promise}\n\nLab, in English on X and IG Checkpoints: building in public + my story.\nPackage, in Portuguese on Instagram and WhatsApp: operator moves + proof for agency owners.'
 							}
 						]
+					},
+					{
+						id: 'q-letter',
+						title: 'The weekly Letter',
+						model: 'Dan Koe',
+						format: 'Letter on augustoschneider.com',
+						watch: [
+							{ title: "My entire content ecosystem (turn one newsletter into 1 week of content)", by: "Dan Koe", url: "https://www.youtube.com/watch?v=lX6wChsxEjA", steal: "One long piece a week is the source. Every post that week is cut from it." },
+							{ title: "I made $800,000 in one year writing 2 hours a day", by: "Dan Koe", url: "https://www.youtube.com/watch?v=-oy55UWlbdw", steal: "He writes from what he is living and reading that week, not from a topic list." }
+						],
+						steps: [
+							{
+								kind: 'learn',
+								title: 'The move: one Letter feeds the week',
+								body: 'The Letter is where what you live becomes what you teach. The journal feeds the Letter, and the Letter feeds the posts.',
+								points: [
+									'Every day: a few lines in the Journal. The good ones go out as Mindcrumbs.',
+									'Once a week: one Letter, built from the journal lines that kept coming back.',
+									'Then three posts cut from the Letter, each in a format from this trail.'
+								]
+							},
+							{
+								kind: 'order',
+								prompt: 'Put your week in order.',
+								items: ['Journal what you are living', 'Pick the idea that kept coming back', 'Write the Letter', 'Cut three posts from it']
+							},
+							{
+								kind: 'write',
+								slot: 'living',
+								prompt: 'What happened this week that you keep thinking about?',
+								hint: 'A scene, not a topic. Pull it from your Journal.',
+								example: 'A client asked me to make their Instagram look expensive. I spent the day on their pricing page.'
+							},
+							{
+								kind: 'write',
+								slot: 'idea',
+								prompt: 'What is the one idea inside it?',
+								hint: 'One sentence a stranger could repeat.',
+								example: 'People do not buy the look. They buy being sure what happens next.'
+							},
+							{
+								kind: 'write',
+								slot: 'use',
+								prompt: 'What can the reader do with it this week?',
+								hint: 'One step, small enough for a Tuesday.',
+								example: 'Write the three things that happen after someone pays you, and put them above the price.'
+							},
+							{
+								kind: 'ship',
+								template: 'LETTER\n\nThis week: {living}\n\nThe idea: {idea}\n\nTry it: {use}\n\nThree posts to cut from this: the scene as a Reel, the idea as a carousel, the step as an X thread.'
+							},
+							{
+								kind: 'mission',
+								title: 'Take it to the Living Room',
+								body: 'Bring this outline to NEEO, write the Letter, publish it on augustoschneider.com, then mark it posted here. One Letter a week.'
+							}
+						]
 					}
 				]
 			}
@@ -96,6 +154,8 @@ export const COURSE: Section[] = [
 	},
 	{
 		id: 's1',
+		ends: '2027-01-04',
+		decisions: ['Which two days you shoot the origin film and the Abrasom reveal', 'What Abrasom lets you show: numbers, faces, the R$ 20M listing'],
 		title: 'Week 0 · Bank it',
 		subtitle: 'Dec 21 – Jan 4. Two shoots that feed all of January.',
 		units: [
@@ -272,6 +332,8 @@ export const COURSE: Section[] = [
 	},
 	{
 		id: 's2',
+		ends: '2027-01-25',
+		decisions: ['Your three posting days and the hour you post', 'The one sentence that says why folders'],
 		title: 'Weeks 1–3 · Origin',
 		subtitle: 'Jan 5 – 25. The Lab says who you are and why folders.',
 		units: [
@@ -459,6 +521,8 @@ export const COURSE: Section[] = [
 	},
 	{
 		id: 's3',
+		ends: '2027-02-22',
+		decisions: ['Which proof you lead with for agency owners', 'What goes out scheduled during Carnival, Feb 6–10'],
 		title: 'Weeks 4–7 · Proof',
 		subtitle: 'Jan 26 – Feb 22. The Package shows the work. Carnival (Feb 6–10) runs on scheduled posts.',
 		units: [
@@ -609,6 +673,8 @@ export const COURSE: Section[] = [
 	},
 	{
 		id: 's4',
+		ends: '2027-03-15',
+		decisions: ['The two frameworks you will be known for', 'Whether a newsletter signup goes on every post'],
 		title: 'Weeks 8–10 · Teach',
 		subtitle: 'Feb 23 – Mar 15. Frameworks, drawn, for both brands.',
 		units: [
@@ -710,6 +776,8 @@ export const COURSE: Section[] = [
 	},
 	{
 		id: 's5',
+		ends: '2027-03-29',
+		decisions: ['Price and number of spots you say in public', 'What happens at the March checkpoint: stay in Brasília or move'],
 		title: 'Weeks 11–12 · Offer',
 		subtitle: 'Mar 16 – 29. Name the price after ten weeks of proof. Then the March checkpoint.',
 		units: [
@@ -835,6 +903,47 @@ export const POST_XP = 50;
 
 /** Posts a week the calendar asks for (Tuesday reel, Thursday carousel, Friday thread). */
 export const WEEKLY_POSTS = 3;
+export const WEEKLY_LETTERS = 1;
+export const WEEKLY_JOURNAL = 5;
+export const JOURNAL_XP = 10;
+export const CRUMB_XP = 20;
+export const LETTER_ID = 'q-letter';
+/** The 12 weeks to the March checkpoint start here. After it the weekly rhythm simply goes on. */
+export const START_DAY = '2026-12-21';
+
+export type Kind = 'film' | 'reel' | 'stories' | 'carousel' | 'thread' | 'letter' | 'text';
+
+export function kindOf(lesson: Lesson): Kind {
+	const f = lesson.format;
+	if (/letter/i.test(f)) return 'letter';
+	if (/youtube/i.test(f)) return 'film';
+	if (/reel/i.test(f)) return 'reel';
+	if (/stories/i.test(f)) return 'stories';
+	if (/carousel/i.test(f)) return 'carousel';
+	if (/thread/i.test(f)) return 'thread';
+	return 'text';
+}
+
+/** Only pieces you say out loud go to the Teleprompter. */
+export const SPOKEN: Kind[] = ['film', 'reel', 'stories'];
+
+/** What stands between the draft and the post, per format. */
+export const NEXT_STEPS: Record<Kind, string[]> = {
+	film: ['Turn each part into a scene and a shot list', 'Shoot it in one session, A-roll first', 'Edit in Resolve, then title and thumbnail', 'Publish, then cut two Reels from it'],
+	reel: ['Read it once on the Teleprompter', 'Shoot three takes, keep the fastest', 'Captions on, first line as the cover', 'Post, then share it to Stories'],
+	stories: ['Shoot the five frames across one day', 'Text on every frame, sound optional', 'Last frame carries the question or link'],
+	carousel: ['One line per slide, cover first', 'Design it in the ID package', 'Export, post, pin the best comment'],
+	thread: ['Split it into posts, one idea each', 'Make the cover and proof images in Signal Blue', 'Post, then reply with the link'],
+	letter: ['Take the outline to NEEO and write it', 'Publish on augustoschneider.com', 'Cut three posts from it this week'],
+	text: ['Paste it where it goes', 'Send or pin it today']
+};
+
+/** Where you are on the calendar: the phase in play, its deadline, and the week number. */
+export function phaseOn(today: string): { week: number; section: Section | null; daysLeft: number } {
+	const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
+	const section = COURSE.find((s) => s.ends && s.ends >= today) ?? null;
+	return { week: Math.floor(days(START_DAY, today) / 7), section, daysLeft: section?.ends ? days(today, section.ends) : 0 };
+}
 
 /** XP a lesson pays: 10 to finish, plus 2 for each checked step answered right first time. */
 export function lessonXp(lesson: Lesson, firstTryRight: number): number {

@@ -1,23 +1,36 @@
 import { isoDateInZone, startOfWeek } from '$lib/calendar';
-import { assemble, findLesson, LESSONS, POST_XP, slotsOf, streak } from '$lib/learn/course';
+import { assemble, CRUMB_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
 import { nowIso, nowMs } from './time';
 
 export type LearnProgress = {
 	done: string[];
-	posted: string[];
+	/** Pieces written and not yet posted. */
+	ready: number;
 	xp: number;
 	streak: number;
 	todayXp: number;
-	postedThisWeek: number;
+	today: string;
+	week: { posts: number; letters: number; journal: number };
+	/** Journal lines that record a decision, so the trail can tick them off. */
+	decided: string[];
 	next: string | null;
 };
 
 const MAX_TEXT = 4000;
+export const DECISION_PREFIX = 'Decision: ';
 
 function today(): string {
 	return isoDateInZone(nowMs(), timeZone());
+}
+
+type JournalRow = { id: number; day: string; text: string; crumb_day: string | null };
+
+export function journalEntries(userId: string, limit = 200): JournalRow[] {
+	return db()
+		.prepare('SELECT id, day, text, crumb_day FROM journal WHERE user_id = ? ORDER BY id DESC LIMIT ?')
+		.all(userId, limit) as JournalRow[];
 }
 
 export function learnProgress(userId: string): LearnProgress {
@@ -25,24 +38,49 @@ export function learnProgress(userId: string): LearnProgress {
 		.prepare('SELECT lesson_id, xp, day FROM lesson_done WHERE user_id = ?')
 		.all(userId) as { lesson_id: string; xp: number; day: string }[];
 	const posts = db()
-		.prepare('SELECT lesson_id, xp, day FROM lesson_posted WHERE user_id = ?')
+		.prepare('SELECT lesson_id, xp, day FROM post_log WHERE user_id = ?')
 		.all(userId) as { lesson_id: string; xp: number; day: string }[];
+	const journal = journalEntries(userId, 100000);
 	const now = today();
-	const rows = [...done, ...posts];
+	const monday = startOfWeek(now);
+	// One journal reward a day, however many entries. A Mindcrumb pays on the day it went out.
+	const journalDays = [...new Set(journal.map((j) => j.day))];
+	const rows = [
+		...done,
+		...posts,
+		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
+		...journal.flatMap((j) => (j.crumb_day ? [{ xp: CRUMB_XP, day: j.crumb_day }] : []))
+	];
 	// Only quests that still exist, so a renamed quest never leaves a count that can't reach zero.
 	const ids = [...new Set(done.map((r) => r.lesson_id))].filter((id) => findLesson(id));
 	return {
 		done: ids,
-		posted: posts.map((r) => r.lesson_id).filter((id) => ids.includes(id)),
+		ready: readyIds(userId, ids).length,
 		xp: rows.reduce((sum, r) => sum + r.xp, 0),
 		streak: streak(
 			rows.map((r) => r.day),
 			now
 		),
 		todayXp: rows.filter((r) => r.day === now).reduce((sum, r) => sum + r.xp, 0),
-		postedThisWeek: posts.filter((r) => r.day >= startOfWeek(now)).length,
+		today: now,
+		week: {
+			posts: posts.filter((r) => r.day >= monday && r.lesson_id !== LETTER_ID).length,
+			letters: posts.filter((r) => r.day >= monday && r.lesson_id === LETTER_ID).length,
+			journal: journalDays.filter((day) => day >= monday).length
+		},
+		decided: journal.filter((j) => j.text.startsWith(DECISION_PREFIX)).map((j) => j.text),
 		next: LESSONS.find((l) => !ids.includes(l.id))?.id ?? null
 	};
+}
+
+/** A finished quest holds a piece while its drafts exist. Posting clears them, so the format is free again. */
+function readyIds(userId: string, doneIds: string[]): string[] {
+	const drafted = new Set(
+		(db().prepare('SELECT DISTINCT lesson_id FROM lesson_draft WHERE user_id = ?').all(userId) as { lesson_id: string }[]).map(
+			(r) => r.lesson_id
+		)
+	);
+	return doneIds.filter((id) => drafted.has(id));
 }
 
 export function lessonDrafts(userId: string, lessonId: string): Record<string, string> {
@@ -52,19 +90,25 @@ export function lessonDrafts(userId: string, lessonId: string): Record<string, s
 	return Object.fromEntries(rows.map((r) => [r.slot, r.text]));
 }
 
-/** Finished pieces, in course order, with what you wrote filled in. */
+/** Pieces waiting to be posted, in course order, with what you wrote filled in. */
 export function contentBank(userId: string) {
-	const progress = learnProgress(userId);
-	const done = new Set(progress.done);
-	const posted = new Set(progress.posted);
-	return LESSONS.filter((l) => done.has(l.id)).map((l) => ({
+	const ready = new Set(readyIds(userId, learnProgress(userId).done));
+	return LESSONS.filter((l) => ready.has(l.id)).map((l) => ({
 		id: l.id,
 		title: l.title,
 		format: l.format,
 		model: l.model,
-		posted: posted.has(l.id),
+		kind: kindOf(l),
 		text: assemble(l, lessonDrafts(userId, l.id))
 	}));
+}
+
+/** Everything you published, newest first. */
+export function postLog(userId: string) {
+	const rows = db()
+		.prepare('SELECT id, lesson_id, text, day FROM post_log WHERE user_id = ? ORDER BY id DESC LIMIT 200')
+		.all(userId) as { id: number; lesson_id: string; text: string; day: string }[];
+	return rows.map((r) => ({ ...r, title: findLesson(r.lesson_id)?.lesson.title ?? 'Post' }));
 }
 
 /** Saves one written part as soon as you tap Save, so closing a quest midway keeps it. */
@@ -95,17 +139,34 @@ export function recordLesson(userId: string, lessonId: string, xp: number, writt
 	return true;
 }
 
-/** The real-world win: you published it. Pays once per piece, and only for a finished quest. */
+/** The real-world win: you published it. The piece moves to the log and the format opens for the next one. */
 export function markPosted(userId: string, lessonId: string): boolean {
-	const finished = db()
-		.prepare('SELECT 1 FROM lesson_done WHERE user_id = ? AND lesson_id = ? LIMIT 1')
-		.get(userId, lessonId);
+	const found = findLesson(lessonId);
+	if (!found || !readyIds(userId, [lessonId]).length) return false;
+	const finished = db().prepare('SELECT 1 FROM lesson_done WHERE user_id = ? AND lesson_id = ? LIMIT 1').get(userId, lessonId);
 	if (!finished) return false;
-	db()
-		.prepare(
-			`INSERT INTO lesson_posted (user_id, lesson_id, xp, day, posted_at) VALUES (?, ?, ?, ?, ?)
-			 ON CONFLICT (user_id, lesson_id) DO NOTHING`
-		)
-		.run(userId, lessonId, POST_XP, today(), nowIso());
+	db().transaction(() => {
+		db()
+			.prepare('INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, ?, ?, ?, ?, ?)')
+			.run(userId, lessonId, assemble(found.lesson, lessonDrafts(userId, lessonId)), POST_XP, today(), nowIso());
+		db().prepare('DELETE FROM lesson_draft WHERE user_id = ? AND lesson_id = ?').run(userId, lessonId);
+	})();
 	return true;
+}
+
+export function addJournal(userId: string, text: string): boolean {
+	if (!text.trim()) return false;
+	db()
+		.prepare('INSERT INTO journal (user_id, day, text, created_at) VALUES (?, ?, ?, ?)')
+		.run(userId, today(), text.trim().slice(0, MAX_TEXT), nowIso());
+	return true;
+}
+
+/** A journal entry published as a Mindcrumb on augustoschneider.com. Pays once. */
+export function markCrumb(userId: string, id: number): boolean {
+	return (
+		db()
+			.prepare('UPDATE journal SET crumb_day = ? WHERE id = ? AND user_id = ? AND crumb_day IS NULL')
+			.run(today(), id, userId).changes > 0
+	);
 }

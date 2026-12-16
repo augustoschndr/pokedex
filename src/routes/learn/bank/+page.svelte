@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { POST_XP } from '$lib/learn/course';
+	import { NEXT_STEPS, POST_XP, SPOKEN } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
 	let { data } = $props();
@@ -42,24 +42,24 @@
 	</a>
 	<h1 class="title-light" style="margin-top: 16px; font-size: 38px; line-height: 1">Content <em class="serif">bank</em></h1>
 	{#if data.pieces.length === 0}
-		<p class="lede" style="margin-top: 12px">Finish a quest and its post lands here, ready for the Teleprompter.</p>
+		<p class="lede" style="margin-top: 12px">Nothing waiting. Run any format on the trail again and the new piece lands here.</p>
 	{:else}
 		<p class="lede" style="margin-top: 12px">Everything you wrote, assembled. Post it for real, then mark it here: +{POST_XP} XP, the biggest win in the game.</p>
 		<div class="stack" style="margin-top: 24px">
 			{#each data.pieces as piece (piece.id)}
 				<article class="card">
-					<div class="bank-head">
-						<p class="guide-title">{piece.title}</p>
-						{#if piece.posted}<span class="badge">Posted</span>{/if}
-					</div>
+					<p class="guide-title">{piece.title}</p>
 					<p class="small muted" style="margin-top: 2px">{piece.format} · modeled on {piece.model}</p>
 					<pre class="bank-text">{piece.text}</pre>
 					<div class="bank-actions">
-						<button class="chip" onclick={() => scriptReader.set({ title: piece.title, text: piece.text })}>Teleprompter</button>
+						{#if SPOKEN.includes(piece.kind)}<button class="chip" onclick={() => scriptReader.set({ title: piece.title, text: piece.text })}>Teleprompter</button>{/if}
 						<button class="chip" onclick={() => copy(piece.id, piece.text)}>{copied === piece.id ? 'Copied' : 'Copy'}</button>
 						<a class="chip" href="/learn/{piece.id}">Edit</a>
 					</div>
-					{#if !piece.posted}
+					<p class="tag next-tag">From draft to posted</p>
+					<ol class="next">
+						{#each NEXT_STEPS[piece.kind] as line}<li>{line}</li>{/each}
+					</ol>
 						<form
 							method="POST"
 							action="?/posted"
@@ -71,10 +71,23 @@
 							<input type="hidden" name="id" value={piece.id} />
 							<button class="pill-btn posted-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 						</form>
-					{/if}
 				</article>
 			{/each}
 		</div>
+	{/if}
+
+	{#if data.log.length}
+		<p class="tag log-tag">Posted · {data.log.length}</p>
+		<ul class="log">
+			{#each data.log as post (post.id)}
+				<li>
+					<details>
+						<summary><span class="guide-title">{post.title}</span><span class="small muted">{post.day}</span></summary>
+						<pre class="bank-text">{post.text}</pre>
+					</details>
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </main>
 
@@ -106,8 +119,14 @@
 		overflow-y: auto;
 	}
 	.bank-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
-	.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-	.badge { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+	.next-tag { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+	.next { margin-top: 8px; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
+	.log-tag { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ink); }
+	.log { list-style: none; }
+	.log li { border-bottom: 1px solid var(--line); }
+	.log summary { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 0; cursor: pointer; list-style: none; }
+	.log summary::-webkit-details-marker { display: none; }
+	.log .bank-text { margin: 0 0 16px; max-height: none; }
 	.posted-btn { margin-top: 16px; }
 	.won {
 		position: fixed;

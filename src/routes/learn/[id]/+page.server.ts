@@ -1,12 +1,12 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { findLesson, lessonXp, slotsOf } from '$lib/learn/course';
-import { lessonDrafts, recordLesson, saveDraft } from '$lib/server/learn';
+import { journalEntries, lessonDrafts, recordLesson, saveDraft } from '$lib/server/learn';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	if (!findLesson(params.id)) error(404, 'Not found');
-	return { id: params.id, drafts: lessonDrafts(locals.user.id, params.id) };
+	return { id: params.id, drafts: lessonDrafts(locals.user.id, params.id), journal: journalEntries(locals.user.id, 4) };
 };
 
 export const actions: Actions = {

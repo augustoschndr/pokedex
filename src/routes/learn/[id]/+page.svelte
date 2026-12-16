@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { deserialize, enhance } from '$app/forms';
-	import { assemble, findLesson, graded, lessonXp, slotsOf, type Step } from '$lib/learn/course';
+	import { assemble, findLesson, graded, kindOf, lessonXp, NEXT_STEPS, slotsOf, SPOKEN, type Step } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 	import { seededShuffle, TONES } from '$lib/learn/tones';
 
@@ -10,6 +10,7 @@
 	const lesson = $derived(found!.lesson);
 	const tone = $derived(TONES[found!.unit.tone]);
 	const steps = $derived(lesson.steps);
+	const kind = $derived(kindOf(lesson));
 
 	let index = $state(0);
 	let right = $state(0);
@@ -186,7 +187,7 @@
 				<div class="lstat"><b>+{shownXp}</b><span>XP earned</span></div>
 				<div class="lstat"><b>{gradedCount ? Math.round((right / gradedCount) * 100) : 100}%</b><span>right on the first try</span></div>
 			</div>
-			<p class="lede">Your draft is saved. Post it for real and mark it in the Content bank for <strong>+50 XP</strong>.</p>
+			<p class="lede">Your draft is saved. Post it for real and mark it in the Content bank for <strong>+50 XP</strong>. Then this format opens again for the next one.</p>
 		</section>
 		<footer class="foot">
 			<form
@@ -303,15 +304,27 @@
 					<textarea id="write" class="write" rows="5" bind:value={answers[step.slot]} readonly={Boolean(checked)} placeholder="Type it the way you would say it"></textarea>
 					{#if !checked && !(answers[step.slot] ?? '').trim()}
 						<button class="text-btn use" onclick={() => (answers[step.slot] = step.example)}>Start from an example</button>
+						{#if data.journal.length}
+							<p class="tag from-journal">Or pull from your journal</p>
+							{#each data.journal as entry (entry.id)}
+								<button class="tilekey crumb" onclick={() => (answers[step.slot] = entry.text)}>{entry.text}</button>
+							{/each}
+						{/if}
 					{/if}
 				{:else if step.kind === 'ship'}
 					<h1 class="q title-light big">Your piece is <em class="serif">ready</em></h1>
 					<p class="small muted" style="margin-top: 12px">{lesson.format} · modeled on {lesson.model}</p>
 					<pre class="piece">{piece}</pre>
 					<div class="piece-actions">
-						<button class="tilekey act" onclick={() => scriptReader.set({ title: lesson.title, text: piece })}>Teleprompter</button>
+						{#if SPOKEN.includes(kind)}<button class="tilekey act" onclick={() => scriptReader.set({ title: lesson.title, text: piece })}>Teleprompter</button>{/if}
 						<button class="tilekey act" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
 					</div>
+					<section class="steal" aria-label="From draft to posted">
+						<p class="tag">From draft to posted</p>
+						<ol class="next">
+							{#each NEXT_STEPS[kind] as line}<li>{line}</li>{/each}
+						</ol>
+					</section>
 				{:else if step.kind === 'mission'}
 					<p class="tag">Mission</p>
 					<div class="mission">
@@ -427,7 +440,10 @@
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
-	.piece-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+	.piece-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 16px; }
+	.next { margin-top: 12px; padding-left: 20px; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
+	.from-journal { margin: 24px 0 8px; }
+	.crumb { margin-top: 8px; font-weight: 400; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	.act { text-align: center; font-weight: 600; }
 	.mission { margin-top: 12px; padding: 20px; border-radius: var(--radius-card); background: var(--tone-tint); border: 2px solid var(--tone); }
 

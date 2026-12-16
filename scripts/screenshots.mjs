@@ -109,9 +109,31 @@ async function learnShots(page) {
 	await page.waitForTimeout(700);
 	await shot(page, 'learn-posted-win');
 	await page.getByRole('button', { name: 'Close' }).click();
-	await page.getByText('Posted', { exact: true }).waitFor();
+	// Posting moves the piece to the log and frees the format for the next one.
+	await page.getByText('Posted · 1').waitFor();
+	await page.getByText('Nothing waiting').waitFor();
+	await page.goto(origin + '/learn/journal', { waitUntil: 'networkidle' });
+	await page.locator('#entry').fill('A client asked for an expensive look. I spent the day on their pricing page instead.');
+	await page.getByRole('button', { name: /Save entry/ }).click();
+	await page.getByRole('button', { name: /Posted as Mindcrumb/ }).click();
+	await page.getByText('posted as a Mindcrumb').waitFor();
+	await shot(page, 'learn-journal');
 	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
-	await page.locator('.lstat', { hasText: /1\s*\/\s*3/ }).first().waitFor();
+	await page.locator('.rhythm li', { hasText: 'Posts' }).getByText('1 / 3').waitFor();
+	await page.locator('.rhythm li', { hasText: 'Journal days' }).getByText('1 / 5').waitFor();
+	// A decision is made by writing it in the journal.
+	const decision = page.locator('.decide a').first();
+	if (await decision.count()) {
+		await decision.click();
+		await page.waitForURL('**/learn/journal?start=*');
+		await page.locator('#entry').pressSequentially('Jan 2 and Jan 3.');
+		await page.getByRole('button', { name: /Save entry/ }).click();
+		await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+		await page.locator('.decided').first().waitFor();
+	}
+	await page.evaluate(() => document.querySelector('.week')?.scrollIntoView());
+	await shot(page, 'learn-week');
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
 	await shot(page, 'learn-trail-posted');
 	await page.goto(origin + '/learn/q-origin', { waitUntil: 'networkidle' });
 	await shot(page, 'learn-origin');

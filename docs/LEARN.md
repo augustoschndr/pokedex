@@ -46,3 +46,14 @@ Motion here is not gated on Reduce Motion, on purpose: Baltha keeps that setting
 ## Steal this
 
 Every quest carries `watch`: one or two real pieces to watch before writing, each with the one move to steal. They show under the first step. Links were checked against YouTube on 2026-12-15; `scripts/learn.test.ts` only checks their shape, not that they still exist. Spacing in Learn follows 8, 12, 16, 24, 32, 48.
+
+## The weekly system (third pass)
+
+The quests are formats, not a course that ends. Each one can be run again: finishing it puts a piece in the Content bank, "I posted it" moves the piece to `post_log` and clears its drafts, and the format is open for the next piece.
+
+- Rhythm, every week: 3 posts, 1 Letter (`q-letter`, modeled on Dan Koe), 5 journal days. Counted from Monday.
+- Journal (`/learn/journal`, table `journal`): +10 XP for the first entry of a day, +20 XP when an entry goes out as a Mindcrumb on augustoschneider.com. Journal days count for the streak. Write steps can pull the last entries in.
+- Formats (`kindOf`): only film, reel and stories offer the Teleprompter. Every piece lists its own steps from draft to posted (`NEXT_STEPS`).
+- Deadlines and decisions: each phase has `ends` and `decisions`. The trail shows the days left and the calls to make. Tapping one opens the journal with "Decision: …", and a saved line ticks it off. After March 29 the card only keeps the rhythm.
+
+Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make after publishing.

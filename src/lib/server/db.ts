@@ -288,13 +288,23 @@ CREATE TABLE IF NOT EXISTS lesson_draft (
   PRIMARY KEY (user_id, lesson_id, slot)
 );
 
-CREATE TABLE IF NOT EXISTS lesson_posted (
+CREATE TABLE IF NOT EXISTS post_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL REFERENCES user(id),
   lesson_id TEXT NOT NULL,
+  text TEXT NOT NULL,
   xp INTEGER NOT NULL,
   day TEXT NOT NULL,
-  posted_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, lesson_id)
+  posted_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS journal (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES user(id),
+  day TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  crumb_day TEXT
 );
 `;
 

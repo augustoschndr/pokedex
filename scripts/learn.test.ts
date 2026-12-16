@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COURSE, LESSONS, assemble, findLesson, graded, lessonXp, slotsOf, streak } from '../src/lib/learn/course.ts';
+import { NEXT_STEPS, kindOf, phaseOn, COURSE, LESSONS, assemble, findLesson, graded, lessonXp, slotsOf, streak } from '../src/lib/learn/course.ts';
 
 test('ids are unique and every quest ships a piece', () => {
 	const ids = LESSONS.map((l) => l.id);
@@ -64,4 +64,21 @@ test('every quest has something real to watch first', () => {
 			assert.ok(w.title && w.by && w.steal, lesson.id);
 		}
 	}
+});
+
+test('each format knows what comes after the draft', () => {
+	const kinds = Object.fromEntries(LESSONS.map((l) => [l.id, kindOf(l)]));
+	assert.equal(kinds['q-origin'], 'film');
+	assert.equal(kinds['q-letter'], 'letter');
+	assert.equal(kinds['q-checkpoint'], 'thread');
+	for (const l of LESSONS) assert.ok(NEXT_STEPS[kindOf(l)].length > 0, l.id);
+});
+
+test('the calendar finds the phase, its deadline and the week', () => {
+	assert.deepEqual([phaseOn('2026-12-21').week, phaseOn('2026-12-21').section?.id, phaseOn('2026-12-21').daysLeft], [0, 's1', 14]);
+	assert.equal(phaseOn('2027-01-05').section?.id, 's2');
+	assert.equal(phaseOn('2027-03-29').section?.id, 's5');
+	assert.equal(phaseOn('2027-03-29').daysLeft, 0);
+	assert.equal(phaseOn('2027-04-05').section, null);
+	assert.equal(phaseOn('2027-04-05').week, 15);
 });

@@ -1,10 +1,10 @@
 import { error, fail } from '@sveltejs/kit';
-import { contentBank, markPosted } from '$lib/server/learn';
+import { contentBank, markPosted, postLog } from '$lib/server/learn';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
-	return { pieces: contentBank(locals.user.id) };
+	return { pieces: contentBank(locals.user.id), log: postLog(locals.user.id) };
 };
 
 export const actions: Actions = {
