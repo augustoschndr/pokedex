@@ -59,14 +59,10 @@
 			const remove = () => {
 				if (boot.isConnected) boot.remove();
 			};
-			boot.addEventListener('transitionend', remove, { once: true });
-			window.setTimeout(remove, 300);
+			window.setTimeout(remove, 700);
 		};
-		const cap = window.setTimeout(go, 2500);
-		requestAnimationFrame(() => {
-			window.clearTimeout(cap);
-			go();
-		});
+		// The layers finish stacking at about 0.9 s. Leave before that and the opening never shows.
+		window.setTimeout(go, Math.max(0, 950 - performance.now()));
 	}
 
 	onMount(() => {

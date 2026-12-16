@@ -36,8 +36,8 @@ test('the teleprompter scrolls on a frame loop without a camera', () => {
 	assert.match(html, /pokedex-theme=/);
 	assert.match(html, /root\.style\.background/);
 	assert.match(html, /%pokedex\.startup%/);
-	assert.match(html, /16vmin/);
-	assert.match(html, /250ms/);
+	assert.match(html, /28vmin/);
+	assert.match(html, /boot-hole/);
 	assert.match(html, /prefers-color-scheme: dark/);
 	assert.doesNotMatch(html, /boot-mark/);
 	assert.doesNotMatch(html, /theme\.js/);

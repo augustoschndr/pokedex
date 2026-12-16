@@ -28,37 +28,96 @@
 				background: %pokedex.theme-color%;
 				color: %pokedex.ink%;
 			}
-			#boot svg { width: 16vmin; height: 16vmin; display: block; }
+			#boot svg { width: 28vmin; height: 28vmin; display: block; border-radius: 22.5%; }
+			/* The notebook opens, then the app's own colour grows out of the page and takes the screen. */
+			#boot-hole {
+				position: absolute;
+				inset: 0;
+				background: %pokedex.theme-color%;
+				clip-path: circle(0 at 50% calc(50% - 0.66vmin));
+			}
+			#boot .pk-cover { transform-origin: 27px 61px; }
 			#boot.is-out { opacity: 0; pointer-events: none; }
-			html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #boot {
+			#boot.is-out svg { transform: scale(2.2); }
+			#boot.is-out .pk-cover { transform: scaleX(0); }
+			#boot.is-out .pk-rings { opacity: 0; }
+			#boot.is-out #boot-hole { clip-path: circle(75vmax at 50% calc(50% - 0.66vmin)); }
+			html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #boot, html[data-theme="light"] #boot-hole {
 				background: #fbf7f3;
 				color: #171513;
 			}
-			html[data-theme="dark"], html[data-theme="dark"] body, html[data-theme="dark"] #boot {
+			html[data-theme="dark"], html[data-theme="dark"] body, html[data-theme="dark"] #boot, html[data-theme="dark"] #boot-hole {
 				background: #1c1916;
 				color: #f6f1ea;
 			}
 			html[data-splash="skip"] #boot { display: none; }
-			@media (prefers-reduced-motion: no-preference) {
-				#boot { transition: opacity 250ms ease; }
-			}
+			/* Not gated on Reduce Motion: the owner keeps it on and wants the opening to play. */
+			#boot { transition: opacity 160ms linear 500ms; }
+			#boot svg { animation: pk-tile 320ms cubic-bezier(0.34, 1.4, 0.64, 1); transition: transform 620ms cubic-bezier(0.5, 0, 0.75, 0); }
+			#boot .pk-cover { transition: transform 280ms cubic-bezier(0.5, 0, 0.75, 0); }
+			#boot .pk-rings { transition: opacity 200ms linear; }
+			#boot-hole { transition: clip-path 400ms cubic-bezier(0.5, 0, 0.75, 0) 200ms; }
+			#boot .pk-l1, #boot .pk-l2, #boot .pk-l3 { animation: pk-drop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+			#boot .pk-l1 { animation-delay: 60ms; }
+			#boot .pk-l2 { animation-delay: 140ms; }
+			#boot .pk-l3 { animation-delay: 220ms; }
+			#boot .pk-shadow { animation: pk-fade 300ms ease-out 120ms both; }
+			#boot .pk-tab { animation: pk-tab 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 460ms both; }
+			#boot .pk-glint { transform-origin: 57px 40px; animation: pk-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) 480ms both; }
+			#boot .pk-led { animation: pk-led 160ms linear 520ms both; }
+			#boot .pk-led + .pk-led { animation-delay: 610ms; }
+			#boot .pk-led + .pk-led + .pk-led { animation-delay: 700ms; }
+			@keyframes pk-tile { from { transform: scale(0.9); } }
+			@keyframes pk-drop { from { transform: translateY(-16px); opacity: 0; } }
+			@keyframes pk-fade { from { opacity: 0; } }
+			@keyframes pk-pop { from { transform: scale(0); } }
+			@keyframes pk-tab { from { transform: translateX(-14px); } }
+			@keyframes pk-led { from { opacity: 0; } }
 		</style>
 		<title>Pokedex</title>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div id="boot" role="status" aria-label="Opening Pokedex">
-			<svg viewBox="0 0 128 128" fill="none" aria-hidden="true">
-				<g fill="none" stroke="currentColor" stroke-width="4.75" stroke-linecap="round" stroke-linejoin="round">
-					<rect x="20" y="24" width="88" height="82" rx="18"/>
-					<circle cx="44" cy="48" r="14"/>
-					<circle cx="44" cy="48" r="5.5"/>
-					<circle cx="70" cy="39" r="3.3" stroke-width="2.6"/>
-					<circle cx="81" cy="39" r="3.3" stroke-width="2.6"/>
-					<circle cx="92" cy="39" r="3.3" stroke-width="2.6"/>
-					<path d="M60 56 H78 V68 H106"/>
+			<svg viewBox="0 0 128 128" aria-hidden="true">
+				<defs>
+				<linearGradient id="pk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5cf0"/><stop offset="1" stop-color="#1a33a8"/></linearGradient>
+				<linearGradient id="pk-cover" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8fb"/></linearGradient>
+				<radialGradient id="pk-glass" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#6f8cff"/><stop offset="0.55" stop-color="#2443c9"/><stop offset="1" stop-color="#0f1b46"/></radialGradient>
+				</defs>
+				<rect width="128" height="128" fill="url(#pk-bg)"/>
+				<g transform="rotate(-7 64 64)">
+				<rect class="pk-shadow" x="27" y="30" width="74" height="86" rx="13" fill="#060b22" fill-opacity=".3"/>
+				<g class="pk-l1"><rect x="27" y="27" width="74" height="86" rx="13" fill="#0f1b46"/></g>
+				<g class="pk-l2">
+				<rect x="27" y="22.5" width="74" height="86" rx="13" fill="#c5cff5"/>
+				<path d="M40 105.2 H90 M40 107.2 H90" stroke="#8d9fe0" stroke-width=".8" stroke-linecap="round"/>
+				<g class="pk-tab"><rect x="90" y="56.5" width="20" height="13" rx="3.5" fill="#0f1b46"/><rect x="90" y="54" width="20" height="13" rx="3.5" fill="#9fb4ff"/></g>
+				</g>
+				<g class="pk-l3">
+				<g class="pk-page">
+				<rect x="27" y="18" width="74" height="86" rx="13" fill="#fff"/>
+				<path d="M48 38 H72" stroke="#2443c9" stroke-width="4" stroke-linecap="round"/>
+				<path d="M48 52 H90 M48 64 H90 M48 76 H80" stroke="#c9d4ff" stroke-width="3" stroke-linecap="round"/>
+				</g>
+				<g class="pk-cover">
+				<rect x="27" y="18" width="74" height="86" rx="13" fill="url(#pk-cover)"/>
+				<path d="M42 18 V104" stroke="#c3cdf5" stroke-width="1.2"/>
+				<path d="M42 68 H72 V80 H101" fill="none" stroke="#c9d4ff" stroke-width="2.6" stroke-linejoin="round"/>
+				<circle cx="62" cy="47.5" r="14" fill="#0f1b46"/>
+				<circle cx="62" cy="45" r="14" fill="url(#pk-glass)"/>
+				<circle cx="62" cy="45" r="6.5" fill="#0a1233"/>
+				<circle class="pk-glint" cx="57" cy="40" r="3" fill="#fff"/>
+				<circle class="pk-led" cx="82" cy="33" r="2.8" fill="#2443c9"/>
+				<circle class="pk-led" cx="89.5" cy="33" r="2.8" fill="#2443c9" fill-opacity=".6"/>
+				<circle class="pk-led" cx="97" cy="33" r="2.8" fill="#2443c9" fill-opacity=".3"/>
+				<rect x="50" y="88" width="30" height="6" rx="3" fill="#d5dcf8"/>
+				</g>
+				<g class="pk-rings" fill="#0f1b46"><rect x="21" y="34" width="15" height="6" rx="3"/><rect x="21" y="60" width="15" height="6" rx="3"/><rect x="21" y="86" width="15" height="6" rx="3"/><g fill="#fff"><rect x="21" y="32" width="15" height="6" rx="3"/><rect x="21" y="58" width="15" height="6" rx="3"/><rect x="21" y="84" width="15" height="6" rx="3"/></g></g>
+				</g>
 				</g>
 			</svg>
+			<div id="boot-hole"></div>
 		</div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>

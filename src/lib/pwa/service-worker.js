@@ -1,4 +1,4 @@
-const CACHE = 'pokedex-v13';
+const CACHE = 'pokedex-v14';
 
 self.addEventListener('install', (event) => {
 	event.waitUntil(self.skipWaiting());
@@ -107,7 +107,7 @@ self.addEventListener('push', (event) => {
 		self.registration
 			.showNotification(notice.title, {
 				body: notice.body,
-				icon: '/icons/icon-192-v4.png',
+				icon: '/icons/icon-192-v5.png',
 				data: { url: notice.url }
 			})
 			.catch(() =>

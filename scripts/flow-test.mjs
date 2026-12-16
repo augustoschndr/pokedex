@@ -140,7 +140,7 @@ try {
 	}
 	const touch = await raw('/apple-touch-icon.png');
 	const precomposed = await raw('/apple-touch-icon-precomposed.png');
-	const versionedTouch = await raw('/icons/apple-touch-icon-v4.png');
+	const versionedTouch = await raw('/icons/apple-touch-icon-v5.png');
 	const oldTouch = await raw('/icons/apple-touch-icon.png');
 	const pngSig = '89504e470d0a1a0a';
 	check(touch.status === 200 && touch.headers.get('content-type')?.startsWith('image/png'), 'root touch icon is a png');
@@ -168,7 +168,7 @@ try {
 	const manifest = JSON.parse(manifestRes.buf.toString('utf8'));
 	check(manifest.background_color === '#FBF7F3' && manifest.theme_color === '#FBF7F3', 'manifest background defaults to light');
 	check(
-		manifest.icons.every((icon) => icon.src.includes('-v4.')),
+		manifest.icons.every((icon) => icon.src.includes('-v5.')),
 		'manifest icons are versioned'
 	);
 	check(!manifest.icons.some((icon) => icon.src === '/icons/icon-192.png'), 'manifest dropped the old icon url');
@@ -179,7 +179,7 @@ try {
 	check(login.headers.get('cdn-cache-control') === 'no-store', 'html cdn cache');
 	check(login.headers.get('cloudflare-cdn-cache-control') === 'no-store', 'html cloudflare cache');
 	const sw = await raw('/service-worker.js');
-	check(sw.status === 200 && sw.buf.toString('utf8').includes("const CACHE = 'pokedex-v13'"), 'service worker is served');
+	check(sw.status === 200 && sw.buf.toString('utf8').includes("const CACHE = 'pokedex-v14'"), 'service worker is served');
 	check(sw.headers.get('cache-control') === 'no-cache, no-store, must-revalidate', 'service worker is not cached');
 	check(sw.headers.get('cdn-cache-control') === 'no-store', 'service worker cdn cache');
 	check(sw.headers.get('cloudflare-cdn-cache-control') === 'no-store', 'service worker cloudflare cache');
@@ -206,9 +206,9 @@ try {
 			`immutable asset stays cached (${hashed.headers.get('cache-control')})`
 		);
 	}
-	check(loginHtml.includes('href="/icons/apple-touch-icon-v4.png"'), 'login head links the versioned touch icon');
+	check(loginHtml.includes('href="/icons/apple-touch-icon-v5.png"'), 'login head links the versioned touch icon');
 	check(loginHtml.includes('sizes="180x180"'), 'touch icon declares 180');
-	check(loginHtml.includes('href="/manifest.webmanifest?v=v4"'), 'manifest link is versioned');
+	check(loginHtml.includes('href="/manifest.webmanifest?v=v5"'), 'manifest link is versioned');
 	check(!loginHtml.includes('href="/icons/apple-touch-icon.png"'), 'login head dropped the old touch icon');
 	check(!loginHtml.includes('apple-touch-startup-image'), 'a system theme has no launch image');
 	const lightLogin = await fetch(origin + '/login', {
@@ -218,7 +218,7 @@ try {
 	const lightHtml = await lightLogin.text();
 	const startup = lightHtml.match(/<link rel="apple-touch-startup-image"[^>]*>/g) || [];
 	check(lightLogin.status === 200 && startup.length === 1, 'light theme emits one startup image');
-	check(startup[0]?.includes('/icons/startup-750x1334-v4.png') === true, 'light startup image');
+	check(startup[0]?.includes('/icons/startup-750x1334-v5.png') === true, 'light startup image');
 	check(!startup[0]?.includes('prefers-color-scheme'), 'startup image ignores system dark mode');
 	check(lightHtml.includes('content="#FBF7F3"'), 'light theme-color');
 	const darkLogin = await fetch(origin + '/login', {
@@ -226,7 +226,7 @@ try {
 		redirect: 'manual'
 	});
 	const darkHtml = await darkLogin.text();
-	check(darkHtml.includes('/icons/startup-750x1334-dark-v4.png'), 'dark startup image');
+	check(darkHtml.includes('/icons/startup-750x1334-dark-v5.png'), 'dark startup image');
 	check(darkHtml.includes('content="#1C1916"'), 'dark theme-color');
 	const darkManifestRes = await fetch(origin + '/manifest.webmanifest', {
 		headers: { cookie: 'pokedex-theme=dark' }
@@ -237,9 +237,9 @@ try {
 		'manifest colors follow the cookie'
 	);
 	check((darkManifestRes.headers.get('vary') || '').toLowerCase().includes('cookie'), 'manifest varies on the cookie');
-	const icon192 = await raw('/icons/icon-192-v4.png');
+	const icon192 = await raw('/icons/icon-192-v5.png');
 	check(icon192.status === 200 && pngSize(icon192.buf).width === 192, 'manifest 192 icon');
-	const startupPng = await raw('/icons/startup-750x1334-v4.png');
+	const startupPng = await raw('/icons/startup-750x1334-v5.png');
 	check(
 		startupPng.status === 200 && pngSize(startupPng.buf).width === 750 && pngSize(startupPng.buf).height === 1334,
 		'SE launch image'

@@ -102,6 +102,7 @@ export function contentBank(userId: string) {
 		id: l.id,
 		title: l.title,
 		format: l.format,
+		where: l.where,
 		model: l.model,
 		kind: kindOf(l),
 		text: assemble(l, lessonDrafts(userId, l.id))

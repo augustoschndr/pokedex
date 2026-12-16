@@ -15,14 +15,14 @@ import {
 } from '../src/lib/icons.ts';
 
 test('icon urls carry the revision and the root probes stay public', () => {
-	assert.equal(ICON_REV, 'v4');
-	assert.equal(appleTouchHref, '/icons/apple-touch-icon-v4.png');
-	assert.equal(versionedIcon('icon-192.png'), '/icons/icon-192-v4.png');
-	assert.equal(versionedIcon('favicon-32-dark.png'), '/icons/favicon-32-dark-v4.png');
-	assert.equal(manifestHref, '/manifest.webmanifest?v=v4');
+	assert.equal(ICON_REV, 'v5');
+	assert.equal(appleTouchHref, '/icons/apple-touch-icon-v5.png');
+	assert.equal(versionedIcon('icon-192.png'), '/icons/icon-192-v5.png');
+	assert.equal(versionedIcon('favicon-32-dark.png'), '/icons/favicon-32-dark-v5.png');
+	assert.equal(manifestHref, '/manifest.webmanifest?v=v5');
 	assert.equal(isPublicIconPath('/apple-touch-icon.png'), true);
 	assert.equal(isPublicIconPath('/apple-touch-icon-precomposed.png'), true);
-	assert.equal(isPublicIconPath('/icons/icon-512-v4.png'), true);
+	assert.equal(isPublicIconPath('/icons/icon-512-v5.png'), true);
 	assert.equal(isPublicIconPath('/today'), false);
 	assert.match(VERSIONED_CACHE, /immutable/);
 	assert.match(ROOT_TOUCH_CACHE, /max-age=300/);
@@ -31,7 +31,7 @@ test('icon urls carry the revision and the root probes stay public', () => {
 	assert.equal(uncachedDocument('/manifest.webmanifest', null), true);
 	assert.equal(uncachedDocument('/today', 'text/html; charset=utf-8'), true);
 	assert.equal(uncachedDocument('/_app/immutable/chunks/app.js', 'text/javascript'), false);
-	assert.equal(uncachedDocument('/icons/icon-192-v4.png', 'image/png'), false);
+	assert.equal(uncachedDocument('/icons/icon-192-v5.png', 'image/png'), false);
 });
 
 test('committed touch icon is a 180px png outside the static directory', () => {
@@ -45,7 +45,7 @@ test('committed touch icon is a 180px png outside the static directory', () => {
 
 test('the service worker does not cache-first icons and names the new artwork', () => {
 	const worker = fs.readFileSync('src/lib/pwa/service-worker.js', 'utf8');
-	assert.match(worker, /const CACHE = 'pokedex-v13'/);
+	assert.match(worker, /const CACHE = 'pokedex-v14'/);
 	assert.match(worker, /const immutable = url\.pathname\.startsWith\('\/_app\/immutable\/'\);/);
 	assert.match(worker, /pathname\.startsWith\('\/icons\/'\)/);
 	assert.match(worker, /pathname === '\/apple-touch-icon\.png'/);
