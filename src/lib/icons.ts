@@ -3,7 +3,7 @@
  * Bump it whenever the artwork changes. The new URL is a cache miss
  * for Safari, the service worker, and Cloudflare.
  */
-export const ICON_REV = 'v4';
+export const ICON_REV = 'v5';
 
 /** Hashed build assets can sit forever. These URLs change with ICON_REV. */
 export const VERSIONED_CACHE = 'public, max-age=31536000, immutable';

@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect width="128" height="128" fill="#1C1916"/>
-  <g fill="none" stroke="#F6F1EA" stroke-width="4.75" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" x="0" y="0" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+  <linearGradient id="pk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5cf0"/><stop offset="1" stop-color="#1a33a8"/></linearGradient>
+  <linearGradient id="pk-ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5fb"/></linearGradient>
+  <linearGradient id="pk-barrel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16245c"/><stop offset="1" stop-color="#2a3f96"/></linearGradient>
+  <radialGradient id="pk-glass" cx="0.5" cy="0.5" r="0.5"><stop offset="0.3" stop-color="#101c4c"/><stop offset="1" stop-color="#070d28"/></radialGradient>
+  <radialGradient id="pk-iris" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#9fb4ff"/><stop offset="0.6" stop-color="#3f62ff"/><stop offset="1" stop-color="#2443c9"/></radialGradient>
+  <clipPath id="pk-clip"><circle cx="64" cy="62" r="24"/></clipPath>
+<clipPath id="pk-tile"><rect width="128" height="128" rx="28"/></clipPath></defs>
+  <g clip-path="url(#pk-tile)">
+    <rect width="128" height="128" fill="url(#pk-bg)"/>
     
-  <rect x="20" y="24" width="88" height="82" rx="18"/>
-  <circle cx="44" cy="48" r="14"/>
-  <circle cx="44" cy="48" r="5.5"/>
-  <circle cx="70" cy="39" r="3.3" stroke-width="2.6"/>
-  <circle cx="81" cy="39" r="3.3" stroke-width="2.6"/>
-  <circle cx="92" cy="39" r="3.3" stroke-width="2.6"/>
-  <path d="M60 56 H78 V68 H106"/>
+  <g class="pk-dot"><circle cx="103" cy="26.5" r="5.5" fill="#0f1b46"/><circle cx="103" cy="24" r="5.5" fill="#fff"/></g>
+  <ellipse class="pk-shadow" cx="64" cy="84" rx="42" ry="34" fill="#060b22" fill-opacity=".3"/>
+  <g class="pk-l1"><circle cx="64" cy="71" r="43" fill="#0f1b46"/><circle cx="64" cy="62" r="43" fill="url(#pk-ring)"/></g>
+  <g class="pk-l2"><circle cx="64" cy="62" r="33" fill="url(#pk-barrel)"/><circle cx="64" cy="64.5" r="30.5" fill="#2f4fd8"/><circle cx="64" cy="62" r="27.5" fill="#0a1233"/></g>
+  <g class="pk-l3">
+    <circle cx="64" cy="62" r="24" fill="url(#pk-glass)"/>
+    <g clip-path="url(#pk-clip)"><path d="M66.7 51.85 L86.04 71.12 M74.14 59.26 L67.12 85.65 M71.44 69.41 L45.08 76.52 M61.3 72.15 L41.96 52.88 M53.86 64.74 L60.88 38.35 M56.56 54.59 L82.92 47.48" stroke="#2c3f8f" stroke-width="1.1" fill="none"/></g>
+    <polygon class="pk-iris" points="66.7,51.85 74.14,59.26 71.44,69.41 61.3,72.15 53.86,64.74 56.56,54.59" fill="url(#pk-iris)"/>
+    <path class="pk-glint" d="M47 51 A21 21 0 0 1 62 41.2" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="78" cy="75" r="2" fill="#fff" fill-opacity=".45"/>
+  </g>
 
   </g>
 </svg>
