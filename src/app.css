@@ -19,6 +19,7 @@
 	--display: "Bricolage Grotesque", "Instrument Sans", sans-serif;
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--pad: 20px;
+	--btn-edge: #0f1b46;
 	--accent: #2443c9;
 	--accent-hot: #d9382a;
 	--serif: "Instrument Serif", Georgia, serif;
@@ -49,6 +50,7 @@
 	--info: #9ec0dc;
 	--danger: #f0b0b0;
 	--shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+	--btn-edge: #6f8cff;
 	--accent: #6f8cff;
 	--accent-hot: #e04a3a;
 	--study: #5b524a;
@@ -816,19 +818,26 @@ a.stretch:focus-visible { outline: none; }
 }
 .serif { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -0.01em; }
 .title-light { font-family: var(--font); font-weight: 400; letter-spacing: -0.035em; text-wrap: balance; }
+/* The app's one signature button: the proposal's pill and arrow, with Duolingo's solid edge that sinks when pressed. */
 .pill-btn {
 	--h: 54px;
+	--edge: var(--btn-edge);
+	position: relative;
+	overflow: hidden;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 14px;
 	width: 100%;
 	height: var(--h);
+	margin-bottom: 4px;
 	padding: 0 6px 0 22px;
 	border: 0;
 	border-radius: 99px;
 	background: var(--ink);
 	color: var(--bg);
+	/* A solid edge, a hairline of light on top. No blur anywhere. */
+	box-shadow: 0 4px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.25);
 	font-size: 16px;
 	font-weight: 500;
 	letter-spacing: -0.01em;
@@ -836,8 +845,9 @@ a.stretch:focus-visible { outline: none; }
 	white-space: nowrap;
 	user-select: none;
 	-webkit-user-select: none;
+	-webkit-touch-callout: none;
 	touch-action: manipulation;
-	transition: transform 160ms var(--ease), background-color 200ms ease;
+	transition: transform 110ms var(--ease), box-shadow 110ms var(--ease), background-color 200ms ease;
 }
 .pill-btn .arr {
 	display: grid;
@@ -848,12 +858,25 @@ a.stretch:focus-visible { outline: none; }
 	border-radius: 50%;
 	background: var(--bg);
 	color: var(--ink);
+	box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.12);
 }
-.pill-btn:active:not(:disabled) { transform: scale(0.97); }
-.pill-btn:active:not(:disabled) .arr svg { transform: translateX(3px); }
 .pill-btn .arr svg { transition: transform 200ms var(--ease); }
-.pill-btn:disabled { background: var(--fill); color: var(--muted); cursor: default; }
-.pill-btn:disabled .arr { background: transparent; color: var(--muted); }
+.pill-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 rgb(0 0 0 / 0.25); }
+.pill-btn:active:not(:disabled) .arr svg { transform: translateX(3px); }
+/* One pass of light when the button wakes up, so you notice it is ready. */
+.pill-btn:not(:disabled)::after {
+	content: "";
+	position: absolute;
+	inset: 0 auto 0 0;
+	width: 40%;
+	background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.22), transparent);
+	transform: translateX(-120%);
+	animation: pill-shine 900ms 120ms var(--ease) 1 both;
+	pointer-events: none;
+}
+@keyframes pill-shine { to { transform: translateX(320%); } }
+.pill-btn:disabled { background: var(--fill); color: var(--muted); box-shadow: 0 4px 0 var(--line); cursor: default; }
+.pill-btn:disabled .arr { background: transparent; color: var(--muted); box-shadow: none; }
 .pill-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .lstats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
 .lstat { padding: 16px 16px 8px; border-left: 1px solid var(--line); }

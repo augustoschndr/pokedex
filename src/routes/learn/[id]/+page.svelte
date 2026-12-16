@@ -477,6 +477,6 @@
 	.is-no .verdict-title { color: var(--danger); }
 	.verdict-body { margin-top: 4px; font-size: 15px; line-height: 1.4; color: var(--ink-soft); }
 
-	.is-ok .pill-btn { background: var(--ok); }
-	.is-no .pill-btn { background: var(--danger); }
+	.is-ok .pill-btn { background: var(--ok); --edge: color-mix(in srgb, var(--ok) 60%, #000); }
+	.is-no .pill-btn { background: var(--danger); --edge: color-mix(in srgb, var(--danger) 60%, #000); }
 </style>
