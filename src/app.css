@@ -214,6 +214,38 @@ html:has(.app-shell) body {
 	color: var(--ink);
 }
 .art svg { width: 100%; height: auto; max-height: 200px; }
+/* The notebook from the Home Screen icon: it drops in, then floats. */
+.art-mark { position: relative; display: block; animation: mark-drop 700ms cubic-bezier(0.34, 1.4, 0.64, 1) 120ms both; }
+.art-mark img { display: block; width: 128px; height: 128px; border-radius: 29px; box-shadow: 0 10px 0 color-mix(in srgb, var(--accent) 28%, transparent); animation: mark-float 4.2s ease-in-out 900ms infinite; }
+.art-mark.is-key::before, .art-mark.is-key::after {
+	content: "";
+	position: absolute;
+	inset: -18px;
+	border: 1.5px solid var(--accent);
+	border-radius: 44px;
+	opacity: 0;
+	animation: mark-ring 2.4s ease-out 600ms infinite;
+}
+.art-mark.is-key::after { animation-delay: 1.8s; }
+@keyframes mark-drop { from { opacity: 0; transform: translateY(-28px) scale(0.9) rotate(-8deg); } }
+@keyframes mark-float { 50% { transform: translateY(-6px) rotate(1.5deg); } }
+@keyframes mark-ring { from { opacity: 0.55; transform: scale(0.86); } to { opacity: 0; transform: scale(1.18); } }
+.intro-steps { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.intro-steps li { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.35; }
+.intro-steps b { font-weight: 500; }
+.intro-steps span { color: var(--muted); }
+/* Intro screens arrive one piece after another. */
+.step-main > *, .step-footer { animation: step-rise 460ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.step-main > :nth-child(2) { animation-delay: 60ms; }
+.step-main > :nth-child(3) { animation-delay: 120ms; }
+.step-main > :nth-child(4) { animation-delay: 180ms; }
+.step-main > :nth-child(n + 5) { animation-delay: 240ms; }
+.step-footer { animation-delay: 300ms; }
+.intro-steps li { animation: step-rise 460ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.intro-steps li:nth-child(1) { animation-delay: 420ms; }
+.intro-steps li:nth-child(2) { animation-delay: 500ms; }
+.intro-steps li:nth-child(3) { animation-delay: 580ms; }
+@keyframes step-rise { from { opacity: 0; transform: translateY(10px); } }
 
 .toprow {
 	display: flex;

@@ -102,8 +102,8 @@
 				<p class="meta">Open Pokedex from the Home Screen icon to turn notifications on.</p>
 				<button class="pill full" type="button" onclick={() => (mode = 'home')}>Show the steps</button>
 			{:else}
-				<button class="pill full" type="button" disabled={busy} onclick={notes}>
-					Enable notifications <span aria-hidden="true">→</span>
+				<button class="pill-btn" type="button" disabled={busy} onclick={notes}>
+					Enable notifications <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 				</button>
 			{/if}
 			<button class="text-btn" type="button" onclick={finish}>Not now</button>
@@ -118,13 +118,13 @@
 		</div>
 		<div class="step-footer stack">
 			{#if promptEvent}
-				<button class="pill full" type="button" disabled={busy} onclick={install}>
-					Install <span aria-hidden="true">→</span>
+				<button class="pill-btn" type="button" disabled={busy} onclick={install}>
+					Install <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 				</button>
 				<button class="text-btn" type="button" onclick={() => (mode = 'notes')}>Not now</button>
 			{:else}
-				<button class="pill full" type="button" onclick={() => (mode = 'notes')}>
-					Continue <span aria-hidden="true">→</span>
+				<button class="pill-btn" type="button" onclick={() => (mode = 'notes')}>
+					Continue <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 				</button>
 			{/if}
 		</div>
