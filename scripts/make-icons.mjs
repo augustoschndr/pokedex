@@ -6,29 +6,45 @@ const dir = path.resolve('src/lib/brand/icons');
 fs.mkdirSync(dir, { recursive: true });
 
 /**
- * The icon is a lens built from stacked layers, each with a wall under it.
+ * The icon is a tech notebook built from stacked layers: wall, pages, first page, cover.
  * src/app.html carries the same layers for the opening animation. Keep them identical.
  */
 export const markDefs = `
   <linearGradient id="pk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a5cf0"/><stop offset="1" stop-color="#1a33a8"/></linearGradient>
-  <linearGradient id="pk-ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe5fb"/></linearGradient>
-  <linearGradient id="pk-barrel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16245c"/><stop offset="1" stop-color="#2a3f96"/></linearGradient>
-  <radialGradient id="pk-glass" cx="0.5" cy="0.5" r="0.5"><stop offset="0.3" stop-color="#101c4c"/><stop offset="1" stop-color="#070d28"/></radialGradient>
-  <radialGradient id="pk-iris" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#9fb4ff"/><stop offset="0.6" stop-color="#3f62ff"/><stop offset="1" stop-color="#2443c9"/></radialGradient>
-  <clipPath id="pk-clip"><circle cx="64" cy="62" r="24"/></clipPath>
+  <linearGradient id="pk-cover" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e8fb"/></linearGradient>
+  <radialGradient id="pk-glass" cx="0.38" cy="0.32" r="0.8"><stop offset="0" stop-color="#6f8cff"/><stop offset="0.55" stop-color="#2443c9"/><stop offset="1" stop-color="#0f1b46"/></radialGradient>
 `;
 
 export const markShapes = `
-  <g class="pk-dot"><circle cx="103" cy="26.5" r="5.5" fill="#0f1b46"/><circle cx="103" cy="24" r="5.5" fill="#fff"/></g>
-  <ellipse class="pk-shadow" cx="64" cy="84" rx="42" ry="34" fill="#060b22" fill-opacity=".3"/>
-  <g class="pk-l1"><circle cx="64" cy="71" r="43" fill="#0f1b46"/><circle cx="64" cy="62" r="43" fill="url(#pk-ring)"/></g>
-  <g class="pk-l2"><circle cx="64" cy="62" r="33" fill="url(#pk-barrel)"/><circle cx="64" cy="64.5" r="30.5" fill="#2f4fd8"/><circle cx="64" cy="62" r="27.5" fill="#0a1233"/></g>
-  <g class="pk-l3">
-    <circle cx="64" cy="62" r="24" fill="url(#pk-glass)"/>
-    <g clip-path="url(#pk-clip)"><path d="M66.7 51.85 L86.04 71.12 M74.14 59.26 L67.12 85.65 M71.44 69.41 L45.08 76.52 M61.3 72.15 L41.96 52.88 M53.86 64.74 L60.88 38.35 M56.56 54.59 L82.92 47.48" stroke="#2c3f8f" stroke-width="1.1" fill="none"/></g>
-    <polygon class="pk-iris" points="66.7,51.85 74.14,59.26 71.44,69.41 61.3,72.15 53.86,64.74 56.56,54.59" fill="url(#pk-iris)"/>
-    <path class="pk-glint" d="M47 51 A21 21 0 0 1 62 41.2" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="78" cy="75" r="2" fill="#fff" fill-opacity=".45"/>
+  <g transform="rotate(-7 64 64)">
+    <rect class="pk-shadow" x="27" y="30" width="74" height="86" rx="13" fill="#060b22" fill-opacity=".3"/>
+    <g class="pk-l1"><rect x="27" y="27" width="74" height="86" rx="13" fill="#0f1b46"/></g>
+    <g class="pk-l2">
+      <rect x="27" y="22.5" width="74" height="86" rx="13" fill="#c5cff5"/>
+      <path d="M40 105.2 H90 M40 107.2 H90" stroke="#8d9fe0" stroke-width=".8" stroke-linecap="round"/>
+      <g class="pk-tab"><rect x="90" y="56.5" width="20" height="13" rx="3.5" fill="#0f1b46"/><rect x="90" y="54" width="20" height="13" rx="3.5" fill="#9fb4ff"/></g>
+    </g>
+    <g class="pk-l3">
+      <g class="pk-page">
+        <rect x="27" y="18" width="74" height="86" rx="13" fill="#fff"/>
+        <path d="M48 38 H72" stroke="#2443c9" stroke-width="4" stroke-linecap="round"/>
+        <path d="M48 52 H90 M48 64 H90 M48 76 H80" stroke="#c9d4ff" stroke-width="3" stroke-linecap="round"/>
+      </g>
+      <g class="pk-cover">
+        <rect x="27" y="18" width="74" height="86" rx="13" fill="url(#pk-cover)"/>
+        <path d="M42 18 V104" stroke="#c3cdf5" stroke-width="1.2"/>
+        <path d="M42 68 H72 V80 H101" fill="none" stroke="#c9d4ff" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="62" cy="47.5" r="14" fill="#0f1b46"/>
+        <circle cx="62" cy="45" r="14" fill="url(#pk-glass)"/>
+        <circle cx="62" cy="45" r="6.5" fill="#0a1233"/>
+        <circle class="pk-glint" cx="57" cy="40" r="3" fill="#fff"/>
+        <circle class="pk-led" cx="82" cy="33" r="2.8" fill="#2443c9"/>
+        <circle class="pk-led" cx="89.5" cy="33" r="2.8" fill="#2443c9" fill-opacity=".6"/>
+        <circle class="pk-led" cx="97" cy="33" r="2.8" fill="#2443c9" fill-opacity=".3"/>
+        <rect x="50" y="88" width="30" height="6" rx="3" fill="#d5dcf8"/>
+      </g>
+      <g class="pk-rings" fill="#0f1b46"><rect x="21" y="34" width="15" height="6" rx="3"/><rect x="21" y="60" width="15" height="6" rx="3"/><rect x="21" y="86" width="15" height="6" rx="3"/><g fill="#fff"><rect x="21" y="32" width="15" height="6" rx="3"/><rect x="21" y="58" width="15" height="6" rx="3"/><rect x="21" y="84" width="15" height="6" rx="3"/></g></g>
+    </g>
   </g>
 `;
 

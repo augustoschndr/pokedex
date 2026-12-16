@@ -59,10 +59,10 @@
 			const remove = () => {
 				if (boot.isConnected) boot.remove();
 			};
-			window.setTimeout(remove, 520);
+			window.setTimeout(remove, 700);
 		};
-		// The layers finish stacking at about 0.8 s. Leave before that and the opening never shows.
-		window.setTimeout(go, Math.max(0, 850 - performance.now()));
+		// The layers finish stacking at about 0.9 s. Leave before that and the opening never shows.
+		window.setTimeout(go, Math.max(0, 950 - performance.now()));
 	}
 
 	onMount(() => {

@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 
 const shapes = [
-	'<circle cx="64" cy="62" r="43" fill="url(#pk-ring)"/>',
-	'<circle cx="64" cy="62" r="24" fill="url(#pk-glass)"/>',
-	'<polygon class="pk-iris" points="66.7,51.85 74.14,59.26 71.44,69.41 61.3,72.15 53.86,64.74 56.56,54.59" fill="url(#pk-iris)"/>',
-	'<circle cx="103" cy="24" r="5.5" fill="#fff"/>',
+	'<rect x="27" y="18" width="74" height="86" rx="13" fill="url(#pk-cover)"/>',
+	'<circle cx="62" cy="45" r="14" fill="url(#pk-glass)"/>',
+	'<path d="M42 68 H72 V80 H101" fill="none" stroke="#c9d4ff" stroke-width="2.6" stroke-linejoin="round"/>',
+	'<circle class="pk-led" cx="82" cy="33" r="2.8" fill="#2443c9"/>',
 	'<stop offset="0" stop-color="#3a5cf0"/>'
 ];
 
