@@ -2,6 +2,7 @@
 	let { path, pending = 0 }: { path: string; pending?: number } = $props();
 
 	const tabs = [
+		{ href: '/learn', label: 'Learn', icon: 'learn' },
 		{ href: '/today', label: 'Today', icon: 'today' },
 		{ href: '/week', label: 'Week', icon: 'week' },
 		{ href: '/plan', label: 'Plan', icon: 'plan' },
@@ -13,7 +14,10 @@
 	{#each tabs as tab}
 		<a href={tab.href} aria-current={path === tab.href || path.startsWith(`${tab.href}/`) ? 'page' : undefined}>
 			<svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-				{#if tab.icon === 'today'}
+				{#if tab.icon === 'learn'}
+					<path d="M12 4.5 3.5 9 12 13.5 20.5 9 12 4.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+					<path d="M7 11.2v4.3c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.3M20.5 9v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+				{:else if tab.icon === 'today'}
 					<circle cx="12" cy="12" r="7.25" stroke="currentColor" stroke-width="1.5" />
 					<path d="M12 8.5V12l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
 				{:else if tab.icon === 'week'}

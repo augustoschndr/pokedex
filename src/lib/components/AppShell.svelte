@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import LearnPage from '../../routes/learn/+page.svelte';
 	import MorePage from '../../routes/more/+page.svelte';
 	import PlanPage from '../../routes/plan/+page.svelte';
 	import TodayPage from '../../routes/today/+page.svelte';
@@ -27,6 +28,7 @@
 		path: string;
 		pending?: number;
 		tabs: {
+			learn: { progress: unknown };
 			today: { screen: unknown };
 			week: Record<string, unknown>;
 			plan: { plan: unknown };
@@ -36,6 +38,7 @@
 	} = $props();
 
 	const titles: Record<TabHref, string> = {
+		'/learn': 'Learn',
 		'/today': 'Today',
 		'/week': 'Week',
 		'/plan': 'Plan',
@@ -328,7 +331,9 @@
 					inert={onTab ? i !== shown && !moving : true}
 					aria-hidden={onTab ? i !== shown && !moving : true}
 				>
-					{#if href === '/today'}
+					{#if href === '/learn'}
+						<LearnPage data={tabs.learn as never} />
+					{:else if href === '/today'}
 						<TodayPage data={tabs.today as never} />
 					{:else if href === '/week'}
 						<WeekPage data={tabs.week as never} />

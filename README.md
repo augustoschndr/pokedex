@@ -1,6 +1,8 @@
 # Pokedex
 
-Augusto's pocket assistant. An installable iPhone PWA for the CEO Operating Plan: today's task, this week's list, the plan, and everything else (study, briefs, decisions, settings).
+Augusto's pocket assistant. An installable iPhone PWA for the CEO Operating Plan: a creator course (Learn, new in v2), today's task, this week's list, the plan, and everything else (study, briefs, decisions, settings).
+
+v2 adds **Learn**, a Duolingo-style course on how the biggest creators in Brazil and the US grow, rebuilt for Escape Television and untitledfolderr.co. See [docs/LEARN.md](docs/LEARN.md).
 
 BALTHA posts content. Augusto reads it on his phone, ticks physical to-dos, and answers decisions. The phone cannot edit briefs. There is no analytics, no third-party push service, and no font or script loaded from a CDN at runtime.
 
@@ -59,7 +61,7 @@ docker run --rm -p 3000:3000 \
   pokedex
 ```
 
-The process listens on `PORT` (default 3000). `GET /api/health` returns `{ "ok": true, "version": "1.0.0" }` with no auth. The image drops to a non-root user after making `/data` writable.
+The process listens on `PORT` (default 3000). `GET /api/health` returns `{ "ok": true, "version": "2.0.0" }` with no auth. The image drops to a non-root user after making `/data` writable.
 
 Coolify, when you are ready to create the application (this repo does not create it):
 

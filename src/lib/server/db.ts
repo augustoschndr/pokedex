@@ -269,6 +269,15 @@ CREATE TABLE IF NOT EXISTS step_comment (
 );
 
 CREATE INDEX IF NOT EXISTS idx_plan_phase ON plan_phase(user_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS lesson_done (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  lesson_id TEXT NOT NULL,
+  xp INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  done_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, lesson_id, day)
+);
 `;
 
 function ensureColumn(database: Database.Database, table: string, name: string, definition: string): void {

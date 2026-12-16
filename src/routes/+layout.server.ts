@@ -1,5 +1,6 @@
 import { pendingDecisionCount } from '$lib/server/content';
 import { secureCookie } from '$lib/server/env';
+import { learnProgress } from '$lib/server/learn';
 import { morePage, planPage, todayPage, weekPage } from '$lib/server/screens';
 import { userTheme } from '$lib/server/theme';
 import { THEME_COOKIE, themeForRequest } from '$lib/theme';
@@ -22,6 +23,7 @@ export const load: LayoutServerLoad = ({ locals, cookies }) => {
 		vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',
 				tabs: user
 			? {
+					learn: { progress: learnProgress(user.id) },
 					today: { screen: todayPage(user.id) },
 					week: weekPage(user.id),
 					plan: { plan: planPage(user.id) },

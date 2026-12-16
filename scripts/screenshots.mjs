@@ -61,6 +61,64 @@ async function waitHealth() {
 	throw new Error('server did not start');
 }
 
+/** Plays the first lesson end to end: intro, match, a wrong answer, the finish, and the trail after it. */
+async function learnShots(page) {
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-trail');
+	await page.getByRole('link', { name: /Five kinds of creator, start/ }).click();
+	await page.waitForURL('**/learn/l-categories');
+	await shot(page, 'learn-intro');
+	await page.getByRole('button', { name: 'Got it' }).click();
+	const pairs = [
+		['MrBeast', 'Spectacle'],
+		['Alex Hormozi', 'Operator'],
+		['Chris Do', 'Creative educator']
+	];
+	for (const [a, b] of pairs) {
+		await page.getByRole('button', { name: a, exact: true }).click();
+		await page.getByRole('button', { name: b, exact: true }).click();
+	}
+	await page.getByRole('button', { name: 'Mark Rober', exact: true }).click();
+	await shot(page, 'learn-match');
+	await page.getByRole('button', { name: 'Storyteller', exact: true }).click();
+	await page.getByRole('button', { name: 'Pieter Levels', exact: true }).click();
+	await page.getByRole('button', { name: 'Builder in public', exact: true }).click();
+	await page.getByRole('button', { name: 'Check' }).click();
+	await page.getByRole('button', { name: 'Continue' }).click();
+	for (const [a, b] of [
+		['Carlinhos Maia', 'Spectacle'],
+		['Joel Jota', 'Operator'],
+		['Leandro Ladeira', 'Creative educator'],
+		['Mari Krüger', 'Storyteller']
+	]) {
+		await page.getByRole('button', { name: a, exact: true }).click();
+		await page.getByRole('button', { name: b, exact: true }).click();
+	}
+	await page.getByRole('button', { name: 'Check' }).click();
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.getByRole('radio', { name: 'Operators' }).click();
+	await page.getByRole('button', { name: 'Check' }).click();
+	await page.getByRole('status').waitFor();
+	await shot(page, 'learn-wrong');
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.getByRole('heading', { name: 'Lesson complete' }).waitFor();
+	await shot(page, 'learn-complete');
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.waitForURL('**/learn');
+	await page.getByRole('link', { name: /Five kinds of creator, done/ }).waitFor();
+	await page.getByText(/^\s*\d+ of 30 XP today/).waitFor();
+	await shot(page, 'learn-trail-after');
+	await page.goto(origin + '/learn/l-hooks', { waitUntil: 'networkidle' });
+	await page.getByRole('button', { name: 'Got it' }).click();
+	await shot(page, 'learn-match-hooks');
+	await page.goto(origin + '/learn/l-week-rhythm', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-calendar');
+	await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-trail-dark');
+	await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+}
+
 async function shot(page, name) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(150);
@@ -185,7 +243,7 @@ async function assertHeaderClear(page, name, { width, height, top, bottom, schem
 	if (name) await shot(page, name);
 }
 
-const browser = await chromium.launch({
+const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
 	headless: true,
 	args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
 });
@@ -299,12 +357,15 @@ try {
 	await assertStepFits(home, 'notifications');
 	await shot(home, 'onboarding-notifications');
 	await home.getByRole('button', { name: 'Not now' }).click();
-	await home.waitForURL('**/today');
+	await home.waitForURL('**/learn');
 	await standalone.close();
 
 	await page.goto(origin + '/today', { waitUntil: 'networkidle' });
 
+	await learnShots(page);
+
 	const tabs = [
+		['tab-learn', '/learn'],
 		['tab-today', '/today'],
 		['tab-week', '/week'],
 		['tab-you', '/you'],
