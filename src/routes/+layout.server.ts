@@ -1,7 +1,6 @@
 import { pendingDecisionCount } from '$lib/server/content';
 import { secureCookie } from '$lib/server/env';
-import { learnProgress } from '$lib/server/learn';
-import { morePage, planPage, todayPage, weekPage } from '$lib/server/screens';
+import { tabsData } from '$lib/server/tabs';
 import { userTheme } from '$lib/server/theme';
 import { THEME_COOKIE, themeForRequest } from '$lib/theme';
 import type { LayoutServerLoad } from './$types';
@@ -21,14 +20,6 @@ export const load: LayoutServerLoad = ({ locals, cookies }) => {
 		theme,
 		pendingDecisions: user ? pendingDecisionCount(user.id) : 0,
 		vapidPublicKey: process.env.VAPID_PUBLIC_KEY ?? '',
-				tabs: user
-			? {
-					learn: { progress: learnProgress(user.id) },
-					today: { screen: todayPage(user.id) },
-					week: weekPage(user.id),
-					plan: { plan: planPage(user.id) },
-					more: morePage(user.id)
-				}
-			: null
+		tabs: user ? tabsData(user.id) : null
 	};
 };

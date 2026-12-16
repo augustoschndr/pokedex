@@ -1,7 +1,9 @@
-import { morePage } from '$lib/server/screens';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => {
-	if (!locals.user) return { openTodos: 0, studyCount: 0, briefCount: 0, pending: 0 };
-	return morePage(locals.user.id);
+// The layout already loaded every tab; reuse it rather than query twice.
+export const load: PageServerLoad = async ({ parent }) => {
+	const { tabs } = await parent();
+	if (!tabs) throw redirect(303, '/login');
+	return tabs.more;
 };

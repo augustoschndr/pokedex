@@ -31,8 +31,8 @@
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 	</div>
 	<div class="step-footer stack">
-		<button class="pill full" type="button" disabled={busy} onclick={enter}>
-			{busy ? 'Waiting' : 'Continue'} <span aria-hidden="true">→</span>
+		<button class="pill-btn" type="button" disabled={busy} onclick={enter}>
+			{busy ? 'Waiting' : 'Continue'} <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 		</button>
 		<a class="text-btn" href="/setup" style="text-align:center">Use a setup code</a>
 	</div>

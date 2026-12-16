@@ -34,11 +34,11 @@
 <svelte:head><title>Content bank · Pokedex</title></svelte:head>
 
 <main class="step">
-	<a class="back-btn" href="/learn">
+	<a class="back-btn" href="/learn" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
 			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 		</svg>
-		Learn
+		Back
 	</a>
 	<h1 class="title-light" style="margin-top: 16px; font-size: 38px; line-height: 1">Content <em class="serif">bank</em></h1>
 	{#if data.pieces.length === 0}
@@ -78,7 +78,7 @@
 	{/if}
 
 	{#if data.log.length}
-		<p class="tag log-tag">Posted · {data.log.length}</p>
+		<p class="tag log-tag" id="posted">Posted · {data.log.length}</p>
 		<ul class="log">
 			{#each data.log as post (post.id)}
 				<li>

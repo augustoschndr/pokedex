@@ -1,9 +1,9 @@
-import { weekPage } from '$lib/server/screens';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => {
-	if (!locals.user) {
-		return { today: '', dateLabel: '', intro: '', days: [], undated: [], plan: null };
-	}
-	return weekPage(locals.user.id);
+// The layout already loaded every tab; reuse it rather than query twice.
+export const load: PageServerLoad = async ({ parent }) => {
+	const { tabs } = await parent();
+	if (!tabs) throw redirect(303, '/login');
+	return tabs.week;
 };

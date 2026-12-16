@@ -26,13 +26,18 @@
 <section class="step">
 	{#if data.step === 'welcome'}
 		<div class="step-main">
-			<p class="kicker">Welcome to</p>
-			<h1 class="wordmark">Pokedex</h1>
-			<p class="lede">The lesson to film, the week's shots, and the decisions only you answer.</p>
+			<p class="kicker">Pokedex</p>
+			<h1 class="title-light">Make it, post it, <em class="serif">earn it</em></h1>
+			<p class="lede">Your story and your business, turned into posts. One thing to do each day.</p>
 			<Art name="welcome" />
+			<ol class="intro-steps">
+				<li><b>Today</b><span>The one thing to do, and how to prepare</span></li>
+				<li><b>Learn</b><span>Steal the move, write your version, step by step</span></li>
+				<li><b>Post</b><span>XP, a streak, and a week that adds up</span></li>
+			</ol>
 		</div>
 		<div class="step-footer">
-			<a class="pill full" href="/setup?step=code">Get started <span aria-hidden="true">→</span></a>
+			<a class="pill-btn" href="/setup?step=code">Get started <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
 		</div>
 	{:else if data.step === 'code'}
 		<form method="POST" action="?/code" class="step-main">
@@ -55,7 +60,7 @@
 			{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 			<div class="step-footer" style="margin-top: auto">
 				<a class="text-btn" href="/setup">Back</a>
-				<button class="pill" type="submit">Next <span aria-hidden="true">→</span></button>
+				<button class="pill-btn" type="submit">Next <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 			</div>
 		</form>
 	{:else}
@@ -68,8 +73,8 @@
 		</div>
 		<div class="step-footer">
 			<a class="text-btn" href="/setup?step=code">Back</a>
-			<button class="pill" type="button" disabled={busy} onclick={passkey}>
-				{busy ? 'Waiting' : 'Create passkey'} <span aria-hidden="true">→</span>
+			<button class="pill-btn" type="button" disabled={busy} onclick={passkey}>
+				{busy ? 'Waiting' : 'Create passkey'} <span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</button>
 		</div>
 	{/if}

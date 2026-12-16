@@ -316,7 +316,7 @@ try {
 		check(todayPage.text.includes('Origin-story'), 'lesson shows on its own day');
 	}
 	const weekPage = await api('/week', { cookie });
-	check(weekPage.status === 200 && weekPage.text.includes('>Week<'), 'week page');
+	check(weekPage.status === 200 && weekPage.text.includes('This week'), 'week page');
 	check(!weekPage.text.includes('Nothing scheduled'), 'week is a list, not an empty calendar');
 	const theme = await api('/api/v1/me/theme', { method: 'POST', cookie, body: { theme: 'dark' } });
 	check(theme.status === 200 && theme.json.theme === 'dark', 'theme saved');
@@ -337,7 +337,7 @@ try {
 		const weekEnd = addIso(weekStart, 6);
 		const inWeek = week.json.items.filter((item) => item.date >= weekStart && item.date <= weekEnd);
 		if (inWeek.length === 0) {
-			check(weekPage.text.includes('Nothing this week'), 'empty week says so');
+			check(weekPage.text.includes('Nothing from the brief this week'), 'empty week says so');
 		} else {
 			check(weekPage.text.includes(`${inWeek.filter((item) => item.done).length} of ${inWeek.length}`), 'week progress');
 			for (const item of inWeek) check(weekPage.text.includes(item.title), `week lists ${item.title}`);

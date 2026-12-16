@@ -197,12 +197,12 @@ export function homeScreenCopy(client: InstallClient): HomeScreenCopy | null {
 
 export function notificationCopy(client: InstallClient): string {
 	if (client.ios && client.standalone) {
-		return 'A short push when a brief arrives. iPhone and iPad only allow this from the Home Screen app, which is this one.';
+		return 'A morning note with the one thing to do and how to prepare, and an evening nudge for the journal. iPhone and iPad only allow this from the Home Screen app, which is this one.';
 	}
 	if (client.ios) {
 		return 'iPhone and iPad only allow notifications from the Home Screen app. Open Pokedex from that icon first.';
 	}
-	return 'A short push when a brief arrives.';
+	return 'A morning note with the one thing to do and how to prepare, and an evening nudge for the journal.';
 }
 
 export function listenForInstallPrompt(onPrompt: (event: BeforeInstallPromptEvent) => void): () => void {

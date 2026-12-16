@@ -1159,6 +1159,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 	const drafts = db().prepare('SELECT * FROM lesson_draft WHERE user_id = ? ORDER BY lesson_id, slot').all(userId);
 	const posted = db().prepare('SELECT * FROM post_log WHERE user_id = ? ORDER BY posted_at').all(userId);
 	const journal = db().prepare('SELECT * FROM journal WHERE user_id = ? ORDER BY created_at').all(userId);
+	const coachSent = db().prepare('SELECT day, slot FROM coach_sent WHERE user_id = ? ORDER BY day').all(userId);
 	return {
 		app: 'pokedex',
 		exported_at: nowIso(),
@@ -1179,7 +1180,8 @@ export function exportAll(userId: string): Record<string, unknown> {
 		lessons_done: lessons,
 		lesson_drafts: drafts,
 		posts: posted,
-		journal
+		journal,
+		coach_sent: coachSent
 	};
 }
 
@@ -1190,6 +1192,7 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'lesson_draft',
 			'post_log',
 			'journal',
+			'coach_sent',
 			'step_comment',
 			'decision_event',
 			'decision',
