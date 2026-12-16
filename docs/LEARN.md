@@ -18,7 +18,9 @@ The quests live in `src/lib/learn/course.ts`, in parts that follow the 12-week c
 
 Each quest: the move (one card), quick checks on *your* version (choice, match, order), then you write each part of the post (`write` steps with a slot name; "Start from an example" fills a draft in your voice), and the `ship` step assembles it from a template. The finished piece opens in the Teleprompter or copies, and lands in the **Content bank** (`/learn/bank`). Missions are the real-world step (film it, send it to Abrasom).
 
-What you write is saved in `lesson_draft` and prefilled when you replay. XP is 10 per quest plus 2 per check right first time, computed on the server. `lesson_done` keeps one row per quest per day, so the streak counts real days. Export and delete-all include both tables. Lesson ids and slot names are stored, so keep them stable. `scripts/learn.test.ts` checks that every template uses every slot.
+**Doing beats studying.** v1 told you what to film but did not get you to film it. In v2 a finished quest pays 10–20 XP, but marking a piece as published in the Content bank pays **+50 XP** (once per piece), and the Learn tab tracks a weekly goal of 3 posts (Tuesday reel, Thursday carousel, Friday thread). Posting days count toward the streak.
+
+What you write is saved in `lesson_draft` each time you tap Save and prefilled when you replay. XP is 10 per quest plus 2 per check right first time, computed on the server. `lesson_done` keeps one row per quest per day, so the streak counts real days. Posts are in `lesson_posted`. Export and delete-all include all three tables. Lesson ids and slot names are stored, so keep them stable. `scripts/learn.test.ts` checks that every template uses every slot.
 
 ## Design
 

@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { findLesson, lessonXp, slotsOf } from '$lib/learn/course';
-import { lessonDrafts, recordLesson } from '$lib/server/learn';
+import { lessonDrafts, recordLesson, saveDraft } from '$lib/server/learn';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) => {
@@ -10,7 +10,16 @@ export const load: PageServerLoad = ({ locals, params }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ locals, params, request }) => {
+	draft: async ({ locals, params, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		const form = await request.formData();
+		const slot = form.get('slot');
+		const text = form.get('text');
+		if (typeof slot !== 'string' || typeof text !== 'string') return fail(400, { message: 'Bad draft' });
+		if (!saveDraft(locals.user.id, params.id, slot, text)) return fail(400, { message: 'Bad draft' });
+		return { saved: slot };
+	},
+	complete: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		const found = findLesson(params.id);
 		if (!found) error(404, 'Not found');

@@ -1157,6 +1157,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 	const meta = db().prepare('SELECT key, value, updated_at FROM screen_meta WHERE user_id = ?').all(userId);
 	const lessons = db().prepare('SELECT * FROM lesson_done WHERE user_id = ? ORDER BY done_at').all(userId);
 	const drafts = db().prepare('SELECT * FROM lesson_draft WHERE user_id = ? ORDER BY lesson_id, slot').all(userId);
+	const posted = db().prepare('SELECT * FROM lesson_posted WHERE user_id = ? ORDER BY posted_at').all(userId);
 	return {
 		app: 'pokedex',
 		exported_at: nowIso(),
@@ -1175,7 +1176,8 @@ export function exportAll(userId: string): Record<string, unknown> {
 		decision_events: events,
 		screen_meta: meta,
 		lessons_done: lessons,
-		lesson_drafts: drafts
+		lesson_drafts: drafts,
+		lesson_posted: posted
 	};
 }
 
@@ -1184,6 +1186,7 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 		for (const table of [
 			'lesson_done',
 			'lesson_draft',
+			'lesson_posted',
 			'step_comment',
 			'decision_event',
 			'decision',

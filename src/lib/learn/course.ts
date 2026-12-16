@@ -785,6 +785,12 @@ export function findLesson(id: string): { lesson: Lesson; unit: Unit; section: S
 	return null;
 }
 
+/** Publishing the piece for real pays five times a quest: the game rewards doing, not studying. */
+export const POST_XP = 50;
+
+/** Posts a week the calendar asks for (Tuesday reel, Thursday carousel, Friday thread). */
+export const WEEKLY_POSTS = 3;
+
 /** XP a lesson pays: 10 to finish, plus 2 for each checked step answered right first time. */
 export function lessonXp(lesson: Lesson, firstTryRight: number): number {
 	return 10 + 2 * Math.min(firstTryRight, lesson.steps.filter(graded).length);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { deserialize, enhance } from '$app/forms';
 	import { assemble, findLesson, graded, lessonXp, slotsOf, type Step } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 	import { seededShuffle, TONES } from '$lib/learn/tones';
@@ -23,6 +23,7 @@
 	// svelte-ignore state_referenced_locally
 	let answers = $state<Record<string, string>>({ ...data.drafts });
 	let copied = $state(false);
+	let saveError = $state(false);
 	let order = $state<string[]>([]);
 	let matched = $state<string[]>([]);
 	let left = $state<string | null>(null);
@@ -77,6 +78,7 @@
 			if (!slipped) right++;
 			checked = { ok: !slipped, title: slipped ? 'All matched, with a slip.' : 'All matched.', body: '' };
 		} else if (s.kind === 'write') {
+			void saveDraft(s.slot, answers[s.slot]);
 			const same = answers[s.slot].trim() === s.example.trim();
 			checked = { ok: true, title: 'In your piece.', body: same ? '' : `Another way to say it: ${s.example}` };
 		}
@@ -115,6 +117,19 @@
 	}
 
 	const piece = $derived(assemble(lesson, answers));
+
+	/** Every Save goes to the server right away, so leaving midway loses nothing. */
+	async function saveDraft(slot: string, text: string) {
+		const body = new FormData();
+		body.set('slot', slot);
+		body.set('text', text);
+		try {
+			const res = await fetch('?/draft', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+			saveError = deserialize(await res.text()).type !== 'success';
+		} catch {
+			saveError = true;
+		}
+	}
 
 	async function copy() {
 		try {
@@ -161,11 +176,12 @@
 					<p class="tile-num">{gradedCount ? Math.round((right / gradedCount) * 100) : 100}%</p>
 				</div>
 			</div>
-			<p class="lede">{lesson.title} is in your content bank. The next quest is open on the trail.</p>
+			<p class="lede">Your draft is saved. Post it for real and mark it in the Content bank for <strong>+50 XP</strong>.</p>
 		</section>
 		<footer class="foot">
 			<form
 				method="POST"
+				action="?/complete"
 				use:enhance={() => {
 					sending = true;
 					return async ({ update }) => {
@@ -286,6 +302,7 @@
 					<p class="verdict-title">{checked.title}</p>
 					{#if checked.body}<p class="verdict-body">{checked.body}</p>{/if}
 				</div>
+				{#if saveError}<p class="small" style="color: var(--danger); margin-bottom: 8px">Not saved yet. It will save again when you finish.</p>{/if}
 				<button class="press" onclick={next}>Continue</button>
 			{:else}
 				<button class="press" disabled={!ready} onclick={check}>

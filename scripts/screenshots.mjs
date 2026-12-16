@@ -103,6 +103,11 @@ async function learnShots(page) {
 	await page.goto(origin + '/learn/bank', { waitUntil: 'networkidle' });
 	await page.getByText('in Brasília, in public').waitFor();
 	await shot(page, 'learn-bank');
+	await page.getByRole('button', { name: /I posted it/ }).click();
+	await page.getByText('Posted', { exact: true }).waitFor();
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await page.getByText('Posted this week: 1 of 3').waitFor();
+	await shot(page, 'learn-trail-posted');
 	await page.goto(origin + '/learn/q-origin', { waitUntil: 'networkidle' });
 	await shot(page, 'learn-origin');
 	await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });

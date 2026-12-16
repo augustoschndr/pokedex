@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import { POST_XP } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
 	let { data } = $props();
@@ -27,11 +29,14 @@
 	{#if data.pieces.length === 0}
 		<p class="lede" style="margin-top: 8px">Finish a quest and its post lands here, ready for the Teleprompter.</p>
 	{:else}
-		<p class="lede" style="margin-top: 8px">Everything you wrote, assembled. Replay a quest to edit it.</p>
+		<p class="lede" style="margin-top: 8px">Everything you wrote, assembled. Post it for real, then mark it here: +{POST_XP} XP, the biggest win in the game.</p>
 		<div class="stack" style="margin-top: 20px">
 			{#each data.pieces as piece (piece.id)}
 				<article class="card">
-					<p class="guide-title">{piece.title}</p>
+					<div class="bank-head">
+						<p class="guide-title">{piece.title}</p>
+						{#if piece.posted}<span class="badge">Posted</span>{/if}
+					</div>
 					<p class="small muted" style="margin-top: 2px">{piece.format} · modeled on {piece.model}</p>
 					<pre class="bank-text">{piece.text}</pre>
 					<div class="bank-actions">
@@ -39,6 +44,12 @@
 						<button class="chip" onclick={() => copy(piece.id, piece.text)}>{copied === piece.id ? 'Copied' : 'Copy'}</button>
 						<a class="chip" href="/learn/{piece.id}">Edit</a>
 					</div>
+					{#if !piece.posted}
+						<form method="POST" action="?/posted" use:enhance>
+							<input type="hidden" name="id" value={piece.id} />
+							<button class="posted-btn">I posted it · +{POST_XP} XP</button>
+						</form>
+					{/if}
 				</article>
 			{/each}
 		</div>
@@ -57,5 +68,21 @@
 		overflow-y: auto;
 	}
 	.bank-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+	.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+	.badge { padding: 3px 10px; border-radius: 999px; background: #7931ff; color: #fff; font-size: 12px; font-weight: 700; }
+	.posted-btn {
+		width: 100%;
+		height: 48px;
+		margin-top: 12px;
+		border: 0;
+		border-radius: 14px;
+		background: #7931ff;
+		border-bottom: 4px solid #5219c4;
+		color: #fff;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	.posted-btn:active { transform: translateY(3px); border-bottom-width: 1px; }
 	.bank-actions .chip { text-decoration: none; border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; }
 </style>

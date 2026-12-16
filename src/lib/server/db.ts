@@ -287,6 +287,15 @@ CREATE TABLE IF NOT EXISTS lesson_draft (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, lesson_id, slot)
 );
+
+CREATE TABLE IF NOT EXISTS lesson_posted (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  lesson_id TEXT NOT NULL,
+  xp INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  posted_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, lesson_id)
+);
 `;
 
 function ensureColumn(database: Database.Database, table: string, name: string, definition: string): void {

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { COURSE, LESSONS } from '$lib/learn/course';
+	import { COURSE, LESSONS, WEEKLY_POSTS } from '$lib/learn/course';
 	import { TONES } from '$lib/learn/tones';
 	import { onMount } from 'svelte';
 
-	type Progress = { done: string[]; xp: number; streak: number; todayXp: number; next: string | null; pieces: number };
+	type Progress = { done: string[]; posted: string[]; xp: number; streak: number; todayXp: number; postedThisWeek: number; next: string | null };
 	let { data }: { data: { progress: Progress | null } } = $props();
 
 	const GOAL = 30;
-	const progress = $derived(data.progress ?? { done: [], xp: 0, streak: 0, todayXp: 0, next: LESSONS[0]?.id ?? null, pieces: 0 });
+	const progress = $derived(data.progress ?? { done: [], posted: [], xp: 0, streak: 0, todayXp: 0, postedThisWeek: 0, next: LESSONS[0]?.id ?? null });
 	const done = $derived(new Set(progress.done));
 	const total = LESSONS.length;
 	// Zigzag like a trail: 0, right, 0, left.
@@ -59,8 +59,11 @@
 
 	<a class="card bank-link" href="/learn/bank">
 		<div>
-			<p class="guide-title">Content bank</p>
-			<p class="small muted">{progress.pieces} {progress.pieces === 1 ? 'piece' : 'pieces'} ready to film or post</p>
+			<p class="guide-title">Posted this week: {Math.min(progress.postedThisWeek, WEEKLY_POSTS)} of {WEEKLY_POSTS}</p>
+			<p class="small muted">Content bank · {progress.done.length - progress.posted.length} ready to post · +50 XP each</p>
+			<div class="dots" aria-hidden="true">
+				{#each Array(WEEKLY_POSTS) as _, i}<span class:is-on={i < progress.postedThisWeek}></span>{/each}
+			</div>
 		</div>
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
 			<path d="M7 4l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -193,6 +196,9 @@
 	.stop-model { font-size: 12px; font-weight: 400; color: var(--muted); }
 	.bank-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; text-decoration: none; color: var(--muted); }
 	.bank-link .guide-title { color: var(--ink); }
+	.dots { display: flex; gap: 6px; margin-top: 10px; }
+	.dots span { width: 28px; height: 8px; border-radius: 999px; background: var(--fill); }
+	.dots span.is-on { background: #7931ff; }
 	.bubble {
 		position: absolute;
 		top: -34px;
