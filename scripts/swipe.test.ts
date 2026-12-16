@@ -4,7 +4,8 @@ import { aimedVelocity, commitDirection, follow, neighbor, stepSpring, tabRoot }
 
 test('tabs move one step and stop at the ends', () => {
 	assert.equal(neighbor('/today', 1), '/week');
-	assert.equal(neighbor('/today', -1), null);
+	assert.equal(neighbor('/today', -1), '/learn');
+	assert.equal(neighbor('/learn', -1), null);
 	assert.equal(neighbor('/more', 1), null);
 	assert.equal(neighbor('/plan', -1), '/week');
 	assert.equal(neighbor('/settings', 1), null);
@@ -26,6 +27,7 @@ test('a long drag or a flick changes tabs', () => {
 
 test('detail routes stay on the tab that owns them', () => {
 	assert.equal(tabRoot('/you/cf-cal'), '/more');
+	assert.equal(tabRoot('/learn/q-origin'), null);
 	assert.equal(tabRoot('/week/plan'), '/plan');
 	assert.equal(tabRoot('/plan/phase-logbook'), '/plan');
 	assert.equal(tabRoot('/settings'), '/more');

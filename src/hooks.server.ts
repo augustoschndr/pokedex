@@ -52,11 +52,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 				throw redirect(303, credentialCount() > 0 ? '/login' : '/setup');
 			}
 		} else if (path === '/' || path === '/login' || path === '/setup') {
-			throw redirect(303, event.locals.user.onboardingDone ? '/today' : '/onboarding');
+			throw redirect(303, event.locals.user.onboardingDone ? '/learn' : '/onboarding');
 		} else if (!event.locals.user.onboardingDone && path !== '/onboarding' && !isPublic(path)) {
 			throw redirect(303, '/onboarding');
 		} else if (event.locals.user.onboardingDone && path === '/onboarding') {
-			throw redirect(303, '/today');
+			throw redirect(303, '/learn');
 		}
 	}
 

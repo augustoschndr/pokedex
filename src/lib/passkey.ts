@@ -40,5 +40,5 @@ export async function signIn(): Promise<string> {
 	});
 	if (!verifyRes.ok) throw new Error(await readError(verifyRes, 'Passkey was not accepted'));
 	const verified = (await verifyRes.json()) as { redirect?: string };
-	return verified.redirect ?? '/today';
+	return verified.redirect ?? '/learn';
 }

@@ -1,4 +1,4 @@
-export const TAB_HREFS = ['/today', '/week', '/plan', '/more'] as const;
+export const TAB_HREFS = ['/learn', '/today', '/week', '/plan', '/more'] as const;
 
 const MORE_ROOTS = ['/you', '/study', '/decisions', '/settings', '/briefs'] as const;
 

@@ -4,6 +4,7 @@
 	import '@fontsource/instrument-sans/500.css';
 	import '@fontsource/instrument-sans/600.css';
 	import '@fontsource/bricolage-grotesque/600.css';
+	import '@fontsource/instrument-serif/latin-400-italic.css';
 	import '../app.css';
 	import AppShell from '$lib/components/AppShell.svelte';
 	import Teleprompter from '$lib/components/Teleprompter.svelte';

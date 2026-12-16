@@ -1,0 +1,175 @@
+import { isoDateInZone, startOfWeek } from '$lib/calendar';
+import { assemble, CRUMB_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak } from '$lib/learn/course';
+import { db } from './db';
+import { timeZone } from './env';
+import { nowIso, nowMs } from './time';
+
+export type LearnProgress = {
+	done: string[];
+	/** Pieces written and not yet posted. */
+	ready: number;
+	xp: number;
+	streak: number;
+	todayXp: number;
+	today: string;
+	week: { posts: number; letters: number; journal: number };
+	/** Journal lines that record a decision, so the trail can tick them off. */
+	decided: string[];
+	next: string | null;
+};
+
+const MAX_TEXT = 4000;
+
+function today(): string {
+	return isoDateInZone(nowMs(), timeZone());
+}
+
+type JournalRow = { id: number; day: string; text: string; crumb_day: string | null };
+
+export function journalEntries(userId: string, limit = 200): JournalRow[] {
+	return db()
+		.prepare('SELECT id, day, text, crumb_day FROM journal WHERE user_id = ? ORDER BY id DESC LIMIT ?')
+		.all(userId, limit) as JournalRow[];
+}
+
+export function learnProgress(userId: string): LearnProgress {
+	const done = db()
+		.prepare('SELECT lesson_id, xp, day FROM lesson_done WHERE user_id = ?')
+		.all(userId) as { lesson_id: string; xp: number; day: string }[];
+	const posts = db()
+		.prepare('SELECT lesson_id, xp, day FROM post_log WHERE user_id = ?')
+		.all(userId) as { lesson_id: string; xp: number; day: string }[];
+	const journal = journalEntries(userId, 100000);
+	const now = today();
+	const monday = startOfWeek(now);
+	// One journal reward a day, however many entries. A Mindcrumb pays on the day it went out.
+	const journalDays = [...new Set(journal.map((j) => j.day))];
+	const rows = [
+		...done,
+		...posts,
+		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
+		...journal.flatMap((j) => (j.crumb_day ? [{ xp: CRUMB_XP, day: j.crumb_day }] : []))
+	];
+	// Only quests that still exist, so a renamed quest never leaves a count that can't reach zero.
+	const ids = [...new Set(done.map((r) => r.lesson_id))].filter((id) => findLesson(id));
+	return {
+		done: ids,
+		ready: readyIds(userId, ids).length,
+		xp: rows.reduce((sum, r) => sum + r.xp, 0),
+		streak: streak(
+			rows.map((r) => r.day),
+			now
+		),
+		todayXp: rows.filter((r) => r.day === now).reduce((sum, r) => sum + r.xp, 0),
+		today: now,
+		week: {
+			posts: posts.filter((r) => r.day >= monday && r.lesson_id !== LETTER_ID).length,
+			letters: posts.filter((r) => r.day >= monday && r.lesson_id === LETTER_ID).length,
+			journal: journalDays.filter((day) => day >= monday).length
+		},
+		// A decision counts once something follows "I choose".
+		decided: journal.filter((j) => /^Decision: .+\. I choose \S/.test(j.text)).map((j) => j.text),
+		// The Letter is weekly and always open, so it never holds the trail up.
+		next: LESSONS.find((l) => !ids.includes(l.id) && l.id !== LETTER_ID)?.id ?? null
+	};
+}
+
+/** A quest holds a piece once it was finished after its last post. A replay left halfway is not a piece yet. */
+function readyIds(userId: string, doneIds: string[]): string[] {
+	const rows = db()
+		.prepare(
+			`SELECT d.lesson_id FROM lesson_done d
+			 WHERE d.user_id = ?
+			 GROUP BY d.lesson_id
+			 HAVING MAX(d.done_at) > COALESCE((SELECT MAX(p.posted_at) FROM post_log p WHERE p.user_id = d.user_id AND p.lesson_id = d.lesson_id), '')`
+		)
+		.all(userId) as { lesson_id: string }[];
+	const open = new Set(rows.map((r) => r.lesson_id));
+	return doneIds.filter((id) => open.has(id));
+}
+
+export function lessonDrafts(userId: string, lessonId: string): Record<string, string> {
+	const rows = db()
+		.prepare('SELECT slot, text FROM lesson_draft WHERE user_id = ? AND lesson_id = ?')
+		.all(userId, lessonId) as { slot: string; text: string }[];
+	return Object.fromEntries(rows.map((r) => [r.slot, r.text]));
+}
+
+/** Pieces waiting to be posted, in course order, with what you wrote filled in. */
+export function contentBank(userId: string) {
+	const ready = new Set(readyIds(userId, learnProgress(userId).done));
+	return LESSONS.filter((l) => ready.has(l.id)).map((l) => ({
+		id: l.id,
+		title: l.title,
+		format: l.format,
+		model: l.model,
+		kind: kindOf(l),
+		text: assemble(l, lessonDrafts(userId, l.id))
+	}));
+}
+
+/** Everything you published, newest first. */
+export function postLog(userId: string) {
+	const rows = db()
+		.prepare('SELECT id, lesson_id, text, day FROM post_log WHERE user_id = ? ORDER BY id DESC LIMIT 200')
+		.all(userId) as { id: number; lesson_id: string; text: string; day: string }[];
+	return rows.map((r) => ({ ...r, title: findLesson(r.lesson_id)?.lesson.title ?? 'Post' }));
+}
+
+/** Saves one written part as soon as you tap Save, so closing a quest midway keeps it. */
+export function saveDraft(userId: string, lessonId: string, slot: string, text: string): boolean {
+	const found = findLesson(lessonId);
+	if (!found || !slotsOf(found.lesson).includes(slot) || !text.trim()) return false;
+	db()
+		.prepare(
+			`INSERT INTO lesson_draft (user_id, lesson_id, slot, text, updated_at) VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT (user_id, lesson_id, slot) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at`
+		)
+		.run(userId, lessonId, slot, text.trim().slice(0, MAX_TEXT), nowIso());
+	return true;
+}
+
+/** One row per quest per day, so a replay on another day still counts toward the streak. */
+export function recordLesson(userId: string, lessonId: string, xp: number, written: Record<string, string>): boolean {
+	if (!findLesson(lessonId)) return false;
+	db().transaction(() => {
+		db()
+			.prepare(
+				`INSERT INTO lesson_done (user_id, lesson_id, xp, day, done_at) VALUES (?, ?, ?, ?, ?)
+				 ON CONFLICT (user_id, lesson_id, day) DO UPDATE SET xp = MAX(xp, excluded.xp), done_at = excluded.done_at`
+			)
+			.run(userId, lessonId, xp, today(), nowIso());
+		for (const [slot, text] of Object.entries(written)) saveDraft(userId, lessonId, slot, text);
+	})();
+	return true;
+}
+
+/** The real-world win: you published it. The piece moves to the log and the format opens for the next one. */
+export function markPosted(userId: string, lessonId: string): boolean {
+	const found = findLesson(lessonId);
+	if (!found || !readyIds(userId, [lessonId]).length) return false;
+	db().transaction(() => {
+		db()
+			.prepare('INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, ?, ?, ?, ?, ?)')
+			.run(userId, lessonId, assemble(found.lesson, lessonDrafts(userId, lessonId)), POST_XP, today(), nowIso());
+		db().prepare('DELETE FROM lesson_draft WHERE user_id = ? AND lesson_id = ?').run(userId, lessonId);
+	})();
+	return true;
+}
+
+export function addJournal(userId: string, text: string): boolean {
+	if (!text.trim()) return false;
+	db()
+		.prepare('INSERT INTO journal (user_id, day, text, created_at) VALUES (?, ?, ?, ?)')
+		.run(userId, today(), text.trim().slice(0, MAX_TEXT), nowIso());
+	return true;
+}
+
+/** A journal entry published as a Mindcrumb on augustoschneider.com. Pays once. */
+export function markCrumb(userId: string, id: number): boolean {
+	return (
+		db()
+			.prepare('UPDATE journal SET crumb_day = ? WHERE id = ? AND user_id = ? AND crumb_day IS NULL')
+			.run(today(), id, userId).changes > 0
+	);
+}

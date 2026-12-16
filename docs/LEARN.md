@@ -1,0 +1,59 @@
+# Learn (Pokedex v2)
+
+Pokedex v2 adds a Duolingo-style game as the first tab. It is not a course about other creators: every lesson is a quest that ends with **one real post of yours**, built step by step on the move of a big creator from Brazil or the US, told through your own story and business.
+
+- **Lab · Be Yourself**: Escape Television and @augustoschndr, in English (Signal Blue cobalt).
+- **Package · Build Your Business**: untitledfolderr.co, in Portuguese for agency owners (purple).
+
+The quests live in `src/lib/learn/course.ts`, in parts that follow the 12-week calendar to the March 2027 checkpoint:
+
+| Part | Dates | Quests (model → what you walk away with) |
+| --- | --- | --- |
+| Pick your models | now | The greats → your promise in one line |
+| Week 0 · Bank it | Dec 21 – Jan 4 | Bartlett + MrBeast → origin film script · Mark Rober → Abrasom reveal reel (PT) |
+| Weeks 1–3 · Origin | Jan 5 – 25 | Primo Rico / Joel Jota cortes → Turkey cut · Levels + Marc Lou → Checkpoint #1 X thread · Chris Do → Rented vs owned carousel |
+| Weeks 4–7 · Proof | Jan 26 – Feb 22 | Chris Do + Codie Sanchez → Raio-X carousel (PT) · Nath Finanças → Corretor, faça isso reel (PT) · Carlinhos Maia → a day in Stories (PT) |
+| Weeks 8–10 · Teach | Feb 23 – Mar 15 | Hormozi → value equation whiteboard reel (PT) · Marc Lou → SKILO build log |
+| Weeks 11–12 · Offer | Mar 16 – 29 | Hormozi Grand Slam Offer → Core, 5 vagas reel (PT) · CLOSER → the DM that closes |
+
+Each quest: the move (one card), quick checks on *your* version (choice, match, order), then you write each part of the post (`write` steps with a slot name; "Start from an example" fills a draft in your voice), and the `ship` step assembles it from a template. The finished piece opens in the Teleprompter or copies, and lands in the **Content bank** (`/learn/bank`). Missions are the real-world step (film it, send it to Abrasom).
+
+**Doing beats studying.** v1 told you what to film but did not get you to film it. In v2 a finished quest pays 10–20 XP, but marking a piece as published in the Content bank pays **+50 XP** (once per piece), and the Learn tab tracks a weekly goal of 3 posts (Tuesday reel, Thursday carousel, Friday thread). Posting days count toward the streak.
+
+What you write is saved in `lesson_draft` each time you tap Save and prefilled when you replay. XP is 10 per quest plus 2 per check right first time, computed on the server. `lesson_done` keeps one row per quest per day, so the streak counts real days. Posts are in `post_log`. Export and delete-all include all three tables. Lesson ids and slot names are stored, so keep them stable. `scripts/learn.test.ts` checks that every template uses every slot.
+
+## Design
+
+The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mechanics taken from the Refero Styles Duolingo DESIGN.md: pressable buttons with a solid darker bottom edge instead of shadows, one radius, flat colour. Tones come from the brand kits: study = ink, Lab = cobalt `#2443c9`, Package = purple `#7931ff`, story = Signal Blue navy (`--story`).
+
+## Sources (December 2026)
+
+- Forbes Top Creators 2026 (US), via [Forbes Middle East](https://forbesmiddleeast.com/consumer/social-media-influencers/forbes-top-creators-2026) and [The Creator Economy analysis](https://thecreatoreconomy.com/post/forbes-top-creators-2026-list-analysis)
+- [Forbes Brasil Top Creators 2026](https://forbes.com.br/listas/2026/03/forbes-top-creators-quem-sao-os-10-escolhidos-de-2026/)
+- [Klint: 33 maiores influenciadores do Brasil (out. 2026)](https://tryklint.ai/pt/influencers/no/brasil)
+- [Favikon: top business influencers in Brazil](https://www.favikon.com/pt/blog/top-business-influencers-brazil)
+- [YouTube Recap 2026, Brazil](https://www.jwave.com.br/2026/12/youtube-recap-2026-confira-os-criadores-musicas-e-assuntos-que-marcaram-o-ano-no-brasil/)
+- [Refero Styles: Duolingo](https://styles.refero.design/style/95b472c5-fc07-46a8-a11f-c5432e290fcd)
+
+The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, Turkey hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.
+
+## Look (second pass, Dec 2026)
+
+Learn mixes three sources. Pokedex gives the paper ground, the fonts and the pressable trail nodes. proposta.folderr.co gives the components: uppercase `.tag` labels, light 400 titles with one Instrument Serif italic word, the black `.pill-btn` with its arrow circle, the hairline `.lstats` row with big light numbers, and the grid behind the header. Signal Blue gives the accent: cobalt `--accent` for progress and wins, and for a live streak. Red is used only for wrong answers and errors. Brand colours stay details (a dot per part, the nodes).
+
+Motion here is not gated on Reduce Motion, on purpose: Baltha keeps that setting on and wants these to play. The one big moment is "Posted for real" in the Content bank.
+
+## Steal this
+
+Every quest carries `watch`: one or two real pieces to watch before writing, each with the one move to steal. They show under the first step. Links were checked against YouTube on 2026-12-15; `scripts/learn.test.ts` only checks their shape, not that they still exist. Spacing in Learn follows 8, 12, 16, 24, 32, 48.
+
+## The weekly system (third pass)
+
+The quests are formats, not a course that ends. Each one can be run again: finishing it puts a piece in the Content bank, "I posted it" moves the piece to `post_log` and clears its drafts, and the format is open for the next piece.
+
+- Rhythm, every week: 3 posts, 1 Letter (`q-letter`, modeled on Dan Koe), 5 journal days. Counted from Monday.
+- Journal (`/learn/journal`, table `journal`): +10 XP for the first entry of a day, +20 XP when an entry goes out as a Mindcrumb on augustoschneider.com. Journal days count for the streak. Write steps can pull the last entries in.
+- Formats (`kindOf`): only film, reel and stories offer the Teleprompter. Every piece lists its own steps from draft to posted (`NEXT_STEPS`).
+- Deadlines and decisions: each phase has `ends` and `decisions`. The trail shows the days left and the calls to make. Tapping one opens the journal with "Decision: …", and a saved line ticks it off. After March 29 the card only keeps the rhythm.
+
+Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make after publishing.

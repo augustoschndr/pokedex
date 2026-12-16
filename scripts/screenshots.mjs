@@ -61,6 +61,96 @@ async function waitHealth() {
 	throw new Error('server did not start');
 }
 
+/** Plays the first quest end to end (match, a wrong answer, writing, the finished piece), then the bank and the origin film. */
+async function learnShots(page) {
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-trail');
+	await page.getByRole('link', { name: /Your two mixes, start/ }).click();
+	await page.waitForURL('**/learn/q-models');
+	await shot(page, 'learn-intro');
+	await page.getByRole('button', { name: 'Got it' }).click();
+	await page.getByRole('button', { name: 'Lab (Escape Television)', exact: true }).click();
+	await shot(page, 'learn-match');
+	for (const [a, b] of [
+		['Lab (Escape Television)', 'Builder in public + story'],
+		['Package (untitledfolderr.co)', 'Operator + proof'],
+		['Your daily Stories', 'Carlinhos Maia’s series']
+	]) {
+		if (a !== 'Lab (Escape Television)') await page.getByRole('button', { name: a, exact: true }).click();
+		await page.getByRole('button', { name: b, exact: true }).click();
+	}
+	await page.getByRole('button', { name: 'Check' }).click();
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.getByRole('radio', { name: 'Grow followers first, sell later' }).click();
+	await page.getByRole('button', { name: 'Check' }).click();
+	await page.getByRole('status').waitFor();
+	await shot(page, 'learn-wrong');
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.locator('#write').fill('I build apps, brands and sites for small businesses in Brasília, in public.');
+	await shot(page, 'learn-write');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.getByRole('heading', { name: 'Your piece is ready' }).waitFor();
+	await shot(page, 'learn-piece');
+	await page.getByRole('button', { name: 'Keep it' }).click();
+	await page.getByRole('heading', { name: 'Post ready' }).waitFor();
+	await page.waitForTimeout(800);
+	await shot(page, 'learn-complete');
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.waitForURL('**/learn');
+	await page.getByRole('link', { name: /Your two mixes, done/ }).waitFor();
+	await page.getByText(/\d+ of 30 today/).waitFor();
+	await shot(page, 'learn-trail-after');
+	await page.goto(origin + '/learn/bank', { waitUntil: 'networkidle' });
+	await page.getByText('in Brasília, in public').waitFor();
+	await shot(page, 'learn-bank');
+	await page.getByRole('button', { name: /I posted it/ }).click();
+	await page.getByText('Posted for real').waitFor();
+	await page.waitForTimeout(700);
+	await shot(page, 'learn-posted-win');
+	await page.getByRole('button', { name: 'Close' }).click();
+	// Posting moves the piece to the log and frees the format for the next one.
+	await page.getByText('Posted · 1').waitFor();
+	await page.getByText('Nothing waiting').waitFor();
+	// A replay left halfway is not a piece: one saved draft must not put it back in the bank.
+	const half = await page.request.post(origin + '/learn/q-models?/draft', {
+		form: { slot: 'promise', text: 'half a thought' },
+		headers: { 'x-sveltekit-action': 'true', origin }
+	});
+	if (!half.ok()) throw new Error('draft save failed');
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByText('Nothing waiting').waitFor();
+	await page.goto(origin + '/learn/journal', { waitUntil: 'networkidle' });
+	await page.locator('#entry').fill('A client asked for an expensive look. I spent the day on their pricing page instead.');
+	await page.getByRole('button', { name: /Save entry/ }).click();
+	await page.getByRole('button', { name: /Posted as Mindcrumb/ }).click();
+	await page.getByText('posted as a Mindcrumb').waitFor();
+	await shot(page, 'learn-journal');
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await page.locator('.rhythm li', { hasText: 'Posts' }).getByText('1 / 3').waitFor();
+	await page.locator('.rhythm li', { hasText: 'Journal days' }).getByText('1 / 5').waitFor();
+	// A decision is made by writing it in the journal.
+	const decision = page.locator('.decide a').first();
+	if (await decision.count()) {
+		await decision.click();
+		await page.waitForURL('**/learn/journal?start=*');
+		await page.locator('#entry').pressSequentially('Jan 2 and Jan 3.');
+		await page.getByRole('button', { name: /Save entry/ }).click();
+		await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+		await page.locator('.decided').first().waitFor();
+	}
+	await page.evaluate(() => document.querySelector('.week')?.scrollIntoView());
+	await shot(page, 'learn-week');
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-trail-posted');
+	await page.goto(origin + '/learn/q-origin', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-origin');
+	await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
+	await shot(page, 'learn-trail-dark');
+	await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' });
+}
+
 async function shot(page, name) {
 	await page.evaluate(() => document.fonts.ready);
 	await page.waitForTimeout(150);
@@ -185,7 +275,7 @@ async function assertHeaderClear(page, name, { width, height, top, bottom, schem
 	if (name) await shot(page, name);
 }
 
-const browser = await chromium.launch({
+const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}),
 	headless: true,
 	args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']
 });
@@ -299,12 +389,15 @@ try {
 	await assertStepFits(home, 'notifications');
 	await shot(home, 'onboarding-notifications');
 	await home.getByRole('button', { name: 'Not now' }).click();
-	await home.waitForURL('**/today');
+	await home.waitForURL('**/learn');
 	await standalone.close();
 
 	await page.goto(origin + '/today', { waitUntil: 'networkidle' });
 
+	await learnShots(page);
+
 	const tabs = [
+		['tab-learn', '/learn'],
 		['tab-today', '/today'],
 		['tab-week', '/week'],
 		['tab-you', '/you'],
