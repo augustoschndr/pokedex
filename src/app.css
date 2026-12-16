@@ -19,7 +19,7 @@
 	--display: "Bricolage Grotesque", "Instrument Sans", sans-serif;
 	--ease: cubic-bezier(0.22, 1, 0.36, 1);
 	--pad: 20px;
-	--btn-edge: #0f1b46;
+	--btn-edge: #55504a;
 	--accent: #2443c9;
 	--story: #0f1b46;
 	--story-edge: #060b22;
@@ -51,7 +51,7 @@
 	--info: #9ec0dc;
 	--danger: #f0b0b0;
 	--shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
-	--btn-edge: #6f8cff;
+	--btn-edge: #b0a698;
 	--accent: #6f8cff;
 	--story: #5a78f0;
 	--story-edge: #3a54bd;

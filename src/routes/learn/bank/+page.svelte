@@ -13,7 +13,7 @@
 		x: Math.round(Math.cos((i / 16) * Math.PI * 2) * (90 + (i % 3) * 34)),
 		y: Math.round(Math.sin((i / 16) * Math.PI * 2) * (90 + (i % 3) * 34)) - 40,
 		r: (i * 47) % 360,
-		c: ['var(--accent)', 'var(--btn-edge)', 'var(--ink)'][i % 3]
+		c: ['var(--accent)', 'var(--story)', 'var(--ink)'][i % 3]
 	}));
 	function celebrate(title: string) {
 		won = title;
