@@ -22,10 +22,10 @@
 		<span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 	</a>
 
-	<a class="lstats week-strip" href="/week" aria-label="This week">
-		<div class="lstat"><b>{data.rhythm.posts}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>
-		<div class="lstat"><b>{data.rhythm.letters}<small> / {WEEKLY_LETTERS}</small></b><span>Letter</span></div>
-		<div class="lstat"><b>{data.rhythm.journal}<small> / {WEEKLY_JOURNAL}</small></b><span>journal days</span></div>
+	<a class="lstats week-strip" href="/week">
+		<div class="lstat"><b>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>
+		<div class="lstat"><b>{Math.min(data.rhythm.letters, WEEKLY_LETTERS)}<small> / {WEEKLY_LETTERS}</small></b><span>Letter</span></div>
+		<div class="lstat"><b>{Math.min(data.rhythm.journal, WEEKLY_JOURNAL)}<small> / {WEEKLY_JOURNAL}</small></b><span>journal days</span></div>
 	</a>
 
 	{#if focus}

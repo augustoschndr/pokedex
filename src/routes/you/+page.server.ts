@@ -1,8 +1,9 @@
 import { redirect } from '@sveltejs/kit';
-import { tabsData } from '$lib/server/tabs';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => {
-	if (!locals.user) throw redirect(303, '/login');
-	return tabsData(locals.user.id).you;
+// The layout already loaded every tab; reuse it rather than query twice.
+export const load: PageServerLoad = async ({ parent }) => {
+	const { tabs } = await parent();
+	if (!tabs) throw redirect(303, '/login');
+	return tabs.you;
 };

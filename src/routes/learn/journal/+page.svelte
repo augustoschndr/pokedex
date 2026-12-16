@@ -23,11 +23,11 @@
 <svelte:head><title>Journal · Pokedex</title></svelte:head>
 
 <main class="step">
-	<a class="back-btn" href="/learn">
+	<a class="back-btn" href="/learn" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
 			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 		</svg>
-		Learn
+		Back
 	</a>
 	<h1 class="title-light head">Your <em class="serif">journal</em></h1>
 	<p class="lede sub">What you are living today. The good lines go out as Mindcrumbs, and the ones that keep coming back become the Letter.</p>
