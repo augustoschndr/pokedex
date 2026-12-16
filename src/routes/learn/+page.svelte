@@ -161,7 +161,7 @@
 	.hero { margin-top: 12px; font-size: 34px; line-height: 1.02; max-width: 12ch; }
 	.hero em { font-size: 1.08em; margin-left: 0.06em; }
 	.lstats { margin-top: 24px; }
-	.lstat.is-hot b { color: var(--accent-hot); }
+	.lstat.is-hot b { color: var(--accent); }
 	.goal-bar { height: 3px; margin-top: 16px; background: var(--line); overflow: hidden; }
 	.goal-bar span { display: block; height: 100%; background: var(--accent); transition: width 500ms var(--ease); }
 	.week { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--ink); }

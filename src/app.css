@@ -21,7 +21,8 @@
 	--pad: 20px;
 	--btn-edge: #0f1b46;
 	--accent: #2443c9;
-	--accent-hot: #d9382a;
+	--story: #0f1b46;
+	--story-edge: #060b22;
 	--serif: "Instrument Serif", Georgia, serif;
 	--study: #2b2722;
 	--study-edge: #0f0d0b;
@@ -52,7 +53,8 @@
 	--shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
 	--btn-edge: #6f8cff;
 	--accent: #6f8cff;
-	--accent-hot: #e04a3a;
+	--story: #5a78f0;
+	--story-edge: #3a54bd;
 	--study: #5b524a;
 	--study-edge: #3a332d;
 	color-scheme: dark;

@@ -1,11 +1,11 @@
 import type { Tone } from './course';
 
-/** Lab = Signal Blue cobalt, Package = purple, story = Signal red, study = ink (lifted in dark mode, see app.css). The darker shade is the 3D press edge. */
+/** Lab = Signal Blue cobalt, Package = purple, story = Signal Blue navy (red is kept for wrong answers only), study = ink (lifted in dark mode, see app.css). The darker shade is the 3D press edge. */
 export const TONES: Record<Tone, { fill: string; edge: string; tint: string }> = {
 	study: { fill: 'var(--study)', edge: 'var(--study-edge)', tint: 'rgba(120, 110, 100, 0.16)' },
 	lab: { fill: '#2443c9', edge: '#162c8a', tint: 'rgba(36, 67, 201, 0.1)' },
 	pkg: { fill: '#7931ff', edge: '#5219c4', tint: 'rgba(121, 49, 255, 0.1)' },
-	story: { fill: '#d9382a', edge: '#9e2117', tint: 'rgba(217, 56, 42, 0.1)' }
+	story: { fill: 'var(--story)', edge: 'var(--story-edge)', tint: 'rgba(63, 95, 224, 0.14)' }
 };
 
 /** Same order every time for the same seed, so the server and the phone render the same shuffle. */

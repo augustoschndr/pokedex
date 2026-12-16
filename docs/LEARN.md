@@ -20,11 +20,11 @@ Each quest: the move (one card), quick checks on *your* version (choice, match, 
 
 **Doing beats studying.** v1 told you what to film but did not get you to film it. In v2 a finished quest pays 10–20 XP, but marking a piece as published in the Content bank pays **+50 XP** (once per piece), and the Learn tab tracks a weekly goal of 3 posts (Tuesday reel, Thursday carousel, Friday thread). Posting days count toward the streak.
 
-What you write is saved in `lesson_draft` each time you tap Save and prefilled when you replay. XP is 10 per quest plus 2 per check right first time, computed on the server. `lesson_done` keeps one row per quest per day, so the streak counts real days. Posts are in `lesson_posted`. Export and delete-all include all three tables. Lesson ids and slot names are stored, so keep them stable. `scripts/learn.test.ts` checks that every template uses every slot.
+What you write is saved in `lesson_draft` each time you tap Save and prefilled when you replay. XP is 10 per quest plus 2 per check right first time, computed on the server. `lesson_done` keeps one row per quest per day, so the streak counts real days. Posts are in `post_log`. Export and delete-all include all three tables. Lesson ids and slot names are stored, so keep them stable. `scripts/learn.test.ts` checks that every template uses every slot.
 
 ## Design
 
-The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mechanics taken from the Refero Styles Duolingo DESIGN.md: pressable buttons with a solid darker bottom edge instead of shadows, one radius, flat colour. Tones come from the brand kits: study = ink, Lab = cobalt `#2443c9`, Package = purple `#7931ff`, story = Signal red `#d9382a`.
+The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mechanics taken from the Refero Styles Duolingo DESIGN.md: pressable buttons with a solid darker bottom edge instead of shadows, one radius, flat colour. Tones come from the brand kits: study = ink, Lab = cobalt `#2443c9`, Package = purple `#7931ff`, story = Signal Blue navy (`--story`).
 
 ## Sources (December 2026)
 
@@ -39,7 +39,7 @@ The creator moves are summarized from public knowledge of their work, not from v
 
 ## Look (second pass, Dec 2026)
 
-Learn mixes three sources. Pokedex gives the paper ground, the fonts and the pressable trail nodes. proposta.folderr.co gives the components: uppercase `.tag` labels, light 400 titles with one Instrument Serif italic word, the black `.pill-btn` with its arrow circle, the hairline `.lstats` row with big light numbers, and the grid behind the header. Signal Blue gives the accent: cobalt `--accent` for progress and wins, red `--accent-hot` for a live streak. Brand colours stay details (a dot per part, the nodes).
+Learn mixes three sources. Pokedex gives the paper ground, the fonts and the pressable trail nodes. proposta.folderr.co gives the components: uppercase `.tag` labels, light 400 titles with one Instrument Serif italic word, the black `.pill-btn` with its arrow circle, the hairline `.lstats` row with big light numbers, and the grid behind the header. Signal Blue gives the accent: cobalt `--accent` for progress and wins, and for a live streak. Red is used only for wrong answers and errors. Brand colours stay details (a dot per part, the nodes).
 
 Motion here is not gated on Reduce Motion, on purpose: Baltha keeps that setting on and wants these to play. The one big moment is "Posted for real" in the Content bank.
 
