@@ -118,6 +118,19 @@
 
 	const piece = $derived(assemble(lesson, answers));
 
+	// The XP on the finish screen counts up once, like the stats on proposta.
+	let shownXp = $state(0);
+	$effect(() => {
+		if (!finished) return;
+		const start = performance.now();
+		let frame = requestAnimationFrame(function tick(now) {
+			const t = Math.min(1, (now - start) / 700);
+			shownXp = Math.round(xp * (1 - (1 - t) ** 3));
+			if (t < 1) frame = requestAnimationFrame(tick);
+		});
+		return () => cancelAnimationFrame(frame);
+	});
+
 	/** Every Save goes to the server right away, so leaving midway loses nothing. */
 	async function saveDraft(slot: string, text: string) {
 		const body = new FormData();
@@ -164,17 +177,14 @@
 
 	{#if finished}
 		<section class="body done">
-			<p class="kicker">{found!.unit.title}</p>
-			<h1>Post ready</h1>
-			<div class="tiles">
-				<div class="tile">
-					<p class="tile-label">XP</p>
-					<p class="tile-num">+{xp}</p>
-				</div>
-				<div class="tile">
-					<p class="tile-label">First try</p>
-					<p class="tile-num">{gradedCount ? Math.round((right / gradedCount) * 100) : 100}%</p>
-				</div>
+			<span class="seal" aria-hidden="true">
+				<svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="m5.5 12.5 4 4 9-9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			</span>
+			<p class="tag">{found!.unit.title}</p>
+			<h1 class="title-light">Post <em class="serif">ready</em></h1>
+			<div class="lstats two">
+				<div class="lstat"><b>+{shownXp}</b><span>XP earned</span></div>
+				<div class="lstat"><b>{gradedCount ? Math.round((right / gradedCount) * 100) : 100}%</b><span>right on the first try</span></div>
 			</div>
 			<p class="lede">Your draft is saved. Post it for real and mark it in the Content bank for <strong>+50 XP</strong>.</p>
 		</section>
@@ -194,7 +204,7 @@
 				{#each slotsOf(lesson) as slot}
 					<input type="hidden" name="slot_{slot}" value={answers[slot] ?? ''} />
 				{/each}
-				<button class="press" disabled={sending}>{sending ? 'Saving…' : 'Continue'}</button>
+				<button class="pill-btn" disabled={sending}><span>{sending ? 'Saving…' : 'Continue'}</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 			</form>
 		</footer>
 	{:else}
@@ -278,7 +288,7 @@
 						<button class="text-btn use" onclick={() => (answers[step.slot] = step.example)}>Start from an example</button>
 					{/if}
 				{:else if step.kind === 'ship'}
-					<h1 class="q">Your piece is ready</h1>
+					<h1 class="q title-light big">Your piece is <em class="serif">ready</em></h1>
 					<p class="small muted" style="margin-top: 6px">{lesson.format} · modeled on {lesson.model}</p>
 					<pre class="piece">{piece}</pre>
 					<div class="piece-actions">
@@ -286,7 +296,7 @@
 						<button class="tilekey act" onclick={copy}>{copied ? 'Copied' : 'Copy'}</button>
 					</div>
 				{:else if step.kind === 'mission'}
-					<p class="kicker">Mission</p>
+					<p class="tag">Mission</p>
 					<div class="mission">
 						<h1>{step.title}</h1>
 						<p class="lede prose">{step.body}</p>
@@ -303,10 +313,10 @@
 					{#if checked.body}<p class="verdict-body">{checked.body}</p>{/if}
 				</div>
 				{#if saveError}<p class="small" style="color: var(--danger); margin-bottom: 8px">Not saved yet. It will save again when you finish.</p>{/if}
-				<button class="press" onclick={next}>Continue</button>
+				<button class="pill-btn" onclick={next}><span>Continue</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 			{:else}
-				<button class="press" disabled={!ready} onclick={check}>
-					{step.kind === 'learn' ? 'Got it' : step.kind === 'mission' ? 'I’ll do it' : step.kind === 'ship' ? 'Keep it' : step.kind === 'write' ? 'Save' : 'Check'}
+				<button class="pill-btn" disabled={!ready} onclick={check}>
+					<span>{step.kind === 'learn' ? 'Got it' : step.kind === 'mission' ? 'I’ll do it' : step.kind === 'ship' ? 'Keep it' : step.kind === 'write' ? 'Save' : 'Check'}</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 				</button>
 			{/if}
 		</footer>
@@ -325,7 +335,7 @@
 	.bar { display: flex; align-items: center; gap: 14px; padding: 14px var(--pad) 6px; }
 	.close { display: grid; place-items: center; width: 40px; height: 40px; margin-left: -8px; color: var(--muted); border-radius: 12px; }
 	.close:active { background: var(--fill); }
-	.progress { flex: 1; height: 14px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+	.progress { flex: 1; height: 6px; border-radius: 999px; background: var(--fill); overflow: hidden; }
 	.progress span { display: block; height: 100%; border-radius: inherit; background: var(--tone); transition: width 360ms var(--ease); }
 
 	.body { flex: 1; overflow-y: auto; padding: 18px var(--pad) 24px; animation: enter 260ms var(--ease) both; }
@@ -337,6 +347,8 @@
 	.points-list li { padding: 12px 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); line-height: 1.4; font-size: 15px; }
 
 	.tilekey {
+		user-select: none;
+		-webkit-user-select: none;
 		display: block;
 		width: 100%;
 		text-align: left;
@@ -378,9 +390,9 @@
 	.piece {
 		margin: 16px 0 0;
 		padding: 16px;
-		border-radius: var(--radius-card);
+		border-radius: 6px;
 		background: var(--card);
-		border: 2px solid var(--tone);
+		border: 1px solid var(--ink);
 		font-family: var(--font);
 		font-size: 15px;
 		line-height: 1.5;
@@ -391,13 +403,25 @@
 	.act { text-align: center; font-weight: 600; }
 	.mission { margin-top: 8px; padding: 18px; border-radius: var(--radius-card); background: var(--tone-tint); border: 2px solid var(--tone); }
 
-	.done { text-align: center; padding-top: 56px; }
-	.done h1 { font-size: 32px; color: var(--tone); }
-	.done .lede { text-wrap: balance; }
-	.tiles { display: flex; gap: 12px; justify-content: center; margin: 28px 0 22px; }
-	.tile { width: 132px; border-radius: 16px; border: 2px solid var(--tone); overflow: hidden; }
-	.tile-label { padding: 6px; background: var(--tone); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-	.tile-num { padding: 14px 6px 16px; font-family: var(--display); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.body h1.big { font-size: 30px; line-height: 1.05; }
+	.done { padding-top: 40px; }
+	.done h1 { margin-top: 8px; font-size: 44px; line-height: 1; }
+	.done .lstats { margin: 28px 0 22px; }
+	.lstats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	.seal {
+		display: grid;
+		place-items: center;
+		width: 64px;
+		height: 64px;
+		margin-bottom: 22px;
+		border-radius: 50%;
+		background: var(--accent);
+		color: #fff;
+		animation: pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	}
+	.seal svg { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 320ms 260ms var(--ease) forwards; }
+	@keyframes pop { from { opacity: 0; transform: scale(0.5); } }
+	@keyframes draw { to { stroke-dashoffset: 0; } }
 
 	.foot { padding: 14px var(--pad) calc(16px + var(--sab)); border-top: 1px solid var(--line-soft); transition: background-color 180ms var(--ease); }
 	.foot.is-ok { background: color-mix(in srgb, var(--ok) 12%, var(--bg)); border-top-color: transparent; }
@@ -409,28 +433,6 @@
 	.is-no .verdict-title { color: var(--danger); }
 	.verdict-body { margin-top: 4px; font-size: 15px; line-height: 1.4; color: var(--ink-soft); }
 
-	.press {
-		width: 100%;
-		height: 52px;
-		border: 0;
-		border-radius: 16px;
-		background: var(--tone);
-		border-bottom: 4px solid var(--tone-edge);
-		color: #fff;
-		font-weight: 700;
-		font-size: 16px;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
-		transition: transform 100ms var(--ease);
-	}
-	.is-ok .press, .is-no .press { color: var(--bg); }
-	.is-ok .press { background: var(--ok); border-bottom-color: color-mix(in srgb, var(--ok) 70%, #000); }
-	.is-no .press { background: var(--danger); border-bottom-color: color-mix(in srgb, var(--danger) 70%, #000); }
-	.press:active:not(:disabled) { transform: translateY(3px); border-bottom-width: 1px; }
-	.press:disabled { background: var(--fill); border-bottom-color: var(--line); color: var(--muted); cursor: default; }
-
-	@media (prefers-reduced-motion: reduce) {
-		.body, .verdict, .tilekey.is-shake { animation: none; }
-		.progress span, .tilekey, .press, .foot { transition: none; }
-	}
+	.is-ok .pill-btn { background: var(--ok); }
+	.is-no .pill-btn { background: var(--danger); }
 </style>

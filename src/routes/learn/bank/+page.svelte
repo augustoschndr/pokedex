@@ -6,6 +6,21 @@
 	let { data } = $props();
 	let copied = $state<string | null>(null);
 
+	// Posting for real is the win the whole game points at, so it gets the one big moment.
+	let won = $state<string | null>(null);
+	let wonTimer: ReturnType<typeof setTimeout>;
+	const bits = Array.from({ length: 16 }, (_, i) => ({
+		x: Math.round(Math.cos((i / 16) * Math.PI * 2) * (90 + (i % 3) * 34)),
+		y: Math.round(Math.sin((i / 16) * Math.PI * 2) * (90 + (i % 3) * 34)) - 40,
+		r: (i * 47) % 360,
+		c: ['var(--accent)', 'var(--accent-hot)', 'var(--ink)'][i % 3]
+	}));
+	function celebrate(title: string) {
+		won = title;
+		clearTimeout(wonTimer);
+		wonTimer = setTimeout(() => (won = null), 2600);
+	}
+
 	async function copy(id: string, text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -25,7 +40,7 @@
 		</svg>
 		Learn
 	</a>
-	<h1 style="margin-top: 12px">Content bank</h1>
+	<h1 class="title-light" style="margin-top: 14px; font-size: 38px; line-height: 1">Content <em class="serif">bank</em></h1>
 	{#if data.pieces.length === 0}
 		<p class="lede" style="margin-top: 8px">Finish a quest and its post lands here, ready for the Teleprompter.</p>
 	{:else}
@@ -45,9 +60,16 @@
 						<a class="chip" href="/learn/{piece.id}">Edit</a>
 					</div>
 					{#if !piece.posted}
-						<form method="POST" action="?/posted" use:enhance>
+						<form
+							method="POST"
+							action="?/posted"
+							use:enhance={() => async ({ update, result }) => {
+								await update();
+								if (result.type === 'success') celebrate(piece.title);
+							}}
+						>
 							<input type="hidden" name="id" value={piece.id} />
-							<button class="posted-btn">I posted it · +{POST_XP} XP</button>
+							<button class="pill-btn posted-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 						</form>
 					{/if}
 				</article>
@@ -55,6 +77,22 @@
 		</div>
 	{/if}
 </main>
+
+{#if won}
+	<button class="won" onclick={() => (won = null)} aria-label="Close">
+		<span class="won-card" role="status">
+			<span class="burst" aria-hidden="true">
+				{#each bits as bit}<i style:--x="{bit.x}px" style:--y="{bit.y}px" style:--r="{bit.r}deg" style:background={bit.c}></i>{/each}
+			</span>
+			<span class="seal" aria-hidden="true">
+				<svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="m5.5 12.5 4 4 9-9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			</span>
+			<span class="tag">+{POST_XP} XP</span>
+			<span class="won-title title-light">Posted for <em class="serif">real</em></span>
+			<span class="small muted">{won}</span>
+		</span>
+	</button>
+{/if}
 
 <style>
 	.bank-text {
@@ -69,20 +107,40 @@
 	}
 	.bank-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 	.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-	.badge { padding: 3px 10px; border-radius: 999px; background: #7931ff; color: #fff; font-size: 12px; font-weight: 700; }
-	.posted-btn {
-		width: 100%;
-		height: 48px;
-		margin-top: 12px;
+	.badge { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+	.posted-btn { margin-top: 14px; }
+	.won {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		display: grid;
+		place-items: center;
 		border: 0;
-		border-radius: 14px;
-		background: #7931ff;
-		border-bottom: 4px solid #5219c4;
-		color: #fff;
-		font-weight: 700;
-		letter-spacing: 0.04em;
-		text-transform: uppercase;
+		background: color-mix(in srgb, var(--bg) 96%, transparent);
+		animation: fade 200ms var(--ease) both;
 	}
-	.posted-btn:active { transform: translateY(3px); border-bottom-width: 1px; }
+	.won-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px; text-align: center; }
+	.won-title { font-size: 40px; line-height: 1; }
+	.seal {
+		display: grid;
+		place-items: center;
+		width: 76px;
+		height: 76px;
+		margin-bottom: 14px;
+		border-radius: 50%;
+		background: var(--accent);
+		color: #fff;
+		animation: pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	}
+	.seal svg { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 320ms 260ms var(--ease) forwards; }
+	.burst { position: absolute; top: 62px; left: 50%; }
+	.burst i { position: absolute; width: 8px; height: 14px; border-radius: 2px; opacity: 0; animation: fly 900ms 120ms var(--ease) both; }
+	@keyframes fly {
+		from { opacity: 1; transform: translate(0, 0) rotate(0); }
+		to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+	}
+	@keyframes pop { from { opacity: 0; transform: scale(0.5); } }
+	@keyframes draw { to { stroke-dashoffset: 0; } }
+	@keyframes fade { from { opacity: 0; } }
 	.bank-actions .chip { text-decoration: none; border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; }
 </style>

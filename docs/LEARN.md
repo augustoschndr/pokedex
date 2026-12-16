@@ -36,3 +36,9 @@ The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mech
 - [Refero Styles: Duolingo](https://styles.refero.design/style/95b472c5-fc07-46a8-a11f-c5432e290fcd)
 
 The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, Turkey hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.
+
+## Look (second pass, Dec 2026)
+
+Learn mixes three sources. Pokedex gives the paper ground, the fonts and the pressable trail nodes. proposta.folderr.co gives the components: uppercase `.tag` labels, light 400 titles with one Instrument Serif italic word, the black `.pill-btn` with its arrow circle, the hairline `.lstats` row with big light numbers, and the grid behind the header. Signal Blue gives the accent: cobalt `--accent` for progress and wins, red `--accent-hot` for a live streak. Brand colours stay details (a dot per part, the nodes).
+
+Motion here is not gated on Reduce Motion, on purpose: Baltha keeps that setting on and wants these to play. The one big moment is "Posted for real" in the Content bank.
