@@ -83,3 +83,7 @@ test('the calendar finds the phase, its deadline and the week', () => {
 	assert.equal(phaseOn('2027-04-05').week, 13);
 	assert.deepEqual([phaseOn('2026-12-28').week, phaseOn('2027-01-05').week, phaseOn('2027-03-16').week, phaseOn('2027-03-29').week], [0, 1, 11, 12]);
 });
+
+test('every quest says which account and language it goes to', () => {
+	for (const lesson of LESSONS) assert.ok(lesson.where.length > 5, lesson.id);
+});

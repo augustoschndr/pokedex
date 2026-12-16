@@ -19,7 +19,7 @@ export type Step =
 /** model = the creator this quest copies; format = what you walk away with. */
 /** One real piece to watch before you write: what it is, who made it, and the one move to steal. */
 export type Watch = { title: string; by: string; url: string; steal: string };
-export type Lesson = { id: string; title: string; model: string; format: string; watch: Watch[]; steps: Step[] };
+export type Lesson = { id: string; title: string; model: string; format: string; where: string; watch: Watch[]; steps: Step[] };
 export type Unit = { id: string; title: string; goal: string; tone: Tone; lessons: Lesson[] };
 /** ends = the phase deadline (ISO day); decisions = the calls to make before it. */
 export type Section = { id: string; title: string; subtitle: string; ends?: string; decisions?: string[]; units: Unit[] };
@@ -41,6 +41,7 @@ export const COURSE: Section[] = [
 						title: 'Your two mixes',
 						model: 'The greats, Brazil and US',
 						format: 'Your promise, one line',
+						where: 'Private, just for you',
 						watch: [
 							{ title: "I failed 27 startups… and made $1M as a solo developer (my story)", by: "Marc Lou", url: "https://www.youtube.com/watch?v=eqgUjOByexc", steal: "He opens on the failures, not the win. Your 15 countries and the hostel are that opening." }
 						],
@@ -87,7 +88,7 @@ export const COURSE: Section[] = [
 							{
 								kind: 'ship',
 								template:
-									'My promise: {promise}\n\nLab, in English on X and IG Checkpoints: building in public + my story.\nPackage, in Portuguese on Instagram and WhatsApp: operator moves + proof for agency owners.'
+									'My promise: {promise}\n\nLab, in English on X and IG Checkpoints: building in public + my story.\nuntitledfolderr.co: the studio that builds Folders.\nEach Folder speaks its market’s language. Folder 01, Reate, in Portuguese on Instagram and WhatsApp: operator moves + proof for agency owners.'
 							}
 						]
 					},
@@ -96,6 +97,7 @@ export const COURSE: Section[] = [
 						title: 'The weekly Letter',
 						model: 'Dan Koe',
 						format: 'Letter on augustoschneider.com',
+						where: 'English · augustoschneider.com and the newsletter',
 						watch: [
 							{ title: "My entire content ecosystem (turn one newsletter into 1 week of content)", by: "Dan Koe", url: "https://www.youtube.com/watch?v=lX6wChsxEjA", steal: "One long piece a week is the source. Every post that week is cut from it." },
 							{ title: "I made $800,000 in one year writing 2 hours a day", by: "Dan Koe", url: "https://www.youtube.com/watch?v=-oy55UWlbdw", steal: "He writes from what he is living and reading that week, not from a topic list." }
@@ -170,6 +172,7 @@ export const COURSE: Section[] = [
 						title: 'Origin film',
 						model: 'Steven Bartlett + MrBeast',
 						format: 'YouTube long-form, 10–12 min',
+						where: 'English, Portuguese subtitles · your YouTube channel',
 						watch: [
 							{ title: "Meet Steven Bartlett: the college dropout who built a podcast empire", by: "Forbes", url: "https://www.youtube.com/watch?v=gCS0-1YhmPw", steal: "How he tells the low point with one concrete scene, then turns it into why he builds." },
 							{ title: "$1 vs $1,000,000 Hotel Room!", by: "MrBeast", url: "https://www.youtube.com/watch?v=iogcY_4xGjo", steal: "Only the first 30 seconds: the whole promise is said before anything else happens." }
@@ -258,7 +261,8 @@ export const COURSE: Section[] = [
 						id: 'q-abrasom',
 						title: 'Abrasom reveal',
 						model: 'Mark Rober',
-						format: 'Instagram reel, 45–60 s, Portuguese',
+						format: 'Instagram reel, 45–60 s',
+						where: 'Portuguese · Reate Instagram',
 						watch: [
 							{ title: "Glitter Bomb 1.0 vs Porch Pirates", by: "Mark Rober", url: "https://www.youtube.com/watch?v=xoxhDk-hwuo", steal: "Problem, build, payoff. He shows the problem in ten seconds and keeps the reveal for the end." }
 						],
@@ -348,6 +352,7 @@ export const COURSE: Section[] = [
 						title: 'The Turkey cut',
 						model: 'Primo Rico and Joel Jota cortes',
 						format: 'Reel, 30 s, cut from the origin film',
+						where: 'English · Instagram @augustoschndr and YouTube Shorts',
 						watch: [
 							{ title: "How to build a startup in one month", by: "Lex Clips, Pieter Levels", url: "https://www.youtube.com/watch?v=4Y2OgnHCt6Y", steal: "A two-minute cut from a four-hour talk. One idea, a title that is the idea, no intro." },
 							{ title: "Cortes do Flow with Primo Rico", by: "Cortes do Flow", url: "https://www.youtube.com/watch?v=Qs0PlX-23MI", steal: "How Brazilian cortes title the clip with the tension, not the topic." }
@@ -396,6 +401,7 @@ export const COURSE: Section[] = [
 						title: 'Checkpoint #1',
 						model: 'Pieter Levels and Marc Lou',
 						format: 'X thread, 5 posts, Signal Blue',
+						where: 'English · X @augustoschndr',
 						watch: [
 							{ title: "12 startups in 12 months", by: "Pieter Levels", url: "https://levels.io/12-startups-12-months/", steal: "A public promise with a deadline. Every checkpoint after it is a chapter people wait for." },
 							{ title: "I made an app in 24 hours and $20,378 the next day", by: "Marc Lou", url: "https://www.youtube.com/watch?v=m268_-MiUYM", steal: "Numbers in the title, screen recordings as proof, and he says what failed." }
@@ -469,6 +475,7 @@ export const COURSE: Section[] = [
 						title: 'Rented vs owned',
 						model: 'Chris Do',
 						format: 'IG carousel, 7 slides, ID package',
+						where: 'English · Instagram @augustoschndr, repost on untitledfolderr.co',
 						watch: [
 							{ title: "Why your Instagram carousels are being ignored: use AIDA", by: "The Futur", url: "https://www.youtube.com/watch?v=t-7kpMQsRCA", steal: "One job per slide: attention, interest, desire, action. Count the words on his slides." }
 						],
@@ -536,7 +543,8 @@ export const COURSE: Section[] = [
 						id: 'q-raiox',
 						title: 'Raio-X',
 						model: 'Chris Do + Codie Sanchez',
-						format: 'IG carousel, 5 slides, Portuguese',
+						format: 'IG carousel, 5 slides',
+						where: 'Portuguese · Reate Instagram',
 						watch: [
 							{ title: "Improve your Instagram design: critiques, tips and advice, part 1", by: "The Futur, Chris Do", url: "https://www.youtube.com/watch?v=qjZospdjnS0", steal: "He audits real accounts in public. That is your raio-x: name the mistake, show the fix." },
 							{ title: "7 businesses that almost never fail (backed by data)", by: "Codie Sanchez", url: "https://www.youtube.com/watch?v=o0uJCMBh11c", steal: "A list with a number and proof in the title. She talks to the buyer, not to fans." }
@@ -594,7 +602,8 @@ export const COURSE: Section[] = [
 						id: 'q-dica',
 						title: 'Corretor, faça isso',
 						model: 'Nath Finanças',
-						format: 'Reel, 20–30 s, Portuguese',
+						format: 'Reel, 20–30 s',
+						where: 'Portuguese · Reate Instagram',
 						watch: [
 							{ title: "2 formas de diminuir a fatura do cartão de crédito", by: "Nath Finanças", url: "https://www.youtube.com/watch?v=IP4eWCIgm6s", steal: "Plain words, one problem her viewer has today, the answer in the title." }
 						],
@@ -639,7 +648,8 @@ export const COURSE: Section[] = [
 						id: 'q-stories',
 						title: 'A day in Stories',
 						model: 'Carlinhos Maia',
-						format: 'Instagram Stories, 5 frames, Portuguese',
+						format: 'Instagram Stories, 5 frames',
+						where: 'Portuguese · Reate Instagram',
 						watch: [
 							{ title: "Carlinhos Maia leva a turma da vila para passear", by: "Carlinhos Maia Stories", url: "https://www.youtube.com/watch?v=hAT-YZA1C6E", steal: "Same cast, same place, every day. People come back for the series, not for one post." }
 						],
@@ -688,7 +698,8 @@ export const COURSE: Section[] = [
 						id: 'q-equation',
 						title: 'The value equation',
 						model: 'Alex Hormozi',
-						format: 'Reel, 45 s, whiteboard, Portuguese',
+						format: 'Reel, 45 s, whiteboard',
+						where: 'Portuguese · Reate Instagram',
 						watch: [
 							{ title: "This ONE equation will make you rich", by: "Alex Hormozi", url: "https://www.youtube.com/watch?v=5MHQr-Z17Hc", steal: "He draws four words on a board and fills them with examples. Watch the first five minutes." }
 						],
@@ -734,6 +745,7 @@ export const COURSE: Section[] = [
 						title: 'Build log: SKILO',
 						model: 'Marc Lou',
 						format: 'X thread + 15 s screen clip',
+						where: 'English · X @augustoschndr, repost on untitledfolderr.co',
 						watch: [
 							{ title: "I built a startup in 31 hours", by: "Marc Lou", url: "https://www.youtube.com/watch?v=1CDBbEVBtBU", steal: "The build is the content: a clock, the screen, and what he cut to ship." }
 						],
@@ -791,7 +803,8 @@ export const COURSE: Section[] = [
 						id: 'q-offer',
 						title: 'Core, 5 vagas',
 						model: 'Hormozi’s Grand Slam Offer',
-						format: 'Reel, 60 s, Portuguese',
+						format: 'Reel, 60 s',
+						where: 'Portuguese · Reate Instagram',
 						watch: [
 							{ title: "How to craft a $100M offer in 6 minutes", by: "My First Million, Alex Hormozi", url: "https://www.youtube.com/watch?v=9htyfIZ9iPk", steal: "Dream result, proof, time, effort. Listen for how he removes each doubt in one line." }
 						],
@@ -837,7 +850,8 @@ export const COURSE: Section[] = [
 						id: 'q-dm',
 						title: 'The DM that closes',
 						model: 'Hormozi’s CLOSER',
-						format: 'WhatsApp reply script, Portuguese',
+						format: 'WhatsApp reply script',
+						where: 'Portuguese · WhatsApp',
 						watch: [
 							{ title: "3 simple steps to close any sale", by: "Alex Hormozi", url: "https://www.youtube.com/watch?v=CojS0DwflXc", steal: "He asks before he pitches. Copy the questions, not the tone." }
 						],

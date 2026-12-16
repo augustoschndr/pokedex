@@ -314,6 +314,7 @@
 				{:else if step.kind === 'ship'}
 					<h1 class="q title-light big">Your piece is <em class="serif">ready</em></h1>
 					<p class="small muted" style="margin-top: 12px">{lesson.format} · modeled on {lesson.model}</p>
+					<p class="small" style="margin-top: 4px">{lesson.where}</p>
 					<pre class="piece">{piece}</pre>
 					<div class="piece-actions">
 						{#if SPOKEN.includes(kind)}<button class="tilekey act" onclick={() => scriptReader.set({ title: lesson.title, text: piece })}>Teleprompter</button>{/if}

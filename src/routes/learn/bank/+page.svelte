@@ -50,6 +50,7 @@
 				<article class="card">
 					<p class="guide-title">{piece.title}</p>
 					<p class="small muted" style="margin-top: 2px">{piece.format} · modeled on {piece.model}</p>
+					<p class="small" style="margin-top: 4px">{piece.where}</p>
 					<pre class="bank-text">{piece.text}</pre>
 					<div class="bank-actions">
 						{#if SPOKEN.includes(piece.kind)}<button class="chip" onclick={() => scriptReader.set({ title: piece.title, text: piece.text })}>Teleprompter</button>{/if}
