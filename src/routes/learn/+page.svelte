@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { COURSE, LESSONS, phaseOn, WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
+	import { COURSE, LESSONS, LETTER_ID, phaseOn, START_DAY, WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
 	import { TONES } from '$lib/learn/tones';
 	import { onMount } from 'svelte';
 
@@ -24,8 +24,9 @@
 		document.querySelector('.learn .node.is-current')?.scrollIntoView({ block: 'center' });
 	});
 
-	function state(id: string): 'done' | 'current' | 'locked' {
+	function state(id: string): 'done' | 'current' | 'open' | 'locked' {
 		if (done.has(id)) return 'done';
+		if (id === LETTER_ID) return 'open';
 		return id === progress.next ? 'current' : 'locked';
 	}
 </script>
@@ -74,7 +75,7 @@
 	{#if now}
 		<section class="deadline" aria-label="Deadline and decisions">
 			{#if now.section?.ends}
-				<p class="tag">{now.week < 0 ? 'Starts Dec 21' : `Week ${now.week}`} · {now.section.title.split(' · ').pop()}</p>
+				<p class="tag">{progress.today < START_DAY ? 'Starts Dec 21' : `Week ${now.week}`} · {now.section.title.split(' · ').pop()}</p>
 				<p class="title-light due"><em class="serif">{now.daysLeft}</em> {now.daysLeft === 1 ? 'day' : 'days'} to {date(now.section.ends)}</p>
 				<p class="tag decide-tag">Decide before then</p>
 				<ul class="decide">

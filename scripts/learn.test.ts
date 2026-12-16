@@ -80,5 +80,6 @@ test('the calendar finds the phase, its deadline and the week', () => {
 	assert.equal(phaseOn('2027-03-29').section?.id, 's5');
 	assert.equal(phaseOn('2027-03-29').daysLeft, 0);
 	assert.equal(phaseOn('2027-04-05').section, null);
-	assert.equal(phaseOn('2027-04-05').week, 15);
+	assert.equal(phaseOn('2027-04-05').week, 13);
+	assert.deepEqual([phaseOn('2026-12-28').week, phaseOn('2027-01-05').week, phaseOn('2027-03-16').week, phaseOn('2027-03-29').week], [0, 1, 11, 12]);
 });

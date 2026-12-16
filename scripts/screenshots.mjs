@@ -112,6 +112,14 @@ async function learnShots(page) {
 	// Posting moves the piece to the log and frees the format for the next one.
 	await page.getByText('Posted · 1').waitFor();
 	await page.getByText('Nothing waiting').waitFor();
+	// A replay left halfway is not a piece: one saved draft must not put it back in the bank.
+	const half = await page.request.post(origin + '/learn/q-models?/draft', {
+		form: { slot: 'promise', text: 'half a thought' },
+		headers: { 'x-sveltekit-action': 'true', origin }
+	});
+	if (!half.ok()) throw new Error('draft save failed');
+	await page.reload({ waitUntil: 'networkidle' });
+	await page.getByText('Nothing waiting').waitFor();
 	await page.goto(origin + '/learn/journal', { waitUntil: 'networkidle' });
 	await page.locator('#entry').fill('A client asked for an expensive look. I spent the day on their pricing page instead.');
 	await page.getByRole('button', { name: /Save entry/ }).click();

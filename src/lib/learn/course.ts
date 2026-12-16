@@ -910,6 +910,7 @@ export const CRUMB_XP = 20;
 export const LETTER_ID = 'q-letter';
 /** The 12 weeks to the March checkpoint start here. After it the weekly rhythm simply goes on. */
 export const START_DAY = '2026-12-21';
+const WEEK_ONE = '2027-01-05';
 
 export type Kind = 'film' | 'reel' | 'stories' | 'carousel' | 'thread' | 'letter' | 'text';
 
@@ -942,7 +943,9 @@ export const NEXT_STEPS: Record<Kind, string[]> = {
 export function phaseOn(today: string): { week: number; section: Section | null; daysLeft: number } {
 	const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86400000);
 	const section = COURSE.find((s) => s.ends && s.ends >= today) ?? null;
-	return { week: Math.floor(days(START_DAY, today) / 7), section, daysLeft: section?.ends ? days(today, section.ends) : 0 };
+	// Week 0 is the two bank weeks before Jan 5, as the trail labels them.
+	const week = today < WEEK_ONE ? 0 : Math.floor(days(WEEK_ONE, today) / 7) + 1;
+	return { week, section, daysLeft: section?.ends ? days(today, section.ends) : 0 };
 }
 
 /** XP a lesson pays: 10 to finish, plus 2 for each checked step answered right first time. */

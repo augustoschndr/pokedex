@@ -19,7 +19,6 @@ export type LearnProgress = {
 };
 
 const MAX_TEXT = 4000;
-export const DECISION_PREFIX = 'Decision: ';
 
 function today(): string {
 	return isoDateInZone(nowMs(), timeZone());
@@ -68,19 +67,25 @@ export function learnProgress(userId: string): LearnProgress {
 			letters: posts.filter((r) => r.day >= monday && r.lesson_id === LETTER_ID).length,
 			journal: journalDays.filter((day) => day >= monday).length
 		},
-		decided: journal.filter((j) => j.text.startsWith(DECISION_PREFIX)).map((j) => j.text),
-		next: LESSONS.find((l) => !ids.includes(l.id))?.id ?? null
+		// A decision counts once something follows "I choose".
+		decided: journal.filter((j) => /^Decision: .+\. I choose \S/.test(j.text)).map((j) => j.text),
+		// The Letter is weekly and always open, so it never holds the trail up.
+		next: LESSONS.find((l) => !ids.includes(l.id) && l.id !== LETTER_ID)?.id ?? null
 	};
 }
 
-/** A finished quest holds a piece while its drafts exist. Posting clears them, so the format is free again. */
+/** A quest holds a piece once it was finished after its last post. A replay left halfway is not a piece yet. */
 function readyIds(userId: string, doneIds: string[]): string[] {
-	const drafted = new Set(
-		(db().prepare('SELECT DISTINCT lesson_id FROM lesson_draft WHERE user_id = ?').all(userId) as { lesson_id: string }[]).map(
-			(r) => r.lesson_id
+	const rows = db()
+		.prepare(
+			`SELECT d.lesson_id FROM lesson_done d
+			 WHERE d.user_id = ?
+			 GROUP BY d.lesson_id
+			 HAVING MAX(d.done_at) > COALESCE((SELECT MAX(p.posted_at) FROM post_log p WHERE p.user_id = d.user_id AND p.lesson_id = d.lesson_id), '')`
 		)
-	);
-	return doneIds.filter((id) => drafted.has(id));
+		.all(userId) as { lesson_id: string }[];
+	const open = new Set(rows.map((r) => r.lesson_id));
+	return doneIds.filter((id) => open.has(id));
 }
 
 export function lessonDrafts(userId: string, lessonId: string): Record<string, string> {
@@ -143,8 +148,6 @@ export function recordLesson(userId: string, lessonId: string, xp: number, writt
 export function markPosted(userId: string, lessonId: string): boolean {
 	const found = findLesson(lessonId);
 	if (!found || !readyIds(userId, [lessonId]).length) return false;
-	const finished = db().prepare('SELECT 1 FROM lesson_done WHERE user_id = ? AND lesson_id = ? LIMIT 1').get(userId, lessonId);
-	if (!finished) return false;
 	db().transaction(() => {
 		db()
 			.prepare('INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, ?, ?, ?, ?, ?)')

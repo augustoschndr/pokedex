@@ -42,7 +42,7 @@
 	>
 		<label class="visually-hidden" for="entry">Today’s entry</label>
 		<textarea id="entry" name="text" class="entry" rows="5" bind:value={text} placeholder="What happened, and what did it make you think?"></textarea>
-		<button class="pill-btn save" disabled={!text.trim()}><span>Save entry · +{JOURNAL_XP} XP today</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
+		<button class="pill-btn save" disabled={!text.trim() || text.trim() === data.start.trim()}><span>Save entry · +{JOURNAL_XP} XP today</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 	</form>
 
 	{#if data.entries.length}
