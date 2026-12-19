@@ -1092,14 +1092,17 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 		background: var(--card);
 		padding: 20px 24px 22px;
 	}
-	.xp-card { display: grid !important; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 0 28px; padding: 24px 28px; }
-	.xp-side { padding-right: 28px; border-right: var(--hairline) solid var(--line); }
+	/* Stacked until the card is wide enough for square tiles beside the numbers. */
+	.xp-card { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 24px 28px; padding: 24px 28px; }
+	.xp-side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 32px; align-items: end; }
+	.xp-side > p { grid-column: 1; }
+	.xp-side > .xp-stats { grid-column: 2; grid-row: 1 / span 3; }
 	.xp-label, .xp-stats dt { font-size: 13px; color: var(--muted); }
 	.xp-big { margin-top: 8px; font-size: 54px; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
 	.xp-big small { font-size: 22px; color: color-mix(in srgb, var(--ink) 38%, transparent); letter-spacing: -0.02em; }
 	.xp-delta { margin-top: 10px; font-size: 13px; color: var(--muted); }
 	.xp-delta b { font-weight: 500; color: var(--accent); }
-	.xp-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; margin: 20px 0 0; padding-top: 18px; border-top: var(--hairline) solid var(--line); }
+	.xp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 12px; align-items: end; margin: 0; padding-left: 28px; border-left: var(--hairline) solid var(--line); }
 	.xp-stats dd { margin: 4px 0 0; font-size: 24px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 	.xp-stats dd small { font-size: 13px; letter-spacing: 0; color: var(--muted); }
 	.xp-stats dd.is-hot { color: var(--accent); }
@@ -1139,7 +1142,6 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.board-rest { columns: 2; column-gap: 16px; }
 	.board-rest > .section { break-inside: avoid; margin: 0 0 16px; }
 	.dash { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 40px; align-items: start; margin-top: 24px; }
-	.dash-lead { position: sticky; top: 0; }
 	.dash-rest > :first-child { margin-top: 0; }
 	main.cols { columns: 2; column-gap: 16px; }
 	main.cols > .page-head, main.cols > h1 { column-span: all; }
@@ -1147,5 +1149,8 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	main.cols > .section { break-inside: avoid; margin: 0 0 16px; }
 }
 @media (min-width: 1360px) {
+	.xp-card { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); }
+	.xp-side { display: block; padding-right: 28px; border-right: var(--hairline) solid var(--line); }
+	.xp-stats { grid-template-columns: 1fr 1fr; margin-top: 20px; padding: 18px 0 0; border-left: 0; border-top: var(--hairline) solid var(--line); }
 	.board-rest { columns: 3; }
 }

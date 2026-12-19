@@ -957,9 +957,9 @@ export function toggleTodo(userId: string, id: string): Pick<TodoView, 'id' | 't
 	const doneAt = done ? formatInZone(epoch, timeZone()) : null;
 	db()
 		.prepare(
-			'UPDATE todo SET done = ?, done_at = ?, status_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?'
+			'UPDATE todo SET done = ?, done_at = ?, status_epoch = ?, earned_epoch = CASE WHEN ? = 1 THEN COALESCE(earned_epoch, ?) ELSE earned_epoch END, updated_at = ? WHERE user_id = ? AND id = ?'
 		)
-		.run(done, doneAt, epoch, nowIso(), userId, id);
+		.run(done, doneAt, epoch, done, epoch, nowIso(), userId, id);
 	return { id: row.id, text: row.text, meta: row.meta, done: done === 1, done_at: doneAt };
 }
 
@@ -1072,10 +1072,10 @@ export function answerDecision(
 	db()
 		.prepare(
 			`UPDATE decision
-       SET status = ?, answer_comment = ?, answered_at = ?, answered_epoch = ?, notified_back_at = NULL, updated_at = ?
+       SET status = ?, answer_comment = ?, answered_at = ?, answered_epoch = ?, earned_epoch = COALESCE(earned_epoch, ?), notified_back_at = NULL, updated_at = ?
        WHERE user_id = ? AND id = ?`
 		)
-		.run(action, comment, at, epoch, at, userId, id);
+		.run(action, comment, at, epoch, epoch, at, userId, id);
 	db()
 		.prepare(
 			`INSERT INTO decision_event (id, user_id, decision_id, action, comment, at) VALUES (?, ?, ?, ?, ?, ?)`

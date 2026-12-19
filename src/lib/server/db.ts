@@ -336,6 +336,9 @@ export function db(): Database.Database {
 			database.exec("ALTER TABLE user ADD COLUMN theme TEXT NOT NULL DEFAULT 'system'");
 		}
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
+		// The first time it was ticked or answered: the day its XP belongs to, whatever happens later.
+		ensureColumn(database, 'todo', 'earned_epoch', 'earned_epoch INTEGER');
+		ensureColumn(database, 'decision', 'earned_epoch', 'earned_epoch INTEGER');
 		ensureColumn(database, 'todo', 'guide_json', 'guide_json TEXT');
 		ensureColumn(database, 'week_item', 'guide_json', 'guide_json TEXT');
 		ensureColumn(database, 'week_item', 'done', 'done INTEGER NOT NULL DEFAULT 0');
@@ -735,11 +738,11 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 						dates.scheduled,
 						archived,
 						now,
-						// Like the guide, a label left out of a post stays as it was.
-						item.area ?? existing?.area ?? null,
-						item.brand ?? existing?.brand ?? null,
-						item.channel ?? existing?.channel ?? null,
-						item.xp ?? existing?.xp ?? null
+						// Like the guide, a label left out of a post stays as it was; null clears it.
+						item.area === undefined ? (existing?.area ?? null) : item.area,
+						item.brand === undefined ? (existing?.brand ?? null) : item.brand,
+						item.channel === undefined ? (existing?.channel ?? null) : item.channel,
+						item.xp === undefined ? (existing?.xp ?? null) : item.xp
 					);
 					if (archived) {
 						db()

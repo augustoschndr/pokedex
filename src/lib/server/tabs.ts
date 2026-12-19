@@ -21,13 +21,17 @@ export function tabsData(userId: string) {
 	const brands = [...new Set(todos.items.flatMap((item) => (item.brand ? [item.brand] : [])))]
 		.map((name) => ({
 			name,
-			open: openTodos.filter((item) => item.brand === name).length,
-			total: todos.items.filter((item) => item.brand === name).length
+			open: openTodos.filter((item) => item.brand === name).length
 		}))
 		.sort((a, b) => b.open - a.open);
-	const areas = (['decide', 'create', 'do'] as const).map((area) => ({ area, open: openTodos.filter((item) => item.area === area).length }));
+	// A waiting decision card is work to decide too, as on the Tasks page.
+	const areas = (['decide', 'create', 'do'] as const).map((area) => ({
+		area,
+		open: openTodos.filter((item) => item.area === area).length + (area === 'decide' ? pending.length : 0)
+	}));
+	const open = openTodos.length + pending.length;
 	return {
-		side: { open: openTodos.length, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak },
+		side: { open, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak },
 		today: {
 			screen: todayPage(userId),
 			coach: coachNote(userId),
@@ -39,7 +43,7 @@ export function tabsData(userId: string) {
 			days: progress.days,
 			brands,
 			areas,
-			open: openTodos.length
+			open
 		},
 		learn: { progress },
 		week: { ...weekPage(userId), rhythm: progress.week, phase },

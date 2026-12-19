@@ -45,10 +45,10 @@ export function learnProgress(userId: string): LearnProgress {
 	// Finished tasks and answered decisions pay too, on the day they were settled. Archived ones keep what they earned.
 	const dayOf = (epoch: number) => isoDateInZone(epoch, timeZone());
 	const tasks = db()
-		.prepare('SELECT area, xp, status_epoch FROM todo WHERE user_id = ? AND done = 1 AND status_epoch IS NOT NULL')
+		.prepare('SELECT area, xp, COALESCE(earned_epoch, status_epoch) AS status_epoch FROM todo WHERE user_id = ? AND done = 1 AND status_epoch IS NOT NULL')
 		.all(userId) as { area: string | null; xp: number | null; status_epoch: number }[];
 	const answers = db()
-		.prepare("SELECT answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
+		.prepare("SELECT COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
 		.all(userId) as { answered_epoch: number }[];
 	const now = today();
 	const monday = startOfWeek(now);
