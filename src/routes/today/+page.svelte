@@ -14,13 +14,16 @@
 </script>
 
 <main>
-	<p class="kicker">{screen?.dateLabel ?? 'Today'} · {coach.lead}</p>
-	<h1>{coach.title}</h1>
-	<p class="lede coach-body">{coach.body}</p>
-	<a class="pill-btn" href={coach.url} style="margin-top: 24px">
-		{coach.cta}
-		<span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-	</a>
+	<p class="page-head"><span>(01)</span><span>{screen?.dateLabel ?? 'Today'}</span></p>
+	<div class="hero-card">
+		<p class="hero-lead">{coach.lead}</p>
+		<h1>{coach.title}</h1>
+		<p class="hero-body">{coach.body}</p>
+		<a class="pill-btn" href={coach.url}>
+			{coach.cta}
+			<span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+		</a>
+	</div>
 
 	<a class="lstats week-strip" href="/week">
 		<div class="lstat"><b>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>
@@ -122,7 +125,6 @@
 </main>
 
 <style>
-	.coach-body { max-width: 34ch; margin-top: 12px; }
-	.week-strip { margin-top: 32px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+	.week-strip { margin-top: 24px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 	.brief-title { margin-top: 8px; font-size: 22px; line-height: 1.15; letter-spacing: -0.025em; }
 </style>
