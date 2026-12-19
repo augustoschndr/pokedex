@@ -33,7 +33,7 @@
 
 <main class="learn">
 	<header class="learn-top gridded">
-		<p class="tag">Content quests · {progress.done.length} of {total}</p>
+		<p class="page-head"><span>(02)</span><span>Quests · {progress.done.length} of {total}</span></p>
 		<h1 class="title-light hero">Post like the greats, in <em class="serif">your</em> story</h1>
 	</header>
 

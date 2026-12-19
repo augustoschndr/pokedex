@@ -11,7 +11,7 @@
 		</svg>
 		Library
 	</a>
-	<h1 style="margin-top: 12px">Briefs</h1>
+	<h1 style="margin-top: 12px">Briefs <span class="soft">{data.briefs.length} posted</span></h1>
 	{#if data.briefs.length === 0}
 		<p class="lede">No briefs yet.</p>
 	{:else}

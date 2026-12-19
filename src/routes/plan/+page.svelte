@@ -20,12 +20,11 @@
 		Library
 	</a>
 	<p class="kicker" style="margin-top: 12px">Operating plan</p>
-	<h1>Plan</h1>
+	<h1>Plan{#if data.plan} <span class="soft">{data.plan.done} of {data.plan.total} done</span>{/if}</h1>
 
 	{#if !data.plan}
 		<p class="lede">No plan has been posted yet.</p>
 	{:else}
-		<p class="meta" style="margin-top: 8px">{data.plan.done} of {data.plan.total} done</p>
 		<div class="stack" style="margin-top: 16px">
 			{#each data.plan.phases as phase (phase.id)}
 				{@const next = nextTask(phase)}

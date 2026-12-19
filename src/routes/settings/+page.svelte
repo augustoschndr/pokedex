@@ -171,8 +171,7 @@
 		</svg>
 		Library
 	</a>
-	<h1 style="margin-top: 8px">Settings</h1>
-	<p class="meta" style="margin-top: 8px">{data.name}</p>
+	<h1 style="margin-top: 8px">Settings <span class="soft">{data.name}</span></h1>
 	<p class="small muted">{data.passkeys} passkey · {data.push} notification device</p>
 
 	<section class="section stack">

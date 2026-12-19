@@ -11,7 +11,7 @@
 		</svg>
 		Library
 	</a>
-	<h1 style="margin-top: 12px">Decisions</h1>
+	<h1 style="margin-top: 12px">Decisions <span class="soft">{data.decisions.filter((d) => d.status === 'pending').length} waiting</span></h1>
 	{#if data.decisions.length === 0}
 		<p class="lede">Nothing waiting on you.</p>
 	{:else}
