@@ -62,12 +62,12 @@
 			};
 			window.setTimeout(remove, 700);
 		};
-		// Start the opening only when the page is visible and has painted, then let the layers finish stacking (about 0.9 s).
+		// Start the opening only when the page is visible and has painted, then let the layers finish stacking (about 0.9 s) and rest a beat.
 		const play = () => {
 			requestAnimationFrame(() =>
 				requestAnimationFrame(() => {
 					boot.classList.add('is-live');
-					window.setTimeout(go, 1100);
+					window.setTimeout(go, 1500);
 				})
 			);
 		};
