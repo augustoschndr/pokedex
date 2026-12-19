@@ -896,9 +896,10 @@ export function issueFreshSetupCode(userId: string): void {
 	fs.writeSync(1, `POKEDEX_SETUP_CODE=${shown}\n`);
 }
 
-/** A code for the signed-in owner to add a passkey on another device. Shown once on their screen, valid 10 minutes; the new passkey retires it. */
+/** A code for the signed-in owner to add a passkey on another device. Shown once on their screen, valid 10 minutes; older unused codes stop working. */
 export function issueDeviceCode(userId: string): string {
 	const now = nowIso();
+	db().prepare('UPDATE setup_code SET used_at = ? WHERE user_id = ? AND used_at IS NULL').run(now, userId);
 	const code = generateSetupCode();
 	const expires = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 	db()

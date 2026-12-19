@@ -249,7 +249,7 @@
 		<h2>Another device</h2>
 		{#if deviceCode}
 			<p class="device-code" aria-live="polite">{deviceCode}</p>
-			<p class="meta">Open Pokedex on the other device, choose “Use a setup code” and type this. It works once, for 10 minutes, and adds a passkey there.</p>
+			<p class="meta">Open Pokedex on the other device, choose “Use a setup code” and type this. It works once, for 10 minutes, and adds a passkey there. If that device already has your passkey from iCloud, “Continue” is enough.</p>
 		{:else}
 			<p class="meta">Sign in on a Mac, an iPad or a second phone. You get a one-time code here and type it there.</p>
 			<button class="pill secondary" type="button" onclick={addDevice}>Get a setup code</button>

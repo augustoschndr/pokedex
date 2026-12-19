@@ -43,7 +43,7 @@
 		<form method="POST" action="?/code" class="step-main">
 			<p class="kicker">First</p>
 			<h1>Enter the setup code</h1>
-			<p class="lede">It is printed once in the server log when Pokedex starts.</p>
+			<p class="lede">{data.hasPasskey ? 'Get it on a device where you are signed in: Settings, Another device.' : 'It is printed once in the server log when Pokedex starts.'}</p>
 			<label class="sr" for="code" style="position:absolute;width:1px;height:1px;overflow:hidden">Setup code</label>
 			<input
 				id="code"
@@ -67,7 +67,7 @@
 		<div class="step-main">
 			<p class="kicker">{data.hasPasskey ? 'Another device' : 'Only you'}</p>
 			<h1>{data.hasPasskey ? 'Add a passkey' : 'Create your passkey'}</h1>
-			<p class="lede">Touch ID confirms it is you. The passkey stays on this iPhone.</p>
+			<p class="lede">Touch ID confirms it is you. The passkey stays on this device.</p>
 			<Art name="passkey" />
 			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</div>
