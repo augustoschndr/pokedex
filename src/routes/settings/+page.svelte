@@ -67,6 +67,15 @@
 		pendingTheme = null;
 	}
 
+	let deviceCode = $state('');
+	async function addDevice() {
+		error = '';
+		const response = await fetch('/api/v1/me/device-code', { method: 'POST' });
+		const result = response.ok ? await response.json() : null;
+		if (result?.ok) deviceCode = result.code;
+		else error = 'Could not make a code';
+	}
+
 	let briefNote = $state('');
 	async function loadBrief(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
@@ -237,6 +246,17 @@
 	</section>
 
 	<section class="section stack">
+		<h2>Another device</h2>
+		{#if deviceCode}
+			<p class="device-code" aria-live="polite">{deviceCode}</p>
+			<p class="meta">Open Pokedex on the other device, choose “Use a setup code” and type this. It works once, for 10 minutes, and adds a passkey there.</p>
+		{:else}
+			<p class="meta">Sign in on a Mac, an iPad or a second phone. You get a one-time code here and type it there.</p>
+			<button class="pill secondary" type="button" onclick={addDevice}>Get a setup code</button>
+		{/if}
+	</section>
+
+	<section class="section stack">
 		<h2>Your data</h2>
 		<p class="meta">Export is a JSON file of everything stored here. It leaves nothing but your phone.</p>
 		<button class="pill secondary" type="button" onclick={download}>Export all</button>
@@ -267,3 +287,7 @@
 
 	<button class="text-btn" style="margin-top: 28px" type="button" onclick={logout}>Sign out</button>
 </main>
+
+<style>
+	.device-code { font-family: var(--mono); font-size: 28px; letter-spacing: 0.08em; user-select: all; -webkit-user-select: all; }
+</style>

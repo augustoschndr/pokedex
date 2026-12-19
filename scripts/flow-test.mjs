@@ -661,6 +661,13 @@ try {
 	check(studyAfter.json.reels_rules.blocks.length === 0, 'reels cleared');
 	check(studyAfter.json.study.blocks.length === 4, 'study kept');
 
+	// A signed-in owner can make a one-time code to add a passkey on another device.
+	check((await api('/api/v1/me/device-code', { method: 'POST' })).status === 401, 'device code needs a session');
+	const device = await api('/api/v1/me/device-code', { method: 'POST', cookie });
+	check(device.status === 200 && /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(device.json.code), 'device code issued');
+	const deviceOk = await api('/api/v1/auth/setup/verify', { method: 'POST', body: { code: device.json.code } });
+	check(deviceOk.status === 200, 'device code opens setup');
+
 	// The signed-in way to load briefs: a list applied in order, all or nothing.
 	const noSession = await api('/api/v1/me/brief', { method: 'POST', body: { id: 'x', type: 'ad_hoc' } });
 	check(noSession.status === 401, 'brief load needs a session');
