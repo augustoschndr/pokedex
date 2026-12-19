@@ -45,11 +45,13 @@
 	let dragging = $state(false);
 	let animating = $state(false);
 	let pathNow = $state('');
+	// Where a tap or swipe is going: the bar marks it at once, not after the slide.
+	let heading = $state<TabHref | null>(null);
 
 	const shown = $derived(parked ?? Math.max(0, tabIndex(path)));
 	const onTab = $derived(isTab(path));
 	const moving = $derived(dragging || animating);
-	const barPath = $derived(onTab ? (TAB_HREFS[shown] ?? path) : (tabRoot(path) ?? path));
+	const barPath = $derived(heading ?? (onTab ? (TAB_HREFS[shown] ?? path) : (tabRoot(path) ?? path)));
 	const title = $derived(isTab(path) ? titles[path] : '');
 
 	$effect(() => {
@@ -58,6 +60,7 @@
 
 	$effect(() => {
 		if (parked !== null && tabIndex(path) === parked) parked = null;
+		if (heading === path) heading = null;
 	});
 
 	function reduced() {
@@ -96,6 +99,7 @@
 	}
 
 	async function settle(target: number, velocity: number, href: TabHref | null) {
+		if (href) heading = href;
 		if (href && reduced()) {
 			parked = TAB_HREFS.indexOf(href);
 			offset = 0;
@@ -105,6 +109,7 @@
 				await go(href);
 			} catch {
 				parked = null;
+				heading = null;
 				offset = 0;
 			}
 			return;
@@ -125,6 +130,7 @@
 			await go(href);
 		} catch {
 			parked = null;
+			heading = null;
 			offset = 0;
 		}
 	}
@@ -140,6 +146,23 @@
 		const width = paneWidth();
 		await settle((from - to) * width, 0, href);
 	}
+
+	// The window bar (and Android's status bar) takes the colour behind the tabs, whatever the theme or width.
+	onMount(() => {
+		const meta = document.querySelector('meta[name="theme-color"]');
+		const paint = () => meta?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+		const wide = window.matchMedia('(min-width: 744px)');
+		// The theme code sets the meta itself, then this runs and has the last word.
+		const themed = new MutationObserver(paint);
+		themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+		wide.addEventListener('change', paint);
+		paint();
+		return () => {
+			themed.disconnect();
+			wide.removeEventListener('change', paint);
+			requestAnimationFrame(paint);
+		};
+	});
 
 	onMount(() => {
 		const node = shell;

@@ -1022,6 +1022,10 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.wide-only { display: revert !important; }
 	.narrow-only { display: none !important; }
 	.app-shell { background: var(--fill); }
+	/* A Safari web app on the Mac colours its window bar from the body, so the bar joins the sidebar. */
+	html:has(.app-shell) body { background: var(--fill); }
+	/* Chrome and Edge can put the window buttons inside the app: keep that strip free and draggable. */
+	.app-shell::before { content: ""; position: fixed; z-index: 60; left: env(titlebar-area-x, 0); top: env(titlebar-area-y, 0); width: env(titlebar-area-width, 0); height: env(titlebar-area-height, 0); -webkit-app-region: drag; app-region: drag; }
 	.stage {
 		left: var(--side);
 		top: calc(10px + var(--sat));
@@ -1041,7 +1045,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 		display: flex !important;
 		flex-direction: column;
 		gap: 2px;
-		padding: calc(22px + var(--sat)) 12px calc(16px + var(--sab)) max(12px, env(safe-area-inset-left, 0px));
+		padding: calc(22px + var(--sat) + env(titlebar-area-height, 0px)) 12px calc(16px + var(--sab)) max(12px, env(safe-area-inset-left, 0px));
 		background: none;
 		border: 0;
 		border-radius: 0;
