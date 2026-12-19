@@ -1,6 +1,7 @@
 import { formatDayNum, isSlipped, planDate } from '$lib/calendar';
 import { optionLabel } from '$lib/decisions';
 import { frameStage } from '$lib/frame';
+import { taskXp, type TaskArea } from '$lib/learn/course';
 import { effectiveDate } from '$lib/schedule';
 import type { Guide, GuideStep } from '$lib/types';
 import type { Diagram, StudyBlock } from '$lib/types';
@@ -39,6 +40,10 @@ export type TodoView = {
 	id: string;
 	text: string;
 	meta: string | null;
+	area: TaskArea;
+	brand: string | null;
+	channel: string | null;
+	xp: number;
 	done: boolean;
 	done_at: string | null;
 	phase: string | null;
@@ -661,13 +666,17 @@ export function currentTodos(userId: string): { intro: string; items: TodoView[]
 	const directory = phaseDirectory(userId);
 	const rows = db()
 		.prepare(
-			`SELECT id, text, meta, done, done_at, guide_json FROM todo
+			`SELECT id, text, meta, area, brand, channel, xp, done, done_at, guide_json FROM todo
        WHERE user_id = ? AND archived = 0 ORDER BY sort_order ASC, id ASC`
 		)
 		.all(userId) as {
 		id: string;
 		text: string;
 		meta: string | null;
+		area: string | null;
+		brand: string | null;
+		channel: string | null;
+		xp: number | null;
 		done: number;
 		done_at: string | null;
 		guide_json: string | null;
@@ -680,6 +689,10 @@ export function currentTodos(userId: string): { intro: string; items: TodoView[]
 				id: row.id,
 				text: row.text,
 				meta: row.meta,
+				area: row.area === 'decide' || row.area === 'create' ? row.area : 'do',
+				brand: row.brand,
+				channel: row.channel,
+				xp: taskXp(row.area, row.xp),
 				done: row.done === 1,
 				done_at: row.done_at,
 				phase: hit?.phaseTitle ?? null,
@@ -932,7 +945,7 @@ export function pendingDecisionCount(userId: string): number {
 	return row.c;
 }
 
-export function toggleTodo(userId: string, id: string): Omit<TodoView, 'phase' | 'frame'> | null {
+export function toggleTodo(userId: string, id: string): Pick<TodoView, 'id' | 'text' | 'meta' | 'done' | 'done_at'> | null {
 	const row = db()
 		.prepare('SELECT id, text, meta, done, done_at, archived FROM todo WHERE user_id = ? AND id = ?')
 		.get(userId, id) as
@@ -944,9 +957,9 @@ export function toggleTodo(userId: string, id: string): Omit<TodoView, 'phase' |
 	const doneAt = done ? formatInZone(epoch, timeZone()) : null;
 	db()
 		.prepare(
-			'UPDATE todo SET done = ?, done_at = ?, status_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?'
+			'UPDATE todo SET done = ?, done_at = ?, status_epoch = ?, earned_epoch = CASE WHEN ? = 1 THEN COALESCE(earned_epoch, ?) ELSE earned_epoch END, updated_at = ? WHERE user_id = ? AND id = ?'
 		)
-		.run(done, doneAt, epoch, nowIso(), userId, id);
+		.run(done, doneAt, epoch, done, epoch, nowIso(), userId, id);
 	return { id: row.id, text: row.text, meta: row.meta, done: done === 1, done_at: doneAt };
 }
 
@@ -1059,10 +1072,10 @@ export function answerDecision(
 	db()
 		.prepare(
 			`UPDATE decision
-       SET status = ?, answer_comment = ?, answered_at = ?, answered_epoch = ?, notified_back_at = NULL, updated_at = ?
+       SET status = ?, answer_comment = ?, answered_at = ?, answered_epoch = ?, earned_epoch = COALESCE(earned_epoch, ?), notified_back_at = NULL, updated_at = ?
        WHERE user_id = ? AND id = ?`
 		)
-		.run(action, comment, at, epoch, at, userId, id);
+		.run(action, comment, at, epoch, epoch, at, userId, id);
 	db()
 		.prepare(
 			`INSERT INTO decision_event (id, user_id, decision_id, action, comment, at) VALUES (?, ?, ?, ?, ?, ?)`

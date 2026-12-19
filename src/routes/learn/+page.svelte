@@ -7,7 +7,7 @@
 	let { data }: { data: { progress: LearnProgress | null } } = $props();
 
 	const GOAL = 30;
-	const empty: LearnProgress = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
+	const empty: LearnProgress = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
 	const progress = $derived(data.progress ?? empty);
 	const now = $derived(progress.today ? phaseOn(progress.today) : null);
 	const decided = (q: string) => progress.decided.some((line) => line.includes(q));
@@ -29,6 +29,8 @@
 	<p class="page-head"><span>(02)</span><span>Quests · {progress.done.length} of {total}</span></p>
 	<h1>Learn <span class="soft">post like the greats, in your story</span></h1>
 
+	<div class="dash">
+	<div class="dash-lead">
 	<div class="hero-card">
 		<p class="hero-lead">{nextLesson ? 'Next quest' : 'Every quest is open'}</p>
 		<h2>{nextLesson ? nextLesson.title : 'Run a format again'}</h2>
@@ -98,7 +100,9 @@
 			{/if}
 		</section>
 	{/if}
+	</div>
 
+	<div class="dash-rest">
 	{#each COURSE as section, si (section.id)}
 		<section class="course-section" id={si === 0 ? 'trail' : undefined}>
 			<div class="band" style:--tone={TONES[section.units[0].tone].fill}>
@@ -156,6 +160,8 @@
 	{#if progress.next === null}
 		<p class="lede finish">Every format is open. Run one again each week: a new piece, a new post.</p>
 	{/if}
+	</div>
+	</div>
 </main>
 
 <style>

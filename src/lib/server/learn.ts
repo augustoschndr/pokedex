@@ -1,5 +1,5 @@
-import { isoDateInZone, startOfWeek } from '$lib/calendar';
-import { assemble, CRUMB_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak } from '$lib/learn/course';
+import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
+import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
 import { nowIso, nowMs } from './time';
@@ -11,6 +11,8 @@ export type LearnProgress = {
 	xp: number;
 	streak: number;
 	todayXp: number;
+	/** XP earned on each of the last 14 days, oldest first, today last. */
+	days: { day: string; xp: number }[];
 	today: string;
 	week: { posts: number; letters: number; journal: number };
 	/** Journal lines that record a decision, so the trail can tick them off. */
@@ -40,6 +42,14 @@ export function learnProgress(userId: string): LearnProgress {
 		.prepare('SELECT lesson_id, xp, day FROM post_log WHERE user_id = ?')
 		.all(userId) as { lesson_id: string; xp: number; day: string }[];
 	const journal = journalEntries(userId, 100000);
+	// Finished tasks and answered decisions pay too, on the day they were settled. Archived ones keep what they earned.
+	const dayOf = (epoch: number) => isoDateInZone(epoch, timeZone());
+	const tasks = db()
+		.prepare('SELECT area, xp, COALESCE(earned_epoch, status_epoch) AS status_epoch FROM todo WHERE user_id = ? AND done = 1 AND status_epoch IS NOT NULL')
+		.all(userId) as { area: string | null; xp: number | null; status_epoch: number }[];
+	const answers = db()
+		.prepare("SELECT COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
+		.all(userId) as { answered_epoch: number }[];
 	const now = today();
 	const monday = startOfWeek(now);
 	// One journal reward a day, however many entries. A Mindcrumb pays on the day it went out.
@@ -47,6 +57,8 @@ export function learnProgress(userId: string): LearnProgress {
 	const rows = [
 		...done,
 		...posts,
+		...tasks.map((t) => ({ xp: taskXp(t.area, t.xp), day: dayOf(t.status_epoch) })),
+		...answers.map((a) => ({ xp: DECISION_XP, day: dayOf(a.answered_epoch) })),
 		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
 		...journal.flatMap((j) => (j.crumb_day ? [{ xp: CRUMB_XP, day: j.crumb_day }] : []))
 	];
@@ -61,6 +73,7 @@ export function learnProgress(userId: string): LearnProgress {
 			now
 		),
 		todayXp: rows.filter((r) => r.day === now).reduce((sum, r) => sum + r.xp, 0),
+		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: rows.filter((r) => r.day === d).reduce((sum, r) => sum + r.xp, 0) })),
 		today: now,
 		week: {
 			posts: posts.filter((r) => r.day >= monday && r.lesson_id !== LETTER_ID).length,

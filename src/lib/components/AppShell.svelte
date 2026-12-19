@@ -86,6 +86,11 @@
 		});
 	}
 
+	/** One pane's width: the stage, which is narrower than the shell once the tabs sit in a sidebar. */
+	function paneWidth() {
+		return shell?.querySelector('.stage')?.clientWidth || window.innerWidth;
+	}
+
 	function go(href: string) {
 		return goto(href, { noScroll: true, keepFocus: true, invalidateAll: false });
 	}
@@ -132,7 +137,7 @@
 		}
 		const from = TAB_HREFS.indexOf(pathNow);
 		const to = TAB_HREFS.indexOf(href);
-		const width = shell.clientWidth || window.innerWidth;
+		const width = paneWidth();
 		await settle((from - to) * width, 0, href);
 	}
 
@@ -175,7 +180,7 @@
 			if (queued) return;
 			queued = requestAnimationFrame(() => {
 				queued = 0;
-				const width = node?.clientWidth || window.innerWidth;
+				const width = paneWidth();
 				const index = TAB_HREFS.indexOf(pathNow as TabHref);
 				offset = follow(rawX, width, index <= 0, index === TAB_HREFS.length - 1);
 			});
@@ -223,7 +228,7 @@
 			if (queued) {
 				cancelAnimationFrame(queued);
 				queued = 0;
-				const width = node.clientWidth || window.innerWidth;
+				const width = paneWidth();
 				const index = TAB_HREFS.indexOf(pathNow as TabHref);
 				offset = follow(rawX, width, index <= 0, index === TAB_HREFS.length - 1);
 			}
@@ -240,7 +245,7 @@
 			window.setTimeout(() => {
 				suppressClick = false;
 			}, 400);
-			const width = node.clientWidth || window.innerWidth;
+			const width = paneWidth();
 			const dir = cancel ? 0 : commitDirection(rawX, width, velocity);
 			const href = dir === 0 ? null : (TAB_HREFS[TAB_HREFS.indexOf(pathNow) + dir] ?? null);
 			const target = href ? (dir === 1 ? -width : width) : 0;
@@ -345,5 +350,5 @@
 			</div>
 		{/if}
 	</div>
-	<TabBar path={barPath} pending={pending} />
+	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>

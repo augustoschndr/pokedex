@@ -42,8 +42,9 @@ function seal(id) {
 	return `${id}.${sig}`;
 }
 
-async function api(pathname, { method = 'GET', body, bearer, cookie } = {}) {
+async function api(pathname, { method = 'GET', body, bearer, cookie, sameOrigin } = {}) {
 	const headers = {};
+	if (sameOrigin) headers.origin = origin;
 	if (body !== undefined) headers['content-type'] = 'application/json';
 	if (bearer) headers.authorization = `Bearer ${bearer}`;
 	if (cookie) headers.cookie = cookie;
@@ -661,6 +662,35 @@ try {
 	check(studyAfter.json.reels_rules.blocks.length === 0, 'reels cleared');
 	check(studyAfter.json.study.blocks.length === 4, 'study kept');
 
+	// Tasks carry an area, a brand, a channel and XP, and a finished one pays.
+	const quest = (await api('/api/v1/todos', { cookie })).json.items.find((item) => item.id === 'film-week');
+	check(quest?.area === 'create' && quest.channel === 'YouTube' && quest.xp === 20, 'task labels and default XP');
+	const xpOn = async () => Number((await api('/learn', { cookie })).text.match(/<b[^>]*>(\d+)<\/b>\s*<span[^>]*>XP/)?.[1] ?? NaN);
+	const xpBefore = await xpOn();
+	const wasDone = quest.done;
+	await api('/api/v1/todos/film-week/toggle', { method: 'POST', cookie });
+	check((await xpOn()) - xpBefore === (wasDone ? -20 : 20), 'a finished task pays its XP, and unticking takes it back');
+	await api('/api/v1/todos/film-week/toggle', { method: 'POST', cookie });
+	check((await xpOn()) === xpBefore, 'XP follows the tick');
+
+	// The signed-in way to load briefs: a list applied in order, all or nothing.
+	const reset = { id: 'load-reset', type: 'ad_hoc', todos: { items: [] } };
+	const noSession = await api('/api/v1/me/brief', { method: 'POST', sameOrigin: true, body: { id: 'x', type: 'ad_hoc' } });
+	check((await api('/api/v1/me/brief', { method: 'POST', cookie, body: reset })).status === 403, 'brief load refuses another origin');
+	check(noSession.status === 401, 'brief load needs a session');
+	const badLoad = await api('/api/v1/me/brief', { method: 'POST', cookie, sameOrigin: true, body: [reset, { id: 'load-bad', type: 'nope' }] });
+	check(badLoad.status === 400 && badLoad.json.issues[0].path.startsWith('1.'), 'bad brief file rejected');
+	check((await api('/api/v1/todos', { cookie })).json.items.length > 0, 'bad brief file changed nothing');
+	const loaded = await api('/api/v1/me/brief', {
+		method: 'POST',
+		cookie,
+		sameOrigin: true,
+		body: [reset, { id: 'load-new', type: 'ad_hoc', todos: { items: [{ id: 'load-one', text: 'Loaded from Settings' }] } }]
+	});
+	check(loaded.status === 200 && loaded.json.brief_ids.length === 2, 'brief file loaded');
+	const loadedTodos = (await api('/api/v1/todos', { cookie })).json.items;
+	check(loadedTodos.length === 1 && loadedTodos[0].text === 'Loaded from Settings', 'old tasks archived, new one in');
+
 	const exported = await api('/api/v1/me/export', { cookie });
 	check(exported.status === 200 && exported.json.app === 'pokedex', 'export');
 	check(!exported.text.includes(token) && !exported.text.includes(vapid.privateKey), 'export has no secrets');
@@ -670,6 +700,16 @@ try {
 	check(badCode.status === 401, 'bad setup code');
 	const goodCode = await api('/api/v1/auth/setup/verify', { method: 'POST', body: { code: setupCode } });
 	check(goodCode.status === 200, 'printed setup code works');
+
+	// A signed-in owner can make a one-time code to add a passkey on another device.
+	check((await api('/api/v1/me/device-code', { method: 'POST', sameOrigin: true })).status === 401, 'device code needs a session');
+	check((await api('/api/v1/me/device-code', { method: 'POST', cookie })).status === 403, 'device code refuses another origin');
+	const device = await api('/api/v1/me/device-code', { method: 'POST', cookie, sameOrigin: true });
+	check(device.status === 200 && /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(device.json.code), 'device code issued');
+	const device2 = await api('/api/v1/me/device-code', { method: 'POST', cookie, sameOrigin: true });
+	const stale = await api('/api/v1/auth/setup/verify', { method: 'POST', body: { code: device.json.code } });
+	const fresh = await api('/api/v1/auth/setup/verify', { method: 'POST', body: { code: device2.json.code } });
+	check(stale.status === 401 && fresh.status === 200, 'a new device code retires the old one');
 
 	const removed = await api('/api/v1/me/delete', {
 		method: 'POST',

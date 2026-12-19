@@ -10,7 +10,7 @@
 	] as const);
 </script>
 
-<main>
+<main class="cols">
 	<p class="page-head"><span>(03)</span><span>{data.dateLabel || 'Week'}</span></p>
 	<h1>
 		This week

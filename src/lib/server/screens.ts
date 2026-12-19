@@ -42,6 +42,8 @@ export type HomeFocus = {
 	frame: string | null;
 	slipped: boolean;
 	movedFrom: string | null;
+	/** Days since the task's first date, when it slid here. */
+	waited: number;
 	href: string;
 };
 
@@ -91,7 +93,7 @@ function hrefFor(kind: 'todo' | 'week', id: string): string {
 	return kind === 'todo' ? `/you/${id}` : `/week/${id}`;
 }
 
-function asFocus(item: ScheduledItem & { when: 'today' | 'next' }): HomeFocus {
+function asFocus(item: ScheduledItem & { when: 'today' | 'next' }, today: string): HomeFocus {
 	return {
 		kind: item.kind,
 		id: item.id,
@@ -109,6 +111,7 @@ function asFocus(item: ScheduledItem & { when: 'today' | 'next' }): HomeFocus {
 		frame: item.frame,
 		slipped: item.slipped,
 		movedFrom: item.movedFrom ? formatDayNum(item.movedFrom) : null,
+		waited: item.movedFrom ? Math.max(0, diffDays(item.movedFrom, today)) : 0,
 		href: hrefFor(item.kind, item.id)
 	};
 }
@@ -142,7 +145,7 @@ export function todayPage(userId: string, now = Date.now()): TodayPage {
 
 	const items = scheduledItems(userId);
 	const chosen = chooseFocus(items, today);
-	const focus = chosen ? asFocus(chosen) : null;
+	const focus = chosen ? asFocus(chosen, today) : null;
 	const also = items
 		.filter((item) => item.date === today && !(focus && item.kind === focus.kind && item.id === focus.id))
 		.slice(0, 2)

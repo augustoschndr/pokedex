@@ -15,11 +15,39 @@ export function tabsData(userId: string) {
 	const { section, daysLeft } = phaseOn(progress.today);
 	const phase = section ? { title: section.title, daysLeft } : null;
 	const pending = currentDecisions(userId).filter((item) => item.status === 'pending');
+	const todos = currentTodos(userId);
+	const openTodos = todos.items.filter((item) => !item.done);
+	// Open and finished tasks per brand, most open first: the dashboard's bars and the sidebar's list.
+	const brands = [...new Set(todos.items.flatMap((item) => (item.brand ? [item.brand] : [])))]
+		.map((name) => ({
+			name,
+			open: openTodos.filter((item) => item.brand === name).length
+		}))
+		.sort((a, b) => b.open - a.open);
+	// A waiting decision card is work to decide too, as on the Tasks page.
+	const areas = (['decide', 'create', 'do'] as const).map((area) => ({
+		area,
+		open: openTodos.filter((item) => item.area === area).length + (area === 'decide' ? pending.length : 0)
+	}));
+	const open = openTodos.length + pending.length;
 	return {
-		today: { screen: todayPage(userId), coach: coachNote(userId), rhythm: progress.week, streak: progress.streak, ready: progress.ready },
+		side: { open, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak },
+		today: {
+			screen: todayPage(userId),
+			coach: coachNote(userId),
+			rhythm: progress.week,
+			streak: progress.streak,
+			ready: progress.ready,
+			xp: progress.xp,
+			todayXp: progress.todayXp,
+			days: progress.days,
+			brands,
+			areas,
+			open
+		},
 		learn: { progress },
 		week: { ...weekPage(userId), rhythm: progress.week, phase },
-		you: { ...currentTodos(userId), decisions: pending },
+		you: { ...todos, decisions: pending },
 		more: {
 			...morePage(userId),
 			journalCount: count('journal', userId),

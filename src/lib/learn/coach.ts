@@ -1,4 +1,4 @@
-import { findLesson, kindOf, phaseOn, WEEKLY_POSTS, type Kind } from './course.ts';
+import { findLesson, kindOf, LETTER_ID, phaseOn, START_DAY, WEEKLY_POSTS, type Kind } from './course.ts';
 
 /** What to have at hand before you start, per format. */
 export const PREP: Record<Kind, string> = {
@@ -17,19 +17,41 @@ export type CoachNote = { lead: string; title: string; body: string; url: string
 export type CoachInput = {
 	today: string;
 	/** A task the brief put on today, still open. */
-	focus: { title: string; prep: string | null; href: string } | null;
+	focus: { title: string; prep: string | null; href: string; /** Days it has slid past its first date. */ waited: number } | null;
 	/** Pieces written and waiting to be posted, oldest first. */
 	ready: { id: string; title: string; where: string }[];
 	next: string | null;
-	week: { posts: number };
+	week: { posts: number; letters: number };
+	/** Journal lines that settle a phase decision. */
+	decided: string[];
+	/** Hour of the day, 0 to 23, in the app's time zone. */
+	hour: number;
 	journaledToday: boolean;
 	streak: number;
 };
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Days left in the week, today included. Weeks run Monday to Sunday. */
+function weekLeft(today: string): number {
+	const day = new Date(`${today}T12:00:00Z`).getUTCDay();
+	return day === 0 ? 1 : 8 - day;
+}
+
+/** Where the week and the phase stand, said only as loudly as the situation needs. */
 function tail(input: CoachInput): string {
+	const toGo = WEEKLY_POSTS - input.week.posts;
+	const left = weekLeft(input.today);
+	const posts =
+		toGo <= 0
+			? `${WEEKLY_POSTS} of ${WEEKLY_POSTS} posts done this week.`
+			: toGo >= left
+				? `${plural(toGo, 'post')} to go and ${plural(left, 'day')} left this week.`
+				: `${input.week.posts} of ${WEEKLY_POSTS} posts this week.`;
 	const { section, daysLeft } = phaseOn(input.today);
-	const posts = `${Math.min(input.week.posts, WEEKLY_POSTS)} of ${WEEKLY_POSTS} posts this week.`;
-	return section && daysLeft <= 7 ? `${posts} ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left in this phase.` : posts;
+	if (!section || daysLeft > 7) return posts;
+	const open = (section.decisions ?? []).find((q) => !input.decided.some((line) => line.includes(q)));
+	return `${posts} ${daysLeft === 0 ? 'Last day of this phase.' : `${plural(daysLeft, 'day')} left in this phase.`}${open ? ` Still to decide: ${open}.` : ''}`;
 }
 
 /** The one thing to do now and how to get ready for it. The morning push and the Today screen both read this. */
@@ -38,7 +60,7 @@ export function morningNote(input: CoachInput): CoachNote {
 		return {
 			lead: 'Today',
 			title: input.focus.title,
-			body: [input.focus.prep, tail(input)].filter(Boolean).join(' '),
+			body: [input.focus.waited >= 3 ? `It has waited ${input.focus.waited} days.` : null, input.focus.prep, tail(input)].filter(Boolean).join(' '),
 			url: input.focus.href,
 			cta: 'Open the task'
 		};
@@ -49,6 +71,17 @@ export function morningNote(input: CoachInput): CoachNote {
 		const kind = found ? kindOf(found.lesson) : 'text';
 		const prep = kind === 'text' ? 'Copy it from the bank and send it.' : 'It is written. Open the bank for the steps to get it out.';
 		return { lead: 'Post today', title: piece.title, body: `${piece.where}. ${prep} ${tail(input)}`, url: '/learn/bank', cta: 'Open the bank' };
+	}
+	// From Thursday on, a week without its Letter comes before a new quest. Not before the 12 weeks start.
+	const letter = input.today >= START_DAY && input.week.letters === 0 && weekLeft(input.today) <= 4 ? findLesson(LETTER_ID)?.lesson : null;
+	if (letter) {
+		return {
+			lead: "This week's Letter",
+			title: letter.title,
+			body: `${PREP.letter} ${tail(input)}`,
+			url: `/learn/${letter.id}`,
+			cta: 'Write the Letter'
+		};
 	}
 	const lesson = input.next ? (findLesson(input.next)?.lesson ?? null) : null;
 	if (lesson) {
@@ -80,6 +113,11 @@ export function eveningNote(input: CoachInput): CoachNote | null {
 		url: '/learn/journal',
 		cta: 'Open the journal'
 	};
+}
+
+/** What the Today screen leads with: the day's one thing, and the journal once the evening comes. */
+export function noteAt(input: CoachInput): CoachNote {
+	return (input.hour >= 20 ? eveningNote(input) : null) ?? morningNote(input);
 }
 
 /** Which nudge an hour of the day calls for. Outside these windows nothing goes out, so a restart at 3 pm stays quiet. */

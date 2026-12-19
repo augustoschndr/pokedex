@@ -336,6 +336,9 @@ export function db(): Database.Database {
 			database.exec("ALTER TABLE user ADD COLUMN theme TEXT NOT NULL DEFAULT 'system'");
 		}
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
+		// The first time it was ticked or answered: the day its XP belongs to, whatever happens later.
+		ensureColumn(database, 'todo', 'earned_epoch', 'earned_epoch INTEGER');
+		ensureColumn(database, 'decision', 'earned_epoch', 'earned_epoch INTEGER');
 		ensureColumn(database, 'todo', 'guide_json', 'guide_json TEXT');
 		ensureColumn(database, 'week_item', 'guide_json', 'guide_json TEXT');
 		ensureColumn(database, 'week_item', 'done', 'done INTEGER NOT NULL DEFAULT 0');
@@ -344,6 +347,8 @@ export function db(): Database.Database {
 		ensureColumn(database, 'week_item', 'base_date', 'base_date TEXT');
 		ensureColumn(database, 'week_item', 'scheduled_on', 'scheduled_on TEXT');
 		ensureColumn(database, 'todo', 'base_date', 'base_date TEXT');
+		for (const column of ['area', 'brand', 'channel']) ensureColumn(database, 'todo', column, `${column} TEXT`);
+		ensureColumn(database, 'todo', 'xp', 'xp INTEGER');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
 	}
 	return database;
@@ -671,13 +676,13 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 					.run(now, userId);
 			} else {
 				const select = db().prepare(
-					'SELECT done, done_at, status_epoch, guide_json, base_date, scheduled_on FROM todo WHERE user_id = ? AND id = ?'
+					'SELECT done, done_at, status_epoch, guide_json, base_date, scheduled_on, area, brand, channel, xp FROM todo WHERE user_id = ? AND id = ?'
 				);
 				const upsert = db().prepare(
 					`INSERT INTO todo (
             user_id, id, brief_id, sort_order, text, meta, done, done_at, status_epoch, guide_json,
-            base_date, scheduled_on, archived, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            base_date, scheduled_on, archived, updated_at, area, brand, channel, xp
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(user_id, id) DO UPDATE SET
              brief_id = excluded.brief_id,
              sort_order = excluded.sort_order,
@@ -690,7 +695,11 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
              base_date = excluded.base_date,
              scheduled_on = excluded.scheduled_on,
              archived = excluded.archived,
-             updated_at = excluded.updated_at`
+             updated_at = excluded.updated_at,
+             area = excluded.area,
+             brand = excluded.brand,
+             channel = excluded.channel,
+             xp = excluded.xp`
 				);
 				payload.todos.items.forEach((item, index) => {
 					const existing = select.get(userId, item.id) as
@@ -701,6 +710,10 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 								guide_json: string | null;
 								base_date: string | null;
 								scheduled_on: string | null;
+								area: string | null;
+								brand: string | null;
+								channel: string | null;
+								xp: number | null;
 						  }
 						| undefined;
 					const kept = keptTick(existing, item, now, epoch);
@@ -724,7 +737,12 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 						dates.base,
 						dates.scheduled,
 						archived,
-						now
+						now,
+						// Like the guide, a label left out of a post stays as it was; null clears it.
+						item.area === undefined ? (existing?.area ?? null) : item.area,
+						item.brand === undefined ? (existing?.brand ?? null) : item.brand,
+						item.channel === undefined ? (existing?.channel ?? null) : item.channel,
+						item.xp === undefined ? (existing?.xp ?? null) : item.xp
 					);
 					if (archived) {
 						db()
@@ -894,4 +912,16 @@ export function issueFreshSetupCode(userId: string): void {
 		)
 		.run(randomId(), userId, hashSecret(normalized), expires, now);
 	fs.writeSync(1, `POKEDEX_SETUP_CODE=${shown}\n`);
+}
+
+/** A code for the signed-in owner to add a passkey on another device. Shown once on their screen, valid 10 minutes; older unused codes stop working. */
+export function issueDeviceCode(userId: string): string {
+	const now = nowIso();
+	db().prepare('UPDATE setup_code SET used_at = ? WHERE user_id = ? AND used_at IS NULL').run(now, userId);
+	const code = generateSetupCode();
+	const expires = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+	db()
+		.prepare(`INSERT INTO setup_code (id, user_id, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`)
+		.run(randomId(), userId, hashSecret(normalizeSetupCode(code)), expires, now);
+	return code;
 }

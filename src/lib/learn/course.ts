@@ -920,6 +920,12 @@ export const WEEKLY_POSTS = 3;
 export const WEEKLY_LETTERS = 1;
 export const WEEKLY_JOURNAL = 5;
 export const JOURNAL_XP = 10;
+/** A finished task pays by what it asks of you. A brief can set its own number. */
+export const TASK_XP = { decide: 15, create: 20, do: 10 } as const;
+export type TaskArea = keyof typeof TASK_XP;
+export const taskXp = (area: string | null, xp: number | null) => xp ?? TASK_XP[(area ?? 'do') as TaskArea] ?? TASK_XP.do;
+/** Answering a decision card. */
+export const DECISION_XP = 15;
 export const CRUMB_XP = 20;
 export const LETTER_ID = 'q-letter';
 /** The 12 weeks to the March checkpoint start here. After it the weekly rhythm simply goes on. */

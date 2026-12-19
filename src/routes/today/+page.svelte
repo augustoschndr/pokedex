@@ -9,12 +9,19 @@
 	const screen = $derived(data.screen);
 	const focus = $derived(screen?.focus ?? null);
 	const coach = $derived(data.coach);
+	const GOAL = 30;
+	// One tile is 10 XP, capped so a huge day does not break the chart.
+	const tiles = (xp: number) => Math.min(8, Math.ceil(xp / 10));
+	const letter = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'narrow', timeZone: 'UTC' });
+	const mostOpen = $derived(Math.max(1, ...data.brands.map((b: { open: number }) => b.open)));
+	const areaName = { decide: 'Decide', create: 'Create', do: 'Do' } as const;
 
 	onDestroy(() => scriptReader.set(null));
 </script>
 
-<main>
+<main class="today">
 	<p class="page-head"><span>(01)</span><span>{screen?.dateLabel ?? 'Today'}</span></p>
+	<div class="board-top">
 	<div class="hero-card">
 		<p class="hero-lead">{coach.lead}</p>
 		<h1>{coach.title}</h1>
@@ -25,12 +32,39 @@
 		</a>
 	</div>
 
-	<a class="lstats week-strip" href="/week">
+	<section class="xp-card wide-only" aria-label="XP">
+		<div class="xp-side">
+			<p class="xp-label">Earned</p>
+			<p class="xp-big">{data.xp}<small> XP</small></p>
+			<p class="xp-delta"><b>+{data.todayXp}</b> today, goal {GOAL}</p>
+			<dl class="xp-stats">
+				<div><dt>Streak</dt><dd>{data.streak}<small> {data.streak === 1 ? 'day' : 'days'}</small></dd></div>
+				<div><dt>Posts</dt><dd>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></dd></div>
+				<div><dt>Open tasks</dt><dd>{data.open}</dd></div>
+				<div><dt>Ready to post</dt><dd class:is-hot={data.ready > 0}>{data.ready}</dd></div>
+			</dl>
+		</div>
+		<div class="xp-chart">
+			<p class="xp-head"><b>XP by day</b><span>1 tile is 10 XP</span></p>
+			<ol class="xp-days" aria-label="XP earned on each of the last 14 days">
+				{#each data.days as d, i (d.day)}
+					<li class:is-today={i === data.days.length - 1} aria-label="{d.day}: {d.xp} XP">
+						<span class="xp-col" aria-hidden="true">{#each Array(Math.max(1, tiles(d.xp))) as _}<i class:is-empty={d.xp === 0}></i>{/each}</span>
+						<span class="xp-day" aria-hidden="true">{letter(d.day)}</span>
+					</li>
+				{/each}
+			</ol>
+		</div>
+	</section>
+	</div>
+
+	<a class="lstats week-strip narrow-only" href="/week">
 		<div class="lstat"><b>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>
 		<div class="lstat"><b>{Math.min(data.rhythm.letters, WEEKLY_LETTERS)}<small> / {WEEKLY_LETTERS}</small></b><span>Letter</span></div>
 		<div class="lstat"><b>{Math.min(data.rhythm.journal, WEEKLY_JOURNAL)}<small> / {WEEKLY_JOURNAL}</small></b><span>journal days</span></div>
 	</a>
 
+	<div class="board-rest">
 	{#if focus}
 		{@const item = focus}
 		<section class="section">
@@ -109,7 +143,7 @@
 			<a class="row" href="/learn/journal">
 				<div class="row-main">
 					<p class="row-title">Journal</p>
-					<p class="row-sub">Two lines on what happened today</p>
+					<p class="row-sub">{coach.journaledToday ? 'Written today' : 'Two lines on what happened today'}</p>
 				</div>
 				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>
@@ -122,6 +156,23 @@
 			</a>
 		</div>
 	</section>
+	{#if data.open > 0}
+		<section class="section wide-only">
+			<h2>Open tasks</h2>
+			<div class="kinds">
+				{#each data.areas as a (a.area)}
+					<a href="/you"><b>{a.open}</b><span>{areaName[a.area as keyof typeof areaName]}</span></a>
+				{/each}
+			</div>
+			{#each data.brands as brand (brand.name)}
+				<a class="bar-row" href="/you">
+					<span class="bar-name">{brand.name}</span><span class="bar-n">{brand.open}</span>
+					<span class="bar" aria-hidden="true"><i style:width="{(brand.open / mostOpen) * 100}%"></i></span>
+				</a>
+			{/each}
+		</section>
+	{/if}
+	</div>
 </main>
 
 <style>

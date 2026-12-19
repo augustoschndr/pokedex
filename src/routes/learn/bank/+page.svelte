@@ -21,6 +21,9 @@
 		wonTimer = setTimeout(() => (won = null), 2600);
 	}
 
+	const day = (iso: string) =>
+		new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 	async function copy(id: string, text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -40,7 +43,7 @@
 		</svg>
 		Back
 	</a>
-	<h1 class="title-light" style="margin-top: 16px; font-size: 38px; line-height: 1">Content <em class="serif">bank</em></h1>
+	<h1 style="margin-top: 16px">Bank <span class="soft">written and waiting to go out</span></h1>
 	{#if data.pieces.length === 0}
 		<p class="lede" style="margin-top: 12px">Nothing waiting. Run any format on the trail again and the new piece lands here.</p>
 	{:else}
@@ -83,7 +86,7 @@
 			{#each data.log as post (post.id)}
 				<li>
 					<details>
-						<summary><span class="guide-title">{post.title}</span><span class="small muted">{post.day}</span></summary>
+						<summary><span class="guide-title">{post.title}</span><span class="small muted">{day(post.day)}</span></summary>
 						<pre class="bank-text">{post.text}</pre>
 					</details>
 				</li>

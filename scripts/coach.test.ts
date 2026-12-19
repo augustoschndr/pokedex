@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eveningNote, morningNote, slotAt, type CoachInput } from '../src/lib/learn/coach.ts';
+import { eveningNote, morningNote, noteAt, slotAt, type CoachInput } from '../src/lib/learn/coach.ts';
 import { LESSONS } from '../src/lib/learn/course.ts';
 
-const base: CoachInput = { today: '2027-01-06', focus: null, ready: [], next: LESSONS[0].id, week: { posts: 1 }, journaledToday: false, streak: 3 };
+const base: CoachInput = { today: '2027-01-06', focus: null, ready: [], next: LESSONS[0].id, week: { posts: 1, letters: 0 }, decided: [], hour: 9, journaledToday: false, streak: 3 };
 
 test('the morning note picks the brief, then a waiting piece, then the next quest', () => {
-	const focus = { title: 'Film the desk tour', prep: 'First: clear the desk.', href: '/week/a' };
+	const focus = { title: 'Film the desk tour', prep: 'First: clear the desk.', href: '/week/a', waited: 0 };
 	const ready = [{ id: LESSONS[0].id, title: 'Origin reel', where: 'English · Instagram' }];
 	assert.equal(morningNote({ ...base, focus, ready }).url, '/week/a');
 	assert.deepEqual([morningNote({ ...base, ready }).lead, morningNote({ ...base, ready }).title], ['Post today', 'Origin reel']);
@@ -23,4 +23,25 @@ test('the evening note stays quiet once the journal is written', () => {
 
 test('nudges only go out in their windows', () => {
 	assert.deepEqual([7, 8, 10, 11, 15, 20, 21, 22].map(slotAt), [null, 'morning', 'morning', null, null, 'evening', 'evening', null]);
+});
+
+test('the note reads the week, the phase and the hour', () => {
+	// Saturday with two posts missing and two days left.
+	assert.match(morningNote({ ...base, today: '2027-01-09', week: { posts: 1, letters: 1 } }).body, /2 posts to go and 2 days left this week/);
+	assert.match(morningNote({ ...base, week: { posts: 3, letters: 1 } }).body, /3 of 3 posts done this week/);
+	// Thursday without a Letter: the Letter comes before a new quest, but never before a waiting piece.
+	assert.equal(morningNote({ ...base, today: '2027-01-07' }).lead, "This week's Letter");
+	assert.equal(morningNote({ ...base, today: '2027-01-07', week: { posts: 1, letters: 1 } }).lead, "Today's quest");
+	// Last week of a phase: the first open decision is named, a settled one is not.
+	const late = { ...base, today: '2027-01-02' };
+	const body = morningNote(late).body;
+	assert.match(body, /2 days left in this phase\. Still to decide: Which two days/);
+	assert.match(morningNote({ ...late, decided: ['Decision: Which two days you shoot the origin film and the Abrasom reveal. I choose Jan 2'] }).body, /Still to decide: What Abrasom/);
+	assert.match(morningNote({ ...base, today: '2027-01-04' }).body, /Last day of this phase/);
+	// Before the 12 weeks start, the first quest leads even on a Saturday.
+	assert.equal(morningNote({ ...base, today: '2026-12-19' }).lead, "Today's quest");
+	const stale = { title: 'Film the desk tour', prep: 'First: clear the desk.', href: '/week/a', waited: 26 };
+	assert.match(morningNote({ ...base, focus: stale }).body, /^It has waited 26 days\. First:/);
+	assert.equal(noteAt({ ...base, hour: 21 }).lead, 'Journal');
+	assert.equal(noteAt({ ...base, hour: 21, journaledToday: true }).lead, "Today's quest");
 });
