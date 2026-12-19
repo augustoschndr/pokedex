@@ -344,6 +344,8 @@ export function db(): Database.Database {
 		ensureColumn(database, 'week_item', 'base_date', 'base_date TEXT');
 		ensureColumn(database, 'week_item', 'scheduled_on', 'scheduled_on TEXT');
 		ensureColumn(database, 'todo', 'base_date', 'base_date TEXT');
+		for (const column of ['area', 'brand', 'channel']) ensureColumn(database, 'todo', column, `${column} TEXT`);
+		ensureColumn(database, 'todo', 'xp', 'xp INTEGER');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
 	}
 	return database;
@@ -671,13 +673,13 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 					.run(now, userId);
 			} else {
 				const select = db().prepare(
-					'SELECT done, done_at, status_epoch, guide_json, base_date, scheduled_on FROM todo WHERE user_id = ? AND id = ?'
+					'SELECT done, done_at, status_epoch, guide_json, base_date, scheduled_on, area, brand, channel, xp FROM todo WHERE user_id = ? AND id = ?'
 				);
 				const upsert = db().prepare(
 					`INSERT INTO todo (
             user_id, id, brief_id, sort_order, text, meta, done, done_at, status_epoch, guide_json,
-            base_date, scheduled_on, archived, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            base_date, scheduled_on, archived, updated_at, area, brand, channel, xp
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(user_id, id) DO UPDATE SET
              brief_id = excluded.brief_id,
              sort_order = excluded.sort_order,
@@ -690,7 +692,11 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
              base_date = excluded.base_date,
              scheduled_on = excluded.scheduled_on,
              archived = excluded.archived,
-             updated_at = excluded.updated_at`
+             updated_at = excluded.updated_at,
+             area = excluded.area,
+             brand = excluded.brand,
+             channel = excluded.channel,
+             xp = excluded.xp`
 				);
 				payload.todos.items.forEach((item, index) => {
 					const existing = select.get(userId, item.id) as
@@ -701,6 +707,10 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 								guide_json: string | null;
 								base_date: string | null;
 								scheduled_on: string | null;
+								area: string | null;
+								brand: string | null;
+								channel: string | null;
+								xp: number | null;
 						  }
 						| undefined;
 					const kept = keptTick(existing, item, now, epoch);
@@ -724,7 +734,12 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 						dates.base,
 						dates.scheduled,
 						archived,
-						now
+						now,
+						// Like the guide, a label left out of a post stays as it was.
+						item.area ?? existing?.area ?? null,
+						item.brand ?? existing?.brand ?? null,
+						item.channel ?? existing?.channel ?? null,
+						item.xp ?? existing?.xp ?? null
 					);
 					if (archived) {
 						db()

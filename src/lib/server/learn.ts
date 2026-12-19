@@ -1,5 +1,5 @@
 import { isoDateInZone, startOfWeek } from '$lib/calendar';
-import { assemble, CRUMB_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak } from '$lib/learn/course';
+import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
 import { nowIso, nowMs } from './time';
@@ -40,6 +40,14 @@ export function learnProgress(userId: string): LearnProgress {
 		.prepare('SELECT lesson_id, xp, day FROM post_log WHERE user_id = ?')
 		.all(userId) as { lesson_id: string; xp: number; day: string }[];
 	const journal = journalEntries(userId, 100000);
+	// Finished tasks and answered decisions pay too, on the day they were settled. Archived ones keep what they earned.
+	const dayOf = (epoch: number) => isoDateInZone(epoch, timeZone());
+	const tasks = db()
+		.prepare('SELECT area, xp, status_epoch FROM todo WHERE user_id = ? AND done = 1 AND status_epoch IS NOT NULL')
+		.all(userId) as { area: string | null; xp: number | null; status_epoch: number }[];
+	const answers = db()
+		.prepare("SELECT answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
+		.all(userId) as { answered_epoch: number }[];
 	const now = today();
 	const monday = startOfWeek(now);
 	// One journal reward a day, however many entries. A Mindcrumb pays on the day it went out.
@@ -47,6 +55,8 @@ export function learnProgress(userId: string): LearnProgress {
 	const rows = [
 		...done,
 		...posts,
+		...tasks.map((t) => ({ xp: taskXp(t.area, t.xp), day: dayOf(t.status_epoch) })),
+		...answers.map((a) => ({ xp: DECISION_XP, day: dayOf(a.answered_epoch) })),
 		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
 		...journal.flatMap((j) => (j.crumb_day ? [{ xp: CRUMB_XP, day: j.crumb_day }] : []))
 	];

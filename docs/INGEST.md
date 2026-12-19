@@ -42,6 +42,7 @@ Omitted sections are left as they are. Sending a section replaces that section.
 
 - `today` inserts a new current lesson and keeps the previous one as history.
 - `week.items` replaces the current shot list. An empty array clears it. `week.intro` replaces the intro. An id that comes back keeps its done tick and, unless you send a new `date`, its reschedule override. An included `guide` replaces that item's guide. Omitting `guide` leaves the previous one. Step comments are not part of `guide` and are left in place.
+- A to-do's `area` is `decide` (a business decision), `create` (content or marketing to make) or `do` (the default). The Tasks screen groups by it. `brand` and `channel` are short labels shown as chips, such as `Escape Television` and `YouTube`. Finishing a task pays XP: 15 for `decide`, 20 for `create`, 10 for `do`, or the `xp` you send (5 to 100). Answering a decision card pays 15. A label left out of a later post stays as it was.
 - `todos.items` upserts by `id`. Text, meta, and an included `guide` update. `done` is kept unless `force_status: true` is sent with a boolean `done`. An omitted `date` keeps the plan date and any reschedule override. An item included in the list is active again. `archived: true` hides one item. An empty `items` array archives every current to-do. Omitting `guide` leaves the previous guide, its checklist ticks, and step comments.
 - `guide.checklist` upserts by `id` under that task. Text updates. The tick is kept unless that checklist item sends `force_status: true` with a boolean `done`. An id left out of the array is archived. An empty array archives every sub-step. Omitting `checklist` leaves the current sub-steps.
 - `plan` replaces the whole plan. Phases and milestones upsert by id inside that replacement, so posting the same plan twice does not duplicate rows. Omitting `plan` leaves the current plan. An empty `phases` array clears it. Phase and milestone ids must be unique across the plan, because `guide.plan_ref` may point at either.
@@ -94,6 +95,10 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
       "id": "cf-cal",
       "text": "Do the thing",
       "meta": "Optional",
+      "area": "create",
+      "brand": "Optional",
+      "channel": "Optional",
+      "xp": 20,
       "done": false,
       "force_status": false,
       "archived": false,

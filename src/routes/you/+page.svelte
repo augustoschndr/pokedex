@@ -44,6 +44,11 @@
 
 	const open = $derived(data.items.filter((item: { id: string; done: boolean }) => !item.done || item.id in overrides));
 	const finished = $derived(data.items.filter((item: { id: string; done: boolean }) => item.done && !(item.id in overrides)));
+	const of = (area: string) => open.filter((item: { area: string }) => item.area === area);
+	const toDecide = $derived(of('decide'));
+	const toCreate = $derived(of('create'));
+	const toDo = $derived(of('do'));
+	const earned = $derived(finished.reduce((sum: number, item: { xp: number }) => sum + item.xp, 0));
 </script>
 
 {#snippet todo(item: (typeof data.items)[number])}
@@ -71,53 +76,83 @@
 		<a class="stretch todo-copy" href="/you/{item.id}">
 			<p class="todo-text">{item.text}</p>
 			{#if item.meta}<p class="small muted" style="margin-top: 4px">{item.meta}</p>{/if}
+			{#if item.brand || item.channel}
+				<div class="chips">
+					{#if item.brand}<span class="chip">{item.brand}</span>{/if}
+					{#if item.channel}<span class="chip">{item.channel}</span>{/if}
+				</div>
+			{/if}
 			<Tags phase={item.phase} frame={item.frame} />
 		</a>
+		<span class="todo-xp" class:is-won={shown(item.id, item.done)}>+{item.xp}<span class="visually-hidden"> XP</span></span>
 	</div>
 {/snippet}
 
 <main class="cols">
-	<p class="page-head"><span>(04)</span><span>Only you</span></p>
+	<p class="page-head"><span>(04)</span><span>{earned ? `${earned} XP earned` : 'Earn as you go'}</span></p>
 	<h1>Tasks <span class="soft">{open.length} open{data.decisions.length ? `, ${data.decisions.length} to decide` : ''}</span></h1>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{#if data.items.length === 0}
+		<p class="meta" style="margin-top: 16px">Nothing on your list. Decisions and pieces to make show up here.</p>
+	{:else if open.length === 0}
+		<p class="meta" style="margin-top: 16px">All done.</p>
+	{/if}
 
-	{#if data.decisions.length}
+	{#if data.decisions.length || toDecide.length}
 		<section class="section">
-			<h2>Decide</h2>
-			<div class="stack" style="margin-top: 12px">
-				{#each data.decisions as item (item.id)}
-					<DecisionCard {item} />
+			<h2>Decide · the business</h2>
+			{#if data.decisions.length}
+				<div class="stack" style="margin-top: 12px">
+					{#each data.decisions as item (item.id)}
+						<DecisionCard {item} />
+					{/each}
+				</div>
+			{/if}
+			<div class="list">
+				{#each toDecide as item (item.id)}
+					{@render todo(item)}
 				{/each}
 			</div>
 		</section>
 	{/if}
 
-	<section class="section">
-		<h2>Only you</h2>
-		{#if data.intro}<p class="meta" style="margin-top: 8px">{data.intro}</p>{/if}
-		{#if data.items.length === 0}
-			<p class="meta" style="margin-top: 8px">Nothing on your list. Tasks that need your hands show up here.</p>
-		{:else if open.length === 0}
-			<p class="meta" style="margin-top: 8px">All done.</p>
-		{/if}
-		<div class="list">
-			{#each open as item (item.id)}
-				{@render todo(item)}
-			{/each}
-		</div>
-		{#if finished.length}
-			<details class="fold-done">
-				<summary>Done · {finished.length}</summary>
-				<div class="list">
-					{#each finished as item (item.id)}
-						{@render todo(item)}
-					{/each}
-				</div>
-			</details>
-		{/if}
-	</section>
+	{#if toCreate.length}
+		<section class="section">
+			<h2>Create · content and marketing</h2>
+			<div class="list">
+				{#each toCreate as item (item.id)}
+					{@render todo(item)}
+				{/each}
+			</div>
+		</section>
+	{/if}
+
+	{#if toDo.length || finished.length}
+		<section class="section">
+			<h2>Do · only you</h2>
+			{#if data.intro}<p class="meta" style="margin-top: 8px">{data.intro}</p>{/if}
+			<div class="list">
+				{#each toDo as item (item.id)}
+					{@render todo(item)}
+				{/each}
+			</div>
+			{#if finished.length}
+				<details class="fold-done">
+					<summary>Done · {finished.length}</summary>
+					<div class="list">
+						{#each finished as item (item.id)}
+							{@render todo(item)}
+						{/each}
+					</div>
+				</details>
+			{/if}
+		</section>
+	{/if}
 </main>
 
 <style>
 	.list { margin-top: 8px; }
+	.todo-xp { flex: none; align-self: center; font-family: var(--mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
+	.todo-xp.is-won { color: var(--muted); }
+	.todo :global(.chips) { margin-top: 8px; }
 </style>

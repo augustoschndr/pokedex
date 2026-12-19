@@ -662,6 +662,17 @@ try {
 	check(studyAfter.json.reels_rules.blocks.length === 0, 'reels cleared');
 	check(studyAfter.json.study.blocks.length === 4, 'study kept');
 
+	// Tasks carry an area, a brand, a channel and XP, and a finished one pays.
+	const quest = (await api('/api/v1/todos', { cookie })).json.items.find((item) => item.id === 'film-week');
+	check(quest?.area === 'create' && quest.channel === 'YouTube' && quest.xp === 20, 'task labels and default XP');
+	const xpOn = async () => Number((await api('/learn', { cookie })).text.match(/<b[^>]*>(\d+)<\/b>\s*<span[^>]*>XP/)?.[1] ?? NaN);
+	const xpBefore = await xpOn();
+	const wasDone = quest.done;
+	await api('/api/v1/todos/film-week/toggle', { method: 'POST', cookie });
+	check((await xpOn()) - xpBefore === (wasDone ? -20 : 20), 'a finished task pays its XP, and unticking takes it back');
+	await api('/api/v1/todos/film-week/toggle', { method: 'POST', cookie });
+	check((await xpOn()) === xpBefore, 'XP follows the tick');
+
 	// The signed-in way to load briefs: a list applied in order, all or nothing.
 	const reset = { id: 'load-reset', type: 'ad_hoc', todos: { items: [] } };
 	const noSession = await api('/api/v1/me/brief', { method: 'POST', sameOrigin: true, body: { id: 'x', type: 'ad_hoc' } });

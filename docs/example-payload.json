@@ -141,9 +141,9 @@
       { "id": "cal-setup", "text": "Do the Cal.com admin setup", "meta": "First visit after DNS" },
       { "id": "esim", "text": "Buy the BR WhatsApp Business eSIM", "meta": "Vivo, Claro or TIM prepaid" },
       { "id": "quo", "text": "Buy the US Quo number", "meta": "Calls and SMS for US prospects" },
-      { "id": "pricing", "text": "Decide US website pricing", "meta": "US$6k–12k or keep US$5k–10k" },
-      { "id": "icp", "text": "Decide the primary ICP", "meta": "Boutique luxury brokerages first" },
-      { "id": "film-week", "text": "Film this week's lessons", "meta": "Mon Nov 23 origin story, Fri Nov 27 Abrasom", "guide": { "plan_ref": "phase-logbook" } },
+      { "id": "pricing", "area": "decide", "text": "Decide US website pricing", "meta": "US$6k–12k or keep US$5k–10k" },
+      { "id": "icp", "area": "decide", "text": "Decide the primary ICP", "meta": "Boutique luxury brokerages first" },
+      { "id": "film-week", "area": "create", "brand": "Escape Television", "channel": "YouTube", "text": "Film this week's lessons", "meta": "Mon Nov 23 origin story, Fri Nov 27 Abrasom", "guide": { "plan_ref": "phase-logbook" } },
       { "id": "wed-batch", "text": "Wednesday approval batch", "meta": "20 min. Nothing publishes without your OK" }
     ]
   },
