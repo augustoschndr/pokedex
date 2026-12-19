@@ -47,6 +47,7 @@
 			return;
 		}
 		if (hold) {
+			boot.classList.add('is-live');
 			boot.dataset.ready = '1';
 			return;
 		}
@@ -61,8 +62,19 @@
 			};
 			window.setTimeout(remove, 700);
 		};
-		// The layers finish stacking at about 0.9 s. Leave before that and the opening never shows.
-		window.setTimeout(go, Math.max(0, 950 - performance.now()));
+		// Start the opening only when the page is visible and has painted, then let the layers finish stacking (about 0.9 s).
+		const play = () => {
+			requestAnimationFrame(() =>
+				requestAnimationFrame(() => {
+					boot.classList.add('is-live');
+					window.setTimeout(go, 1100);
+				})
+			);
+		};
+		if (document.visibilityState === 'visible') play();
+		else document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && play(), { once: true });
+		// shortcut: if the page never reports visible or never paints, leave anyway after 4 s.
+		window.setTimeout(go, 4000);
 	}
 
 	onMount(() => {

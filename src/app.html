@@ -52,6 +52,8 @@
 			}
 			html[data-splash="skip"] #boot { display: none; }
 			/* Not gated on Reduce Motion: the owner keeps it on and wants the opening to play. */
+			/* The layout starts the opening once the page is really on screen; iOS covers the first second with its own launch image. */
+			#boot:not(.is-live) svg, #boot:not(.is-live) svg * { animation-play-state: paused; }
 			#boot { transition: opacity 160ms linear 500ms; }
 			#boot svg { animation: pk-tile 320ms cubic-bezier(0.34, 1.4, 0.64, 1); transition: transform 620ms cubic-bezier(0.5, 0, 0.75, 0); }
 			#boot .pk-cover { transition: transform 280ms cubic-bezier(0.5, 0, 0.75, 0); }
