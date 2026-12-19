@@ -23,7 +23,7 @@
 	]);
 </script>
 
-<main>
+<main class="cols">
 	<p class="page-head"><span>(05)</span><span>Archive</span></p>
 	<h1>Library <span class="soft">what you made and saved</span></h1>
 	{#each groups as group (group.name)}

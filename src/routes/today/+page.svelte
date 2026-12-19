@@ -15,6 +15,8 @@
 
 <main>
 	<p class="page-head"><span>(01)</span><span>{screen?.dateLabel ?? 'Today'}</span></p>
+	<div class="dash">
+	<div class="dash-lead">
 	<div class="hero-card">
 		<p class="hero-lead">{coach.lead}</p>
 		<h1>{coach.title}</h1>
@@ -30,7 +32,9 @@
 		<div class="lstat"><b>{Math.min(data.rhythm.letters, WEEKLY_LETTERS)}<small> / {WEEKLY_LETTERS}</small></b><span>Letter</span></div>
 		<div class="lstat"><b>{Math.min(data.rhythm.journal, WEEKLY_JOURNAL)}<small> / {WEEKLY_JOURNAL}</small></b><span>journal days</span></div>
 	</a>
+	</div>
 
+	<div class="dash-rest">
 	{#if focus}
 		{@const item = focus}
 		<section class="section">
@@ -122,6 +126,8 @@
 			</a>
 		</div>
 	</section>
+	</div>
+	</div>
 </main>
 
 <style>

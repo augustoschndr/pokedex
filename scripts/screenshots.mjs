@@ -416,7 +416,9 @@ try {
 	// SHOTS_ONLY=dir: tall light and dark shots of every page for a design review, then stop.
 	if (process.env.SHOTS_ONLY) {
 		const size = page.viewportSize();
-		await page.setViewportSize({ width: size.width, height: 1900 });
+		// SHOTS_VIEW=1194x834 shoots another screen, such as an iPad.
+		const [vw, vh] = (process.env.SHOTS_VIEW ?? `${size.width}x1900`).split('x').map(Number);
+		await page.setViewportSize({ width: vw, height: vh });
 		const first = await page.evaluate(() => fetch('/api/v1/todos').then((r) => r.json()).then((d) => (d.todos ?? d.items ?? [])[0]?.id ?? ''));
 		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/journal', `/you/${first}`];
 		for (const colorScheme of ['light', 'dark']) {

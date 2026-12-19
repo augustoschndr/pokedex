@@ -863,7 +863,7 @@ a.stretch:focus-visible { outline: none; }
 	to { opacity: 1; transform: none; }
 }
 
-@media (min-width: 480px) {
+@media (min-width: 480px) and (max-width: 743px) {
 	body { background: #ebe4da; }
 	:root[data-theme="dark"] body { background: #100e0c; }
 	.app-shell {
@@ -1012,3 +1012,58 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 .hero-card .hero-body { margin-top: 12px; font-size: 16px; line-height: 1.4; opacity: 0.78; }
 .hero-card .pill-btn { --edge: #6f8fd0; margin-top: 24px; background: #a9c5f0; color: #0f1b46; }
 .hero-card .pill-btn .arr { background: #0f1b46; color: #fff; }
+
+/* iPad and desktop: the tabs become a sidebar and the pages use the width. */
+@media (min-width: 744px) {
+	:root { --side: 208px; --pad: 40px; --tab-clear: calc(40px + var(--sab)); }
+	.stage { left: var(--side); }
+	.tabbar {
+		left: 0;
+		right: auto;
+		top: 0;
+		bottom: 0;
+		width: var(--side);
+		height: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: calc(24px + var(--sat)) 12px calc(24px + var(--sab)) max(12px, env(safe-area-inset-left, 0px));
+		background: none;
+		border: 0;
+		border-right: var(--hairline) solid var(--line);
+		border-radius: 0;
+		box-shadow: none;
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+	.tabbar::before {
+		content: "Pokedex";
+		padding: 4px 14px 28px;
+		font-family: var(--mono);
+		font-size: 12px;
+		letter-spacing: 0.09em;
+		text-transform: uppercase;
+		color: var(--muted);
+	}
+	.tabbar a { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; height: 48px; padding: 0 14px; border-radius: 12px; }
+	.tabbar a .tab-label { font-size: 15px; letter-spacing: 0; }
+	.tabbar a[aria-current="page"]::before { width: 100%; border-radius: 12px; }
+	.tabbar a .tab-dot { top: calc(50% - 3px); right: 14px; }
+	.pane { padding-top: calc(32px + var(--sat)); }
+	.pane > main { max-width: 720px; margin: 0 auto; }
+	.pane > main.step, .pane > main.settings { width: 100%; min-height: 0; padding-left: 0; padding-right: 0; }
+	.step, .settings { width: min(640px, 100%); margin: 0 auto; }
+	.prompter { padding-left: max(40px, calc(50% - 420px)); padding-right: max(40px, calc(50% - 420px)); }
+}
+/* iPad landscape and desktop: a dashboard in two columns. */
+@media (min-width: 1024px) {
+	.pane > main { max-width: 1120px; }
+	.pane > main.step, .pane > main.settings { max-width: 720px; }
+	.dash { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 56px; align-items: start; margin-top: 24px; }
+	.dash-lead { position: sticky; top: 0; }
+	.dash-rest > :first-child { margin-top: 0; }
+	main.cols { columns: 2; column-gap: 56px; }
+	main.cols > .page-head, main.cols > h1 { column-span: all; }
+	main.cols > h1 { margin-bottom: 40px; }
+	main.cols > .section { break-inside: avoid; margin-top: 0; margin-bottom: 40px; }
+}
