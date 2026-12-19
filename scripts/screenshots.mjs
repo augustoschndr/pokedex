@@ -127,8 +127,10 @@ async function learnShots(page) {
 	await page.getByText('posted as a Mindcrumb').waitFor();
 	await shot(page, 'learn-journal');
 	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
-	await page.locator('.rhythm li', { hasText: 'Posts' }).getByText('1 / 3').waitFor();
-	await page.locator('.rhythm li', { hasText: 'Journal days' }).getByText('1 / 5').waitFor();
+	await page.goto(origin + '/week', { waitUntil: 'networkidle' });
+	await page.locator('.pane.is-active .row', { hasText: 'Posts' }).getByText('1 / 3').waitFor();
+	await page.locator('.pane.is-active .row', { hasText: 'Journal days' }).getByText('1 / 5').waitFor();
+	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
 	// A decision is made by writing it in the journal.
 	const decision = page.locator('.decide a').first();
 	if (await decision.count()) {
@@ -139,7 +141,7 @@ async function learnShots(page) {
 		await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
 		await page.locator('.decided').first().waitFor();
 	}
-	await page.evaluate(() => document.querySelector('.week')?.scrollIntoView());
+	await page.evaluate(() => document.querySelector('.deadline')?.scrollIntoView());
 	await shot(page, 'learn-week');
 	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
 	await shot(page, 'learn-trail-posted');
