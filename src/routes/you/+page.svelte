@@ -77,8 +77,8 @@
 {/snippet}
 
 <main>
-	<p class="kicker">{open.length} open{data.decisions.length ? ` · ${data.decisions.length} to decide` : ''}</p>
-	<h1>Tasks</h1>
+	<p class="page-head"><span>(04)</span><span>Only you</span></p>
+	<h1>Tasks <span class="soft">{open.length} open{data.decisions.length ? `, ${data.decisions.length} to decide` : ''}</span></h1>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 	{#if data.decisions.length}

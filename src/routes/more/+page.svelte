@@ -24,14 +24,15 @@
 </script>
 
 <main>
-	<p class="kicker">Everything you made and saved</p>
-	<h1>Library</h1>
+	<p class="page-head"><span>(05)</span><span>Archive</span></p>
+	<h1>Library <span class="soft">what you made and saved</span></h1>
 	{#each groups as group (group.name)}
 		<section class="section">
 			<h2>{group.name}</h2>
 			<div class="rows">
-				{#each group.rows as row (row.href)}
+				{#each group.rows as row, index (row.href)}
 					<a class="row" href={row.href}>
+						<span class="row-n" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
 						<div class="row-main">
 							<p class="row-title">{row.title}</p>
 							<p class="row-sub">{row.sub}</p>

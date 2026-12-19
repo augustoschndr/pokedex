@@ -11,11 +11,11 @@
 </script>
 
 <main>
-	<p class="kicker">{data.dateLabel || 'This week'}</p>
-	<h1>This week</h1>
-	{#if data.phase}
-		<p class="lede">{data.phase.daysLeft} {data.phase.daysLeft === 1 ? 'day' : 'days'} left in {data.phase.title}.</p>
-	{/if}
+	<p class="page-head"><span>(03)</span><span>{data.dateLabel || 'Week'}</span></p>
+	<h1>
+		This week
+		{#if data.phase}<span class="soft">{data.phase.daysLeft} {data.phase.daysLeft === 1 ? 'day' : 'days'} left in {data.phase.title}</span>{/if}
+	</h1>
 
 	<section class="section">
 		<h2>Rhythm</h2>

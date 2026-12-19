@@ -21,6 +21,7 @@
 	--pad: 20px;
 	--btn-edge: #37322d;
 	--accent: #2443c9;
+	--mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 	--story: #0f1b46;
 	--story-edge: #060b22;
 	--serif: "Instrument Serif", Georgia, serif;
@@ -995,3 +996,16 @@ a.row:active { opacity: 0.55; }
 .fold-done { margin-top: 16px; }
 .fold-done summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; list-style: none; }
 .fold-done summary::-webkit-details-marker { display: none; }
+
+/* Page furniture borrowed from Baltha's AirWeb references: a mono index row, two-tone headlines, a black card for the one action. */
+.page-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 24px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent); }
+.section > h2, .lstat span { font-family: var(--mono); }
+.lstat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.row-n { flex: none; width: 24px; font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.hero-card { padding: 24px; border-radius: 24px; background: var(--ink); color: var(--bg); }
+.hero-card .hero-lead { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+.hero-card h1 { margin-top: 16px; font-size: 30px; line-height: 1.06; color: inherit; }
+.hero-card .hero-body { margin-top: 12px; font-size: 16px; line-height: 1.4; opacity: 0.78; }
+.hero-card .pill-btn { --edge: #6f8fd0; margin-top: 24px; background: #a9c5f0; color: #0f1b46; }
+.hero-card .pill-btn .arr { background: #0f1b46; color: #fff; }
