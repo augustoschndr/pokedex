@@ -997,6 +997,9 @@ a.row:active { opacity: 0.55; }
 .fold-done summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; list-style: none; }
 .fold-done summary::-webkit-details-marker { display: none; }
 
+/* The default look: every label is mono, back links included. */
+.kicker, .tag, .back-btn { font-family: var(--mono); }
+.back-btn { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 /* Page furniture borrowed from Baltha's AirWeb references: a mono index row, two-tone headlines, a black card for the one action. */
 .page-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 24px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent); }

@@ -61,3 +61,7 @@ Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make afte
 ## Coach and the five tabs
 
 Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
+
+## Default UI
+
+Every page uses the same furniture, defined at the end of `src/app.css`: labels in the system mono (`.kicker`, `.tag`, `.back-btn`, section `h2`), a `.page-head` index row on tabs, a two-tone `h1` whose grey `.soft` line carries the count or deadline, `.rows` with optional blue `.row-n` numbers, and `.hero-card` for the one action on Today. New pages start from these, not from new styles.

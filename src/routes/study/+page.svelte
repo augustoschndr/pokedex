@@ -14,7 +14,7 @@
 	</a>
 	<div class="titles" style="margin-top: 12px">
 		<p class="kicker">Notes</p>
-		<h1>Study</h1>
+		<h1>Study <span class="soft">frameworks to reread</span></h1>
 	</div>
 	{#if data.study.intro}<p class="lede">{data.study.intro}</p>{/if}
 	{#if empty}
