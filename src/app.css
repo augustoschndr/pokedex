@@ -604,7 +604,6 @@ input.step-note { min-height: 40px; margin-top: 8px; padding: 8px 12px; font-siz
 
 @media (prefers-reduced-motion: reduce) {
 	.pager.is-moving { will-change: auto; }
-	#boot { transition: none; animation: none; }
 	.check i, .tick-row { transition: none; }
 	.check:active i, .tick-row:active .check i { transform: none; }
 }
