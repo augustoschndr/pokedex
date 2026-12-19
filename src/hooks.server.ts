@@ -80,6 +80,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// A Cloudflare cache rule that ignores the origin Cache-Control can still override these headers.
 	if (uncachedDocument(path, response.headers.get('content-type'))) applyNoStore(response.headers);
 	response.headers.set('x-content-type-options', 'nosniff');
+	// Force HTTPS for a year on this host. No includeSubDomains/preload: that is a
+	// zone-wide decision and belongs at Cloudflare, not in one app.
+	response.headers.set('strict-transport-security', 'max-age=31536000');
 	// same-origin keeps the path off cross-site requests and still sends a real
 	// Origin on same-site form posts. no-referrer forces Origin: null, which
 	// SvelteKit rejects as a cross-site form submission.
