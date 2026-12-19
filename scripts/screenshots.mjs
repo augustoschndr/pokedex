@@ -427,7 +427,7 @@ try {
 		await page.click('.tabbar a[href="/week"]');
 		await page.waitForTimeout(60);
 		if ((await page.getAttribute('.tabbar a[href="/week"]', 'aria-current')) !== 'page') throw new Error('tab bar marks the tab late');
-		const bar = await page.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, getComputedStyle(document.body).backgroundColor]);
+		const bar = await page.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, getComputedStyle(document.querySelector('.app-shell')).backgroundColor]);
 		if (bar[0] !== bar[1]) throw new Error(`window bar ${bar[0]} is not the page colour ${bar[1]}`);
 		await page.waitForTimeout(1000);
 		if (new URL(page.url()).pathname !== '/week') throw new Error('tab tap did not arrive');

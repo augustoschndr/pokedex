@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import LearnPage from '../../routes/learn/+page.svelte';
 	import MorePage from '../../routes/more/+page.svelte';
 	import TodayPage from '../../routes/today/+page.svelte';
@@ -56,11 +56,12 @@
 
 	$effect(() => {
 		pathNow = path;
+		// Arrived, or went somewhere else instead: either way the mark follows the page again.
+		heading = null;
 	});
 
 	$effect(() => {
 		if (parked !== null && tabIndex(path) === parked) parked = null;
-		if (heading === path) heading = null;
 	});
 
 	function reduced() {
@@ -94,8 +95,11 @@
 		return shell?.querySelector('.stage')?.clientWidth || window.innerWidth;
 	}
 
-	function go(href: string) {
-		return goto(href, { noScroll: true, keepFocus: true, invalidateAll: false });
+	async function go(href: string) {
+		// goto also resolves when another navigation replaced this one, so check where we are.
+		await goto(href, { noScroll: true, keepFocus: true, invalidateAll: false });
+		await tick();
+		if (heading === href && path !== href) heading = null;
 	}
 
 	async function settle(target: number, velocity: number, href: TabHref | null) {
@@ -150,17 +154,18 @@
 	// The window bar (and Android's status bar) takes the colour behind the tabs, whatever the theme or width.
 	onMount(() => {
 		const meta = document.querySelector('meta[name="theme-color"]');
-		const paint = () => meta?.setAttribute('content', getComputedStyle(document.body).backgroundColor);
+		const paint = (from: Element = shell ?? document.documentElement) => meta?.setAttribute('content', getComputedStyle(from).backgroundColor);
 		const wide = window.matchMedia('(min-width: 744px)');
 		// The theme code sets the meta itself, then this runs and has the last word.
-		const themed = new MutationObserver(paint);
+		const themed = new MutationObserver(() => paint());
 		themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-		wide.addEventListener('change', paint);
+		const onWide = () => paint();
+		wide.addEventListener('change', onWide);
 		paint();
 		return () => {
 			themed.disconnect();
-			wide.removeEventListener('change', paint);
-			requestAnimationFrame(paint);
+			wide.removeEventListener('change', onWide);
+			paint(document.documentElement);
 		};
 	});
 

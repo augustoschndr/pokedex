@@ -1028,7 +1028,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.app-shell::before { content: ""; position: fixed; z-index: 60; left: env(titlebar-area-x, 0); top: env(titlebar-area-y, 0); width: env(titlebar-area-width, 0); height: env(titlebar-area-height, 0); -webkit-app-region: drag; app-region: drag; }
 	.stage {
 		left: var(--side);
-		top: calc(10px + var(--sat));
+		top: max(calc(10px + var(--sat)), env(titlebar-area-height, 0px));
 		right: 10px;
 		bottom: calc(10px + var(--sab));
 		border: var(--hairline) solid var(--line);
