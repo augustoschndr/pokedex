@@ -661,6 +661,22 @@ try {
 	check(studyAfter.json.reels_rules.blocks.length === 0, 'reels cleared');
 	check(studyAfter.json.study.blocks.length === 4, 'study kept');
 
+	// The signed-in way to load briefs: a list applied in order, all or nothing.
+	const noSession = await api('/api/v1/me/brief', { method: 'POST', body: { id: 'x', type: 'ad_hoc' } });
+	check(noSession.status === 401, 'brief load needs a session');
+	const reset = { id: 'load-reset', type: 'ad_hoc', todos: { items: [] } };
+	const badLoad = await api('/api/v1/me/brief', { method: 'POST', cookie, body: [reset, { id: 'load-bad', type: 'nope' }] });
+	check(badLoad.status === 400 && badLoad.json.issues[0].path.startsWith('1.'), 'bad brief file rejected');
+	check((await api('/api/v1/todos', { cookie })).json.items.length > 0, 'bad brief file changed nothing');
+	const loaded = await api('/api/v1/me/brief', {
+		method: 'POST',
+		cookie,
+		body: [reset, { id: 'load-new', type: 'ad_hoc', todos: { items: [{ id: 'load-one', text: 'Loaded from Settings' }] } }]
+	});
+	check(loaded.status === 200 && loaded.json.brief_ids.length === 2, 'brief file loaded');
+	const loadedTodos = (await api('/api/v1/todos', { cookie })).json.items;
+	check(loadedTodos.length === 1 && loadedTodos[0].text === 'Loaded from Settings', 'old tasks archived, new one in');
+
 	const exported = await api('/api/v1/me/export', { cookie });
 	check(exported.status === 200 && exported.json.app === 'pokedex', 'export');
 	check(!exported.text.includes(token) && !exported.text.includes(vapid.privateKey), 'export has no secrets');

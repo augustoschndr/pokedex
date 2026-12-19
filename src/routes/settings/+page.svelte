@@ -67,6 +67,23 @@
 		pendingTheme = null;
 	}
 
+	let briefNote = $state('');
+	async function loadBrief(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		briefNote = 'Loading';
+		try {
+			const response = await fetch('/api/v1/me/brief', { method: 'POST', headers: { 'content-type': 'application/json' }, body: await file.text() });
+			const result = await response.json();
+			briefNote = result.ok ? 'Loaded. Tasks, plan and decisions are updated.' : `Not loaded: ${result.issues?.[0] ? `${result.issues[0].path} ${result.issues[0].message}` : result.error}`;
+			if (result.ok) await invalidateAll();
+		} catch {
+			briefNote = 'Not loaded: the file could not be sent';
+		}
+	}
+
 	async function download() {
 		error = '';
 		const response = await fetch('/api/v1/me/export');
@@ -223,6 +240,13 @@
 		<h2>Your data</h2>
 		<p class="meta">Export is a JSON file of everything stored here. It leaves nothing but your phone.</p>
 		<button class="pill secondary" type="button" onclick={download}>Export all</button>
+	</section>
+
+	<section class="section stack">
+		<h2>Load a brief</h2>
+		<p class="meta">A JSON file with new tasks, plan and decisions, in the same shape the bot posts. It replaces only the sections it holds.</p>
+		<label class="pill secondary">Choose a file<input class="visually-hidden" type="file" accept="application/json,.json" onchange={loadBrief} /></label>
+		{#if briefNote}<p class="meta" role="status">{briefNote}</p>{/if}
 	</section>
 
 	<section class="section card">
