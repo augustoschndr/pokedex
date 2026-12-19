@@ -350,5 +350,5 @@
 			</div>
 		{/if}
 	</div>
-	<TabBar path={barPath} pending={pending} />
+	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>

@@ -1,5 +1,23 @@
 <script lang="ts">
-	let { path, pending = 0 }: { path: string; pending?: number } = $props();
+	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
+	import { iconSvgHref } from '$lib/icons';
+
+	let {
+		path,
+		pending = 0,
+		side = null
+	}: { path: string; pending?: number; side?: import('$lib/server/tabs').TabsData['side'] | null } = $props();
+
+	// The week as one row of segments: posts, then the Letter, then journal days.
+	const segments = $derived(
+		side
+			? [
+					...Array.from({ length: WEEKLY_POSTS }, (_, i) => i < side.rhythm.posts),
+					...Array.from({ length: WEEKLY_LETTERS }, (_, i) => i < side.rhythm.letters),
+					...Array.from({ length: WEEKLY_JOURNAL }, (_, i) => i < side.rhythm.journal)
+				]
+			: []
+	);
 
 	const tabs = [
 		{ href: '/today', label: 'Today', icon: 'today' },
@@ -11,6 +29,7 @@
 </script>
 
 <nav class="tabbar" aria-label="Sections">
+	<a class="side-brand wide-only" href="/today"><img src={iconSvgHref} width="28" height="28" alt="" /><span>Pokedex</span></a>
 	{#each tabs as tab}
 		<a href={tab.href} aria-current={path === tab.href || path.startsWith(`${tab.href}/`) ? 'page' : undefined}>
 			<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -31,9 +50,26 @@
 				{/if}
 			</svg>
 			<span class="tab-label">{tab.label}</span>
+			{#if tab.href === '/you' && side && side.open > 0}<span class="tab-count wide-only">{side.open}</span>{/if}
 			{#if tab.href === '/you' && pending > 0}
 				<span class="tab-dot" aria-label="{pending} waiting"></span>
 			{/if}
 		</a>
 	{/each}
+	{#if side}
+		<div class="side-more wide-only">
+			{#if side.brands.length}
+				<p class="side-label">Brands</p>
+				{#each side.brands as brand, i (brand.name)}
+					<a class="side-row" href="/you"><i class="side-dot" data-n={i % 3}></i><span>{brand.name}</span><span class="side-n">{brand.open}</span></a>
+				{/each}
+			{/if}
+			<a class="side-card" href="/week">
+				<p class="side-card-head"><span>This week</span><b>{Math.min(side.rhythm.posts, WEEKLY_POSTS)} of {WEEKLY_POSTS} posts</b></p>
+				<span class="side-segs" aria-hidden="true">{#each segments as on}<i class:is-on={on}></i>{/each}</span>
+				<p class="side-card-sub">Letter {Math.min(side.rhythm.letters, WEEKLY_LETTERS)} of {WEEKLY_LETTERS}, journal {Math.min(side.rhythm.journal, WEEKLY_JOURNAL)} of {WEEKLY_JOURNAL}</p>
+			</a>
+			<a class="side-row side-settings" href="/settings"><span>Settings</span><span class="side-n">{side.streak}-day streak</span></a>
+		</div>
+	{/if}
 </nav>

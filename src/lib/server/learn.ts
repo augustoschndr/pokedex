@@ -1,4 +1,4 @@
-import { isoDateInZone, startOfWeek } from '$lib/calendar';
+import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
 import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
@@ -11,6 +11,8 @@ export type LearnProgress = {
 	xp: number;
 	streak: number;
 	todayXp: number;
+	/** XP earned on each of the last 14 days, oldest first, today last. */
+	days: { day: string; xp: number }[];
 	today: string;
 	week: { posts: number; letters: number; journal: number };
 	/** Journal lines that record a decision, so the trail can tick them off. */
@@ -71,6 +73,7 @@ export function learnProgress(userId: string): LearnProgress {
 			now
 		),
 		todayXp: rows.filter((r) => r.day === now).reduce((sum, r) => sum + r.xp, 0),
+		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: rows.filter((r) => r.day === d).reduce((sum, r) => sum + r.xp, 0) })),
 		today: now,
 		week: {
 			posts: posts.filter((r) => r.day >= monday && r.lesson_id !== LETTER_ID).length,

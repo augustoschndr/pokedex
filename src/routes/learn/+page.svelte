@@ -7,7 +7,7 @@
 	let { data }: { data: { progress: LearnProgress | null } } = $props();
 
 	const GOAL = 30;
-	const empty: LearnProgress = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
+	const empty: LearnProgress = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
 	const progress = $derived(data.progress ?? empty);
 	const now = $derived(progress.today ? phaseOn(progress.today) : null);
 	const decided = (q: string) => progress.decided.some((line) => line.includes(q));
