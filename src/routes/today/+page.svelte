@@ -106,7 +106,7 @@
 					</a>
 				{/each}
 			{/if}
-			<a class="row" class:done={coach.journaledToday} href="/learn/journal">
+			<a class="row" href="/learn/journal">
 				<div class="row-main">
 					<p class="row-title">Journal</p>
 					<p class="row-sub">{coach.journaledToday ? 'Written today' : 'Two lines on what happened today'}</p>

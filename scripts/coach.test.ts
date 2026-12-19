@@ -28,7 +28,7 @@ test('nudges only go out in their windows', () => {
 test('the note reads the week, the phase and the hour', () => {
 	// Saturday with two posts missing and two days left.
 	assert.match(morningNote({ ...base, today: '2027-01-09', week: { posts: 1, letters: 1 } }).body, /2 posts to go and 2 days left this week/);
-	assert.match(morningNote({ ...base, week: { posts: 3, letters: 1 } }).body, /All 3 posts are out/);
+	assert.match(morningNote({ ...base, week: { posts: 3, letters: 1 } }).body, /3 of 3 posts done this week/);
 	// Thursday without a Letter: the Letter comes before a new quest, but never before a waiting piece.
 	assert.equal(morningNote({ ...base, today: '2027-01-07' }).lead, "This week's Letter");
 	assert.equal(morningNote({ ...base, today: '2027-01-07', week: { posts: 1, letters: 1 } }).lead, "Today's quest");
@@ -37,6 +37,9 @@ test('the note reads the week, the phase and the hour', () => {
 	const body = morningNote(late).body;
 	assert.match(body, /2 days left in this phase\. Still to decide: Which two days/);
 	assert.match(morningNote({ ...late, decided: ['Decision: Which two days you shoot the origin film and the Abrasom reveal. I choose Jan 2'] }).body, /Still to decide: What Abrasom/);
+	assert.match(morningNote({ ...base, today: '2027-01-04' }).body, /Last day of this phase/);
+	// Before the 12 weeks start, the first quest leads even on a Saturday.
+	assert.equal(morningNote({ ...base, today: '2026-12-19' }).lead, "Today's quest");
 	const stale = { title: 'Film the desk tour', prep: 'First: clear the desk.', href: '/week/a', waited: 26 };
 	assert.match(morningNote({ ...base, focus: stale }).body, /^It has waited 26 days\. First:/);
 	assert.equal(noteAt({ ...base, hour: 21 }).lead, 'Journal');

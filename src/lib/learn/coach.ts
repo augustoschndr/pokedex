@@ -1,4 +1,4 @@
-import { findLesson, kindOf, LETTER_ID, phaseOn, WEEKLY_POSTS, type Kind } from './course.ts';
+import { findLesson, kindOf, LETTER_ID, phaseOn, START_DAY, WEEKLY_POSTS, type Kind } from './course.ts';
 
 /** What to have at hand before you start, per format. */
 export const PREP: Record<Kind, string> = {
@@ -44,14 +44,14 @@ function tail(input: CoachInput): string {
 	const left = weekLeft(input.today);
 	const posts =
 		toGo <= 0
-			? `All ${WEEKLY_POSTS} posts are out this week.`
+			? `${WEEKLY_POSTS} of ${WEEKLY_POSTS} posts done this week.`
 			: toGo >= left
 				? `${plural(toGo, 'post')} to go and ${plural(left, 'day')} left this week.`
 				: `${input.week.posts} of ${WEEKLY_POSTS} posts this week.`;
 	const { section, daysLeft } = phaseOn(input.today);
 	if (!section || daysLeft > 7) return posts;
 	const open = (section.decisions ?? []).find((q) => !input.decided.some((line) => line.includes(q)));
-	return `${posts} ${plural(daysLeft, 'day')} left in this phase.${open ? ` Still to decide: ${open}.` : ''}`;
+	return `${posts} ${daysLeft === 0 ? 'Last day of this phase.' : `${plural(daysLeft, 'day')} left in this phase.`}${open ? ` Still to decide: ${open}.` : ''}`;
 }
 
 /** The one thing to do now and how to get ready for it. The morning push and the Today screen both read this. */
@@ -72,8 +72,8 @@ export function morningNote(input: CoachInput): CoachNote {
 		const prep = kind === 'text' ? 'Copy it from the bank and send it.' : 'It is written. Open the bank for the steps to get it out.';
 		return { lead: 'Post today', title: piece.title, body: `${piece.where}. ${prep} ${tail(input)}`, url: '/learn/bank', cta: 'Open the bank' };
 	}
-	// From Thursday on, a week without its Letter comes before a new quest.
-	const letter = input.week.letters === 0 && weekLeft(input.today) <= 4 ? findLesson(LETTER_ID)?.lesson : null;
+	// From Thursday on, a week without its Letter comes before a new quest. Not before the 12 weeks start.
+	const letter = input.today >= START_DAY && input.week.letters === 0 && weekLeft(input.today) <= 4 ? findLesson(LETTER_ID)?.lesson : null;
 	if (letter) {
 		return {
 			lead: "This week's Letter",
