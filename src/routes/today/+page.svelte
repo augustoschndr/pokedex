@@ -40,8 +40,8 @@
 			<dl class="xp-stats">
 				<div><dt>Streak</dt><dd>{data.streak}<small> {data.streak === 1 ? 'day' : 'days'}</small></dd></div>
 				<div><dt>Posts</dt><dd>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></dd></div>
-				<div><dt>Open tasks</dt><dd>{data.open}</dd></div>
-				<div><dt>Ready to post</dt><dd class:is-hot={data.ready > 0}>{data.ready}</dd></div>
+				<div><dt>Open</dt><dd>{data.open}</dd></div>
+				<div><dt>Ready</dt><dd class:is-hot={data.ready > 0}>{data.ready}</dd></div>
 			</dl>
 		</div>
 		<div class="xp-chart">

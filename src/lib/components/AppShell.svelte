@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import LearnPage from '../../routes/learn/+page.svelte';
 	import MorePage from '../../routes/more/+page.svelte';
 	import TodayPage from '../../routes/today/+page.svelte';
@@ -45,15 +45,19 @@
 	let dragging = $state(false);
 	let animating = $state(false);
 	let pathNow = $state('');
+	// Where a tap or swipe is going: the bar marks it at once, not after the slide.
+	let heading = $state<TabHref | null>(null);
 
 	const shown = $derived(parked ?? Math.max(0, tabIndex(path)));
 	const onTab = $derived(isTab(path));
 	const moving = $derived(dragging || animating);
-	const barPath = $derived(onTab ? (TAB_HREFS[shown] ?? path) : (tabRoot(path) ?? path));
+	const barPath = $derived(heading ?? (onTab ? (TAB_HREFS[shown] ?? path) : (tabRoot(path) ?? path)));
 	const title = $derived(isTab(path) ? titles[path] : '');
 
 	$effect(() => {
 		pathNow = path;
+		// Arrived, or went somewhere else instead: either way the mark follows the page again.
+		heading = null;
 	});
 
 	$effect(() => {
@@ -91,11 +95,15 @@
 		return shell?.querySelector('.stage')?.clientWidth || window.innerWidth;
 	}
 
-	function go(href: string) {
-		return goto(href, { noScroll: true, keepFocus: true, invalidateAll: false });
+	async function go(href: string) {
+		// goto also resolves when another navigation replaced this one, so check where we are.
+		await goto(href, { noScroll: true, keepFocus: true, invalidateAll: false });
+		await tick();
+		if (heading === href && path !== href) heading = null;
 	}
 
 	async function settle(target: number, velocity: number, href: TabHref | null) {
+		if (href) heading = href;
 		if (href && reduced()) {
 			parked = TAB_HREFS.indexOf(href);
 			offset = 0;
@@ -105,6 +113,7 @@
 				await go(href);
 			} catch {
 				parked = null;
+				heading = null;
 				offset = 0;
 			}
 			return;
@@ -125,6 +134,7 @@
 			await go(href);
 		} catch {
 			parked = null;
+			heading = null;
 			offset = 0;
 		}
 	}
@@ -140,6 +150,24 @@
 		const width = paneWidth();
 		await settle((from - to) * width, 0, href);
 	}
+
+	// The window bar (and Android's status bar) takes the colour behind the tabs, whatever the theme or width.
+	onMount(() => {
+		const meta = document.querySelector('meta[name="theme-color"]');
+		const paint = (from: Element = shell ?? document.documentElement) => meta?.setAttribute('content', getComputedStyle(from).backgroundColor);
+		const wide = window.matchMedia('(min-width: 744px)');
+		// The theme code sets the meta itself, then this runs and has the last word.
+		const themed = new MutationObserver(() => paint());
+		themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+		const onWide = () => paint();
+		wide.addEventListener('change', onWide);
+		paint();
+		return () => {
+			themed.disconnect();
+			wide.removeEventListener('change', onWide);
+			paint(document.documentElement);
+		};
+	});
 
 	onMount(() => {
 		const node = shell;

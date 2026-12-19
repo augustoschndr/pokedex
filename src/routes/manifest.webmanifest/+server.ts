@@ -19,6 +19,8 @@ export const GET: RequestHandler = ({ cookies }) => {
 		start_url: '/',
 		scope: '/',
 		display: 'standalone',
+		// Desktop Chrome and Edge: the window buttons sit inside the app, beside the sidebar.
+		display_override: ['window-controls-overlay', 'standalone'],
 		background_color: colors.background_color,
 		theme_color: colors.theme_color,
 		lang: 'en',

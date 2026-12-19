@@ -421,6 +421,16 @@ try {
 		await page.setViewportSize({ width: vw, height: vh });
 		const first = await page.evaluate(() => fetch('/api/v1/todos').then((r) => r.json()).then((d) => (d.todos ?? d.items ?? [])[0]?.id ?? ''));
 		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/journal', `/you/${first}`];
+		// With motion on, the bar marks a tab on the tap, not after the slide, and the window bar matches the page behind it.
+		await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
+		await page.goto(origin + '/today', { waitUntil: 'networkidle' });
+		await page.click('.tabbar a[href="/week"]');
+		await page.waitForTimeout(60);
+		if ((await page.getAttribute('.tabbar a[href="/week"]', 'aria-current')) !== 'page') throw new Error('tab bar marks the tab late');
+		const bar = await page.evaluate(() => [document.querySelector('meta[name="theme-color"]').content, getComputedStyle(document.querySelector('.app-shell')).backgroundColor]);
+		if (bar[0] !== bar[1]) throw new Error(`window bar ${bar[0]} is not the page colour ${bar[1]}`);
+		await page.waitForTimeout(1000);
+		if (new URL(page.url()).pathname !== '/week') throw new Error('tab tap did not arrive');
 		for (const colorScheme of ['light', 'dark']) {
 			await page.emulateMedia({ reducedMotion: 'reduce', colorScheme });
 			for (const href of pages) {
