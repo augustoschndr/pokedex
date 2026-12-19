@@ -1,4 +1,4 @@
-import { eveningNote, morningNote, slotAt, type CoachInput, type CoachNote } from '$lib/learn/coach';
+import { eveningNote, morningNote, noteAt, slotAt, type CoachInput, type CoachNote } from '$lib/learn/coach';
 import { db } from './db';
 import { timeZone } from './env';
 import { contentBank, journalEntries, learnProgress } from './learn';
@@ -7,6 +7,10 @@ import { todayPage } from './screens';
 import { shiftSchedule } from './schedule';
 import { formatInZone, nowMs } from './time';
 
+function hourNow(now = nowMs()): number {
+	return Number(new Intl.DateTimeFormat('en-US', { timeZone: timeZone(), hour: 'numeric', hourCycle: 'h23' }).format(now));
+}
+
 export function coachInput(userId: string): CoachInput {
 	const progress = learnProgress(userId);
 	const focus = todayPage(userId).focus;
@@ -14,24 +18,27 @@ export function coachInput(userId: string): CoachInput {
 		today: progress.today,
 		focus:
 			focus && focus.when === 'today' && !focus.done
-				? { title: focus.title, prep: focus.steps[0] ? `First: ${focus.steps[0].title}.` : focus.summary, href: focus.href }
+				? { title: focus.title, prep: focus.steps[0] ? `First: ${focus.steps[0].title}.` : focus.summary, href: focus.href, waited: focus.waited }
 				: null,
 		ready: contentBank(userId).map((p) => ({ id: p.id, title: p.title, where: p.where })),
 		next: progress.next,
 		week: progress.week,
+		decided: progress.decided,
+		hour: hourNow(),
 		journaledToday: journalEntries(userId, 1)[0]?.day === progress.today,
 		streak: progress.streak
 	};
 }
 
-export function coachNote(userId: string): CoachNote {
-	return morningNote(coachInput(userId));
+/** What the Today screen shows right now. */
+export function coachNote(userId: string): CoachNote & { journaledToday: boolean } {
+	const input = coachInput(userId);
+	return { ...noteAt(input), journaledToday: input.journaledToday };
 }
 
 async function tick(): Promise<void> {
 	const now = nowMs();
-	const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: timeZone(), hour: 'numeric', hourCycle: 'h23' }).format(now));
-	const slot = slotAt(hour);
+	const slot = slotAt(hourNow(now));
 	if (!slot) return;
 	const day = formatInZone(now).slice(0, 10);
 	const users = db().prepare('SELECT DISTINCT user_id FROM push_subscription').all() as { user_id: string }[];

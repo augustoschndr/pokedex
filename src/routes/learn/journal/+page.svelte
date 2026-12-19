@@ -29,8 +29,8 @@
 		</svg>
 		Back
 	</a>
-	<h1 class="title-light head">Your <em class="serif">journal</em></h1>
-	<p class="lede sub">What you are living today. The good lines go out as Mindcrumbs, and the ones that keep coming back become the Letter.</p>
+	<h1 class="head">Journal <span class="soft">what you are living</span></h1>
+	<p class="lede sub">The good lines go out as Mindcrumbs, and the ones that keep coming back become the Letter.</p>
 
 	<form
 		method="POST"
@@ -68,7 +68,7 @@
 </main>
 
 <style>
-	.head { margin-top: 16px; font-size: 38px; line-height: 1; }
+	.head { margin-top: 16px; }
 	.sub { margin-top: 12px; }
 	.entry { width: 100%; margin-top: 24px; padding: 16px; border-radius: 6px; border: 1px solid var(--ink); background: var(--card); resize: none; font-size: 16px; line-height: 1.45; }
 	.entry:focus { outline: 2px solid var(--accent); outline-offset: 2px; }

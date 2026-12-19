@@ -106,10 +106,10 @@
 					</a>
 				{/each}
 			{/if}
-			<a class="row" href="/learn/journal">
+			<a class="row" class:done={coach.journaledToday} href="/learn/journal">
 				<div class="row-main">
 					<p class="row-title">Journal</p>
-					<p class="row-sub">Two lines on what happened today</p>
+					<p class="row-sub">{coach.journaledToday ? 'Written today' : 'Two lines on what happened today'}</p>
 				</div>
 				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>
