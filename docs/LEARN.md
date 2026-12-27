@@ -11,7 +11,7 @@ The quests live in `src/lib/learn/course.ts`, in parts that follow the 12-week c
 | --- | --- | --- |
 | Pick your models | now | The greats → your promise in one line |
 | Week 0 · Bank it | Dec 21 – Jan 4 | Bartlett + MrBeast → origin film script · Mark Rober → Abrasom reveal reel (PT) |
-| Weeks 1–3 · Origin | Jan 5 – 25 | Primo Rico / Joel Jota cortes → Turkey cut · Levels + Marc Lou → Checkpoint #1 X thread · Chris Do → Rented vs owned carousel |
+| Weeks 1–3 · Origin | Jan 5 – 25 | Primo Rico / Joel Jota cortes → Road cut · Levels + Marc Lou → Checkpoint #1 X thread · Chris Do → Rented vs owned carousel |
 | Weeks 4–7 · Proof | Jan 26 – Feb 22 | Chris Do + Codie Sanchez → Raio-X carousel (PT) · Nath Finanças → Corretor, faça isso reel (PT) · Carlinhos Maia → a day in Stories (PT) |
 | Weeks 8–10 · Teach | Feb 23 – Mar 15 | Hormozi → value equation whiteboard reel (PT) · Marc Lou → SKILO build log |
 | Weeks 11–12 · Offer | Mar 16 – 29 | Hormozi Grand Slam Offer → Core, 5 vagas reel (PT) · CLOSER → the DM that closes |
@@ -35,7 +35,7 @@ The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mech
 - [YouTube Recap 2026, Brazil](https://www.jwave.com.br/2026/12/youtube-recap-2026-confira-os-criadores-musicas-e-assuntos-que-marcaram-o-ano-no-brasil/)
 - [Refero Styles: Duolingo](https://styles.refero.design/style/95b472c5-fc07-46a8-a11f-c5432e290fcd)
 
-The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, Turkey hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.
+The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, hostel to hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.
 
 ## Look (second pass, Dec 2026)
 
