@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
 	import Tags from '$lib/components/Tags.svelte';
@@ -91,11 +92,29 @@
 <main class="cols">
 	<p class="page-head"><span>(04)</span><span>{earned ? `${earned} XP earned` : 'Earn as you go'}</span></p>
 	<h1>Tasks <span class="soft">{open.length} open{data.decisions.length ? `, ${data.decisions.length} to decide` : ''}</span></h1>
+	<p class="new-task"><a class="pill secondary" href="/you/new"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>New task</a></p>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if data.items.length === 0}
 		<p class="meta" style="margin-top: 16px">Nothing on your list. Decisions and pieces to make show up here.</p>
 	{:else if open.length === 0}
 		<p class="meta" style="margin-top: 16px">All done.</p>
+	{/if}
+
+	{#if data.missions.length}
+		<section class="section">
+			<h2>Missions</h2>
+			<div class="rows">
+				{#each data.missions as mission (mission.id)}
+					<a class="row mission" href={mission.href}>
+						<div class="row-main">
+							<p class="row-title">{mission.title}</p>
+							<span class="mission-bar" aria-hidden="true"><i style:width="{(mission.done / mission.total) * 100}%"></i></span>
+						</div>
+						<span class="row-end">{mission.done} / {mission.total}</span>
+					</a>
+				{/each}
+			</div>
+		</section>
 	{/if}
 
 	{#if data.decisions.length || toDecide.length}
@@ -148,10 +167,31 @@
 			{/if}
 		</section>
 	{/if}
+
+	{#if data.away.length}
+		<section class="section">
+			<details class="fold-done" style="margin-top: 0">
+				<summary>Put away · {data.away.length}</summary>
+				<div class="rows">
+					{#each data.away as item (item.id)}
+						<div class="row">
+							<p class="row-main">{item.text}</p>
+							<form method="POST" action="/you/{item.id}?/back" use:enhance><button class="chip back">Bring back</button></form>
+						</div>
+					{/each}
+				</div>
+			</details>
+		</section>
+	{/if}
 </main>
 
 <style>
 	.list { margin-top: 8px; }
+	.new-task { margin-top: 16px; column-span: all; }
+	@media (min-width: 1024px) { .new-task { margin: -8px 0 24px; } }
+	.mission-bar { display: block; height: 4px; margin-top: 8px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+	.mission-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+	.back { min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }
 	.todo-xp { flex: none; align-self: center; font-family: var(--mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 	.todo-xp.is-won { color: var(--muted); }
 	.todo :global(.chips) { margin-top: 8px; }

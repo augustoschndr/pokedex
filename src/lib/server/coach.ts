@@ -2,6 +2,7 @@ import { eveningNote, morningNote, noteAt, slotAt, type CoachInput, type CoachNo
 import { db } from './db';
 import { timeZone } from './env';
 import { contentBank, journalEntries, learnProgress } from './learn';
+import { duePiece } from './pieces';
 import { pushToUser } from './push';
 import { todayPage } from './screens';
 import { shiftSchedule } from './schedule';
@@ -14,12 +15,14 @@ function hourNow(now = nowMs()): number {
 export function coachInput(userId: string): CoachInput {
 	const progress = learnProgress(userId);
 	const focus = todayPage(userId).focus;
+	const due = duePiece(userId);
 	return {
 		today: progress.today,
 		focus:
 			focus && focus.when === 'today' && !focus.done
 				? { title: focus.title, prep: focus.steps[0] ? `First: ${focus.steps[0].title}.` : focus.summary, href: focus.href, waited: focus.waited }
 				: null,
+		due: due ? { title: due.title, where: [due.brand, due.channel].filter(Boolean).join(' · ') || 'Social', href: `/roadmap/${encodeURIComponent(due.id)}` } : null,
 		ready: contentBank(userId).map((p) => ({ id: p.id, title: p.title, where: p.where })),
 		next: progress.next,
 		week: progress.week,

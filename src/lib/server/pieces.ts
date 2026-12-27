@@ -1,0 +1,81 @@
+import { isoDateInZone } from '$lib/calendar';
+import { POST_XP } from '$lib/learn/course';
+import { db } from './db';
+import { timeZone } from './env';
+import { nowIso, nowMs } from './time';
+
+/** One post of a thread, with the files that go on it. */
+export type PiecePost = { text: string; media: string[] };
+
+export type PieceView = {
+	id: string;
+	title: string;
+	brand: string | null;
+	channel: string | null;
+	part: string | null;
+	post_on: string | null;
+	note: string | null;
+	posts: PiecePost[];
+	posted_day: string | null;
+	edited: boolean;
+};
+
+type Row = Omit<PieceView, 'posts' | 'edited'> & { posts_json: string; edited_epoch: number | null };
+
+const view = ({ posts_json, edited_epoch, ...row }: Row): PieceView => ({ ...row, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
+const COLUMNS = 'id, title, brand, channel, part, post_on, note, posts_json, posted_day, edited_epoch';
+
+/** Everything Claude wrote for you to post, in the order it goes out. */
+export function listPieces(userId: string): PieceView[] {
+	const rows = db()
+		.prepare(`SELECT ${COLUMNS} FROM piece WHERE user_id = ? AND archived = 0 ORDER BY COALESCE(post_on, '9999'), sort_order, id`)
+		.all(userId) as Row[];
+	return rows.map(view);
+}
+
+export function getPiece(userId: string, id: string): PieceView | null {
+	const row = db().prepare(`SELECT ${COLUMNS} FROM piece WHERE user_id = ? AND id = ? AND archived = 0`).get(userId, id) as Row | undefined;
+	return row ? view(row) : null;
+}
+
+/** The one piece to post now: the oldest whose day has come, and nothing more on a day you already posted one. */
+export function duePiece(userId: string): PieceView | null {
+	const today = isoDateInZone(nowMs(), timeZone());
+	const pieces = listPieces(userId);
+	if (pieces.some((p) => p.posted_day === today)) return null;
+	return pieces.find((p) => !p.posted_day && p.post_on !== null && p.post_on <= today) ?? null;
+}
+
+/** Your words win: a later brief leaves an edited piece alone. */
+export function editPiece(userId: string, id: string, texts: string[]): PieceView | null {
+	const piece = getPiece(userId, id);
+	if (!piece || piece.posted_day || texts.length !== piece.posts.length || texts.some((t) => !t.trim())) return null;
+	const posts = piece.posts.map((post, i) => ({ ...post, text: texts[i].trim() }));
+	db()
+		.prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?')
+		.run(JSON.stringify(posts), nowMs(), nowIso(), userId, id);
+	return getPiece(userId, id);
+}
+
+/** You published it. Pays once, and lands in the same log as every other post. */
+export function postPiece(userId: string, id: string): boolean {
+	const piece = getPiece(userId, id);
+	if (!piece || piece.posted_day) return false;
+	const day = isoDateInZone(nowMs(), timeZone());
+	db().transaction(() => {
+		db().prepare('UPDATE piece SET posted_day = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(day, nowIso(), userId, id);
+		db()
+			.prepare('INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, ?, ?, ?, ?, ?)')
+			.run(userId, `piece:${id}`, piece.posts.map((p) => p.text).join('\n\n'), POST_XP, day, nowIso());
+	})();
+	return true;
+}
+
+/** A mistaken tap: takes the post and its XP back. */
+export function unpostPiece(userId: string, id: string): boolean {
+	return db().transaction(() => {
+		const changed = db().prepare('UPDATE piece SET posted_day = NULL, updated_at = ? WHERE user_id = ? AND id = ? AND posted_day IS NOT NULL').run(nowIso(), userId, id).changes > 0;
+		if (changed) db().prepare('DELETE FROM post_log WHERE user_id = ? AND lesson_id = ?').run(userId, `piece:${id}`);
+		return changed;
+	})();
+}

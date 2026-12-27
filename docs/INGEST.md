@@ -1,6 +1,6 @@
 # Pokedex ingest contract
 
-Hand this to BALTHA. The app is single-user. Content is read-only in the UI except to-do ticks and decision answers. All copy the phone shows is English.
+Hand this to BALTHA. The app is single-user. In the UI Augusto ticks, edits, adds and puts away tasks, edits posts, answers decisions and writes notes. What Augusto edited wins over a later post (see [Edits win](#edits-win)). All copy the phone shows is English.
 
 Base URL in production: `https://pokedex.folderr.co`
 
@@ -11,8 +11,10 @@ Canonical paths are versioned so a later MCP server can wrap them without a seco
 - `POST /api/v1/ingest`
 - `GET /api/v1/decisions/answers?since=<ISO-8601>`
 - `GET /api/v1/todos?since=<ISO-8601>`
+- `GET /api/v1/notes`
+- `PUT /api/v1/media/<name>`
 
-The same handlers also live at `/api/ingest`, `/api/decisions/answers`, and `/api/todos`.
+The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/todos`.
 
 ## When to post
 
@@ -43,11 +45,14 @@ Omitted sections are left as they are. Sending a section replaces that section.
 - `today` inserts a new current lesson and keeps the previous one as history.
 - `week.items` replaces the current shot list. An empty array clears it. `week.intro` replaces the intro. An id that comes back keeps its done tick and, unless you send a new `date`, its reschedule override. An included `guide` replaces that item's guide. Omitting `guide` leaves the previous one. Step comments are not part of `guide` and are left in place.
 - A to-do's `area` is `decide` (a business decision), `create` (content or marketing to make) or `do` (the default). The Tasks screen groups by it. `brand` and `channel` are short labels shown as chips, such as `Escape Television` and `YouTube`. Finishing a task pays XP: 15 for `decide`, 20 for `create`, 10 for `do`, or the `xp` you send (5 to 100). Answering a decision card pays 15. A label left out of a later post stays as it was; send `null` to clear it.
-- `todos.items` upserts by `id`. Text, meta, and an included `guide` update. `done` is kept unless `force_status: true` is sent with a boolean `done`. An omitted `date` keeps the plan date and any reschedule override. An item included in the list is active again. `archived: true` hides one item. An empty `items` array archives every current to-do. Omitting `guide` leaves the previous guide, its checklist ticks, and step comments.
+- `todos.items` upserts by `id`. Text, meta, and an included `guide` update. `done` is kept unless `force_status: true` is sent with a boolean `done`. An omitted `date` keeps the plan date and any reschedule override. An item included in the list is active again. `archived: true` hides one item. An empty `items` array archives every current to-do that Augusto did not write or edit. Omitting `guide` leaves the previous guide, its checklist ticks, and step comments.
 - `guide.checklist` upserts by `id` under that task. Text updates. The tick is kept unless that checklist item sends `force_status: true` with a boolean `done`. An id left out of the array is archived. An empty array archives every sub-step. Omitting `checklist` leaves the current sub-steps.
 - `plan` replaces the whole plan. Phases and milestones upsert by id inside that replacement, so posting the same plan twice does not duplicate rows. Omitting `plan` leaves the current plan. An empty `phases` array clears it. Phase and milestone ids must be unique across the plan, because `guide.plan_ref` may point at either.
 - `study` replaces only the study blocks. `reels_rules` replaces only the Reels rules blocks. They do not clear each other. An empty `blocks` array clears that group.
 - `decisions` create or, while still `pending`, update title and detail. An answered decision is left untouched. Post a new `id` for a follow-up. Decisions are never deleted by ingest.
+
+- `pieces` upsert by `id`: finished posts, ready to copy. They show on the Roadmap under `part`, in date order. The oldest one with `post_on` today or earlier leads Today, at most one a day. Each post replaces the whole piece, so send every field. `archived: true` takes one off the Roadmap. A piece Augusto already posted is left untouched.
+- `notes` are Claude's lines in the conversation. A note id is written once; posting it again changes nothing. `about` ties it to a `todo`, a `week` shot or a `piece`.
 
 Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
 
@@ -116,13 +121,42 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
   },
   "study": { "intro": "Optional", "blocks": [] },
   "reels_rules": { "intro": "Optional", "blocks": [] },
-  "decisions": [{ "id": "dec-us-pricing-2026-11", "title": "Decide", "detail": "Optional" }]
+  "decisions": [{ "id": "dec-us-pricing-2026-11", "title": "Decide", "detail": "Optional" }],
+  "pieces": [{
+    "id": "checkpoint-08",
+    "title": "One look for everything",
+    "brand": "Optional",
+    "channel": "X",
+    "part": "The ground",
+    "post_on": "2026-12-28",
+    "note": "Optional. What to check before posting",
+    "posts": [{ "text": "The post", "media": ["checkpoint-08.png"] }, { "text": "The reply" }]
+  }],
+  "notes": [{ "id": "note-2026-12-28", "text": "What changed and why", "about": { "kind": "todo", "id": "cf-cal" } }]
 }
 ```
 
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 
 The phone does not treat `date_label` as the current day. It uses the real date in the server timezone. When `for_date` is still in the future, Today is a prep day and counts down to that date. A week shot's plan date is its `date` field when you send one, otherwise the `YYYY-MM-DD` prefix on its id. After a lost day the phone may show a later day. See [Dates and lost days](#dates-and-lost-days). Days with no item stay empty.
+
+## Pictures and videos
+
+Upload each file before the post that names it: `PUT /api/v1/media/<name>` with the bearer token, the file as the body, and its own content type (`image/png`, `image/jpeg`, `image/webp`, `video/mp4`). A missing content type is refused as a form. Names are lowercase-safe file names ending in png, jpg, jpeg, webp or mp4. The limit is `BODY_SIZE_LIMIT`, 8 MB in the image. The same name replaces the file. Files live in `media/` beside the database and are served to the signed-in phone only.
+
+## Edits win
+
+When Augusto edits a task or a post in the app, later posts of the same id leave its words alone. Read the row back first. `edited_at` is set and `text`, `meta` and the labels are the current ones. To write over an edit on purpose, because Augusto asked for it, send `replace_edit: true` on that one item. A task put away by hand also stays away until then.
+
+## Notes to Claude
+
+`GET /api/v1/notes` with `todos:read` returns what Augusto wrote, and marks it read, which the phone shows as "Read by Claude":
+
+```json
+{ "notes": [{ "id": 12, "from": "you", "about": { "kind": "todo", "id": "cf-cal", "title": "Do the thing" }, "text": "I do this by hand now.", "at": "2026-12-27T17:30:00-03:00", "read": false }] }
+```
+
+Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
 
 ## Dates and lost days
 

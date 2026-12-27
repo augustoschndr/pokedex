@@ -1,8 +1,10 @@
 import { phaseOn } from '$lib/learn/course';
 import { coachNote } from './coach';
-import { currentDecisions, currentTodos } from './content';
-import { db } from './db';
+import { awayTasks, currentDecisions, currentPlan, currentTodos } from './content';
+import { db, getMeta } from './db';
 import { learnProgress } from './learn';
+import { unreadNotes } from './notes';
+import { listPieces } from './pieces';
 import { morePage, todayPage, weekPage } from './screens';
 
 function count(table: 'journal' | 'post_log', userId: string): number {
@@ -29,9 +31,18 @@ export function tabsData(userId: string) {
 		area,
 		open: openTodos.filter((item) => item.area === area).length + (area === 'decide' ? pending.length : 0)
 	}));
+	const unread = unreadNotes(userId);
+	const pieces = listPieces(userId);
+	const roadmap = { posted: pieces.filter((p) => p.posted_day).length, total: pieces.length };
+	const { belt, trees, dragons } = progress;
+	// Missions: the parts of the plan that still have a task open.
+	const missions = (currentPlan(userId)?.phases ?? [])
+		.flatMap((p) => (p.milestones.length ? p.milestones.map((m) => ({ ...m, href: `/plan/${p.id}#plan-${m.id}` })) : [{ ...p, href: `/plan/${p.id}` }]))
+		.filter((m) => m.total > 0 && m.done < m.total)
+		.map(({ id, title, done, total, href }) => ({ id, title, done, total, href }));
 	const open = openTodos.length + pending.length;
 	return {
-		side: { open, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak },
+		side: { open, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak, belt, beltSeen: Number(getMeta(userId, 'belt_seen') || 0) },
 		today: {
 			screen: todayPage(userId),
 			coach: coachNote(userId),
@@ -41,15 +52,22 @@ export function tabsData(userId: string) {
 			xp: progress.xp,
 			todayXp: progress.todayXp,
 			days: progress.days,
+			belt,
+			trees,
+			dragons,
+			unread,
 			brands,
 			areas,
 			open
 		},
 		learn: { progress },
 		week: { ...weekPage(userId), rhythm: progress.week, phase },
-		you: { ...todos, decisions: pending },
+		you: { ...todos, decisions: pending, missions, away: awayTasks(userId) },
 		more: {
 			...morePage(userId),
+			unread,
+			roadmap,
+			belt: belt.now.name,
 			journalCount: count('journal', userId),
 			ready: progress.ready,
 			posted: count('post_log', userId)

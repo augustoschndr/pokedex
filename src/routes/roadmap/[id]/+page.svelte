@@ -1,0 +1,160 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { formatShort } from '$lib/calendar';
+	import Notes from '$lib/components/Notes.svelte';
+	import Won from '$lib/components/Won.svelte';
+	import { POST_XP } from '$lib/learn/course';
+
+	let { data } = $props();
+	const piece = $derived(data.piece);
+	const many = $derived(piece.posts.length > 1);
+	const src = (name: string) => `/api/v1/media/${name}`;
+	const isVideo = (name: string) => name.endsWith('.mp4');
+	// shortcut: counts characters; X also counts an emoji as 2 and a link as 23, copy its rule if posts start to sit on the edge.
+	const X_LIMIT = 280;
+	const size = (text: string) => [...text].length;
+
+	let editing = $state(false);
+	let drafts = $state<string[]>([]);
+	let copied = $state<number | null>(null);
+	let saved = $state<string | null>(null);
+	let error = $state('');
+	let won = $state(false);
+
+	async function copy(index: number, text: string) {
+		error = '';
+		try {
+			await navigator.clipboard.writeText(text);
+			copied = index;
+		} catch {
+			error = 'The browser blocked the copy. Press and hold the text instead.';
+		}
+	}
+
+	/** On a phone the share sheet can put it straight into Photos; anywhere else it downloads. */
+	async function save(name: string) {
+		error = '';
+		try {
+			const response = await fetch(src(name));
+			if (!response.ok) throw new Error('missing');
+			const file = new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' });
+			if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+				await navigator.share({ files: [file] });
+			} else {
+				const link = document.createElement('a');
+				link.href = URL.createObjectURL(file);
+				link.download = name;
+				link.click();
+				setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+			}
+			saved = name;
+		} catch (cause) {
+			// Closing the share sheet is not a failure.
+			if (!(cause instanceof DOMException && cause.name === 'AbortError')) error = 'Could not save that file. Try once more.';
+		}
+	}
+</script>
+
+<svelte:head><title>{piece.title} · Pokedex</title></svelte:head>
+
+<main class="piece">
+	<a class="back-btn" href="/roadmap">
+		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+		Roadmap
+	</a>
+	<h1 style="margin-top: 16px">{piece.title}</h1>
+	<div class="chips">
+		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
+		{#if piece.brand}<span class="chip">{piece.brand}</span>{/if}
+		{#if piece.channel}<span class="chip">{piece.channel}</span>{/if}
+		{#if many}<span class="chip">Thread of {piece.posts.length}</span>{/if}
+	</div>
+	{#if piece.note && !piece.posted_day}
+		<div class="card check-first"><p class="guide-title">Check before you post</p><p class="meta">{piece.note}</p></div>
+	{/if}
+	{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+	{#if editing}
+		<form
+			method="POST"
+			action="?/save"
+			use:enhance={() => async ({ update, result }) => {
+				await update({ reset: false });
+				if (result.type === 'success') editing = false;
+				else error = 'Not saved. Every post needs some text.';
+			}}
+		>
+			{#each piece.posts as _, i}
+				<label class="edit-label" for="post-{i}">{many ? `Post ${i + 1} of ${piece.posts.length}` : 'Post'}
+					{#if piece.channel === 'X'}<span class:is-over={size(drafts[i]) > X_LIMIT}>{size(drafts[i])} / {X_LIMIT}</span>{/if}
+				</label>
+				<textarea id="post-{i}" class="field edit" name="text" maxlength="4000" required bind:value={drafts[i]}></textarea>
+			{/each}
+			<div class="edit-end">
+				<button class="pill">Save changes</button>
+				<button class="text-btn" type="button" onclick={() => (editing = false)}>Cancel</button>
+			</div>
+		</form>
+	{:else}
+		<ol class="posts">
+			{#each piece.posts as post, i}
+				<li class="card">
+					{#if many}<p class="post-n">{i + 1} of {piece.posts.length}</p>{/if}
+					<p class="post-text">{post.text}</p>
+					{#each post.media as name (name)}
+						{#if isVideo(name)}
+							<video src={src(name)} controls playsinline muted loop preload="metadata"></video>
+						{:else}
+							<img src={src(name)} alt="Goes with post {i + 1}" loading="lazy" decoding="async" />
+						{/if}
+					{/each}
+					<div class="post-actions">
+						<button class="pill secondary" type="button" onclick={() => copy(i, post.text)}>{copied === i ? 'Copied' : 'Copy text'}</button>
+						{#each post.media as name (name)}
+							<button class="pill secondary" type="button" onclick={() => save(name)}>{saved === name ? 'Saved' : isVideo(name) ? 'Save video' : 'Save picture'}</button>
+						{/each}
+					</div>
+				</li>
+			{/each}
+		</ol>
+		{#if piece.posted_day}
+			<form method="POST" action="?/unpost" use:enhance><button class="text-btn">It did not go out after all</button></form>
+		{:else}
+			<form
+				class="finish"
+				method="POST"
+				action="?/posted"
+				use:enhance={() => async ({ update, result }) => {
+					await update();
+					if (result.type === 'success') won = true;
+				}}
+			>
+				<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
+				<button class="text-btn" type="button" onclick={() => { drafts = piece.posts.map((p) => p.text); editing = true; }}>Edit the text</button>
+			</form>
+		{/if}
+	{/if}
+
+	<section class="section">
+		<h2>Notes to Claude</h2>
+		<Notes notes={data.notes} about={{ kind: 'piece', id: piece.id }} placeholder="What should change here, or in the next one?" />
+	</section>
+</main>
+
+{#if won}<Won tag="+{POST_XP} XP" sub={piece.title} onclose={() => (won = false)}>Posted for <em class="serif">real</em></Won>{/if}
+
+<style>
+	.piece { max-width: 640px !important; }
+	.check-first { margin-top: 16px; }
+	.posts { list-style: none; display: grid; gap: 12px; margin-top: 24px; }
+	.post-n { margin-bottom: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.post-text { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+	img, video { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 12px; background: var(--fill); }
+	.post-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+	.finish { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 24px; }
+	.edit-label { display: flex; justify-content: space-between; margin: 24px 0 8px; font-size: 14px; font-weight: 500; }
+	.edit-label span { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.edit-label .is-over { color: var(--danger); }
+	.edit { min-height: 160px; background: var(--card); line-height: 1.5; field-sizing: content; }
+	.edit-end { display: flex; gap: 16px; margin-top: 24px; }
+</style>

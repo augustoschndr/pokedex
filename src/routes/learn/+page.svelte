@@ -2,12 +2,13 @@
 	import { COURSE, LESSONS, LETTER_ID, phaseOn, START_DAY, WEEKLY_JOURNAL } from '$lib/learn/course';
 	import { TONES } from '$lib/learn/tones';
 
+	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
 	import type { LearnProgress } from '$lib/server/learn';
 
-	let { data }: { data: { progress: LearnProgress | null } } = $props();
+	type Trail = Omit<LearnProgress, 'belt' | 'trees' | 'dragons' | 'badges'>;
+	let { data }: { data: { progress: Trail | null } } = $props();
 
-	const GOAL = 30;
-	const empty: LearnProgress = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
+	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
 	const progress = $derived(data.progress ?? empty);
 	const now = $derived(progress.today ? phaseOn(progress.today) : null);
 	const decided = (q: string) => progress.decided.some((line) => line.includes(q));

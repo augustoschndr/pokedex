@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** A flat file name with a known type: no slashes, so it can never leave the media folder. */
+export const MEDIA_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(png|jpe?g|webp|mp4)$/;
+
 const id = z
 	.string()
 	.min(1)
@@ -68,7 +71,7 @@ const blockGroupSchema = z.object({
 	blocks: z.array(studyBlockSchema).max(80)
 });
 
-const day = z
+export const daySchema = z
 	.string()
 	.regex(/^\d{4}-\d{2}-\d{2}$/)
 	.refine((value) => {
@@ -195,7 +198,7 @@ export const ingestSchema = z.object({
 				.array(
 					z.object({
 						id: id,
-						date: day.optional(),
+						date: daySchema.optional(),
 						lead: text.optional(),
 						title: text,
 						detail: text.optional(),
@@ -219,7 +222,7 @@ export const ingestSchema = z.object({
 				.array(
 					z.object({
 						id: id,
-						date: day.optional(),
+						date: daySchema.optional(),
 						text: text,
 						meta: text.optional(),
 						area: z.enum(['decide', 'create', 'do']).nullable().optional(),
@@ -229,11 +232,42 @@ export const ingestSchema = z.object({
 						done: z.boolean().optional(),
 						force_status: z.boolean().optional(),
 						archived: z.boolean().optional(),
+						replace_edit: z.boolean().optional(),
 						guide: guideSchema.optional()
 					})
 				)
 				.max(200)
 		})
+		.optional(),
+	pieces: z
+		.array(
+			z.object({
+				id: id,
+				title: z.string().min(1).max(200),
+				brand: z.string().min(1).max(40).optional(),
+				channel: z.string().min(1).max(40).optional(),
+				part: z.string().min(1).max(80).optional(),
+				post_on: daySchema.optional(),
+				note: text.optional(),
+				posts: z
+					.array(z.object({ text: z.string().min(1).max(4000), media: z.array(z.string().regex(MEDIA_NAME)).max(4).default([]) }))
+					.min(1)
+					.max(25),
+				archived: z.boolean().optional(),
+				replace_edit: z.boolean().optional()
+			})
+		)
+		.max(200)
+		.optional(),
+	notes: z
+		.array(
+			z.object({
+				id: id,
+				text: z.string().trim().min(1).max(4000),
+				about: z.object({ kind: z.enum(['todo', 'week', 'piece']), id: id }).optional()
+			})
+		)
+		.max(50)
 		.optional(),
 	plan: planSchema.optional(),
 	study: blockGroupSchema.optional(),

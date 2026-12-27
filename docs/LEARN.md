@@ -60,7 +60,21 @@ Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make afte
 
 ## Coach and the five tabs
 
-Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
+Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the Roadmap post due today, else the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
+
+## Belts, trees, dragons and achievements
+
+XP leads somewhere now. All of it is counted from what is already stored (`src/lib/learn/belt.ts`), so nothing can drift, and none of it is ever taken back.
+
+- **Belts**: a belt needs XP *and* posts out, so study alone never earns one. White to black, then a dan every 4,000 XP and 50 posts. A new belt gets one full-screen moment, once (`belt_seen`).
+- **Trees**: one for each day with 30 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
+- **Achievements**: eight, three levels each, like GitHub's. They count things done, never time in the app.
+
+## Roadmap, Claude and tasks
+
+- **Roadmap** (`/roadmap`, table `piece`): posts Claude wrote from finished work, with picture or video, copy and save buttons. "I posted it" pays +50 XP, counts in the week and lands in Posted.
+- **Claude** (`/talk`, table `note`): notes both ways, on their own or attached to a task or a post. Not a live chat: Claude reads on its next update.
+- **Tasks** can be edited, added and put away ("No longer true"). Milestones in the plan show as **Missions** with their progress.
 
 ## Default UI
 

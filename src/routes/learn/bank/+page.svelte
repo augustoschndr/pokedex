@@ -1,25 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Won from '$lib/components/Won.svelte';
 	import { NEXT_STEPS, POST_XP, SPOKEN } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
 	let { data } = $props();
 	let copied = $state<string | null>(null);
 
-	// Posting for real is the win the whole game points at, so it gets the one big moment.
 	let won = $state<string | null>(null);
-	let wonTimer: ReturnType<typeof setTimeout>;
-	const bits = Array.from({ length: 16 }, (_, i) => ({
-		x: Math.round(Math.cos((i / 16) * Math.PI * 2) * (90 + (i % 3) * 34)),
-		y: Math.round(Math.sin((i / 16) * Math.PI * 2) * (90 + (i % 3) * 34)) - 40,
-		r: (i * 47) % 360,
-		c: ['var(--accent)', 'var(--story)', 'var(--ink)'][i % 3]
-	}));
-	function celebrate(title: string) {
-		won = title;
-		clearTimeout(wonTimer);
-		wonTimer = setTimeout(() => (won = null), 2600);
-	}
 
 	const day = (iso: string) =>
 		new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -44,7 +32,12 @@
 		Back
 	</a>
 	<h1 style="margin-top: 16px">Bank <span class="soft">written and waiting to go out</span></h1>
-	{#if data.pieces.length === 0}
+	{#if data.due}
+		<a class="row due" href="/roadmap/{data.due.id}"><div class="row-main"><p class="row-title">{data.due.title}</p><p class="row-sub">From the Roadmap, ready to post today</p></div><span class="row-end is-hot">Open</span></a>
+	{/if}
+	{#if data.pieces.length === 0 && data.due}
+		<p class="lede" style="margin-top: 24px">Pieces you write in Learn land here too.</p>
+	{:else if data.pieces.length === 0}
 		<p class="lede" style="margin-top: 12px">Nothing waiting. Run any format on the trail again and the new piece lands here.</p>
 	{:else}
 		<p class="lede" style="margin-top: 12px">Everything you wrote, assembled. Post it for real, then mark it here: +{POST_XP} XP, the biggest win in the game.</p>
@@ -69,7 +62,7 @@
 							action="?/posted"
 							use:enhance={() => async ({ update, result }) => {
 								await update();
-								if (result.type === 'success') celebrate(piece.title);
+								if (result.type === 'success') won = piece.title;
 							}}
 						>
 							<input type="hidden" name="id" value={piece.id} />
@@ -95,21 +88,7 @@
 	{/if}
 </main>
 
-{#if won}
-	<button class="won" onclick={() => (won = null)} aria-label="Close">
-		<span class="won-card" role="status">
-			<span class="burst" aria-hidden="true">
-				{#each bits as bit}<i style:--x="{bit.x}px" style:--y="{bit.y}px" style:--r="{bit.r}deg" style:background={bit.c}></i>{/each}
-			</span>
-			<span class="seal" aria-hidden="true">
-				<svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="m5.5 12.5 4 4 9-9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-			</span>
-			<span class="tag">+{POST_XP} XP</span>
-			<span class="won-title title-light">Posted for <em class="serif">real</em></span>
-			<span class="small muted">{won}</span>
-		</span>
-	</button>
-{/if}
+{#if won}<Won tag="+{POST_XP} XP" sub={won} onclose={() => (won = null)}>Posted for <em class="serif">real</em></Won>{/if}
 
 <style>
 	.bank-text {
@@ -122,6 +101,7 @@
 		max-height: 220px;
 		overflow-y: auto;
 	}
+	.due { margin-top: 16px; border-top: 1px solid var(--line); }
 	.bank-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 	.next-tag { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
 	.next { margin-top: 8px; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--ink-soft); }
@@ -132,38 +112,5 @@
 	.log summary::-webkit-details-marker { display: none; }
 	.log .bank-text { margin: 0 0 16px; max-height: none; }
 	.posted-btn { margin-top: 16px; }
-	.won {
-		position: fixed;
-		inset: 0;
-		z-index: 60;
-		display: grid;
-		place-items: center;
-		border: 0;
-		background: color-mix(in srgb, var(--bg) 96%, transparent);
-		animation: fade 200ms var(--ease) both;
-	}
-	.won-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px; text-align: center; }
-	.won-title { font-size: 40px; line-height: 1; }
-	.seal {
-		display: grid;
-		place-items: center;
-		width: 76px;
-		height: 76px;
-		margin-bottom: 14px;
-		border-radius: 50%;
-		background: var(--accent);
-		color: #fff;
-		animation: pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-	}
-	.seal svg { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 320ms 260ms var(--ease) forwards; }
-	.burst { position: absolute; top: 62px; left: 50%; }
-	.burst i { position: absolute; width: 8px; height: 14px; border-radius: 2px; opacity: 0; animation: fly 900ms 120ms var(--ease) both; }
-	@keyframes fly {
-		from { opacity: 1; transform: translate(0, 0) rotate(0); }
-		to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
-	}
-	@keyframes pop { from { opacity: 0; transform: scale(0.5); } }
-	@keyframes draw { to { stroke-dashoffset: 0; } }
-	@keyframes fade { from { opacity: 0; } }
 	.bank-actions .chip { text-decoration: none; border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; }
 </style>

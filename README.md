@@ -4,7 +4,7 @@ Augusto's pocket assistant. An installable iPhone PWA for the CEO Operating Plan
 
 v2 adds **Learn**, a Duolingo-style game where each quest copies a big creator's move and ends with one real post for Escape Television or untitledfolderr.co. See [docs/LEARN.md](docs/LEARN.md).
 
-BALTHA posts content. Augusto reads it on his phone, ticks physical to-dos, and answers decisions. The phone cannot edit briefs. There is no analytics, no third-party push service, and no font or script loaded from a CDN at runtime.
+BALTHA posts content. Augusto reads it on his phone, ticks physical to-dos, and answers decisions. Tasks and posts can be edited on the phone, and an edit wins over a later brief. There is no analytics, no third-party push service, and no font or script loaded from a CDN at runtime.
 
 Designed first for an iPhone SE (2nd generation): 375×667 CSS pixels, home button, Touch ID. Safe-area insets are still honored for notched phones. Sign-in is a passkey. The copy says Touch ID, which is the sensor on that phone.
 

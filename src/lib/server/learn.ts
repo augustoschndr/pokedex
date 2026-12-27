@@ -1,7 +1,9 @@
 import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
 import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
+import { badgesFor, beltFor, dragonsOf, longestStreak, treesOf, type BeltView } from '$lib/learn/belt';
 import { db } from './db';
 import { timeZone } from './env';
+import { duePiece } from './pieces';
 import { nowIso, nowMs } from './time';
 
 export type LearnProgress = {
@@ -18,6 +20,10 @@ export type LearnProgress = {
 	/** Journal lines that record a decision, so the trail can tick them off. */
 	decided: string[];
 	next: string | null;
+	belt: BeltView;
+	trees: number;
+	dragons: number;
+	badges: ReturnType<typeof badgesFor>;
 };
 
 const MAX_TEXT = 4000;
@@ -64,10 +70,26 @@ export function learnProgress(userId: string): LearnProgress {
 	];
 	// Only quests that still exist, so a renamed quest never leaves a count that can't reach zero.
 	const ids = [...new Set(done.map((r) => r.lesson_id))].filter((id) => findLesson(id));
+	const xp = rows.reduce((sum, r) => sum + r.xp, 0);
+	const letters = posts.filter((r) => r.lesson_id === LETTER_ID).map((r) => r.day);
+	const social = posts.filter((r) => r.lesson_id !== LETTER_ID).map((r) => r.day);
 	return {
 		done: ids,
-		ready: readyIds(userId, ids).length,
-		xp: rows.reduce((sum, r) => sum + r.xp, 0),
+		ready: readyIds(userId, ids).length + (duePiece(userId) ? 1 : 0),
+		xp,
+		belt: beltFor(xp, posts.length),
+		trees: treesOf(rows),
+		dragons: dragonsOf(social, letters, journalDays),
+		badges: badgesFor({
+			posts: posts.length,
+			letters: letters.length,
+			journal: journalDays.length,
+			crumbs: journal.filter((j) => j.crumb_day).length,
+			tasks: tasks.length,
+			decisions: answers.length,
+			quests: ids.length,
+			best: longestStreak(rows.map((r) => r.day))
+		}),
 		streak: streak(
 			rows.map((r) => r.day),
 			now
@@ -125,9 +147,13 @@ export function contentBank(userId: string) {
 /** Everything you published, newest first. */
 export function postLog(userId: string) {
 	const rows = db()
-		.prepare('SELECT id, lesson_id, text, day FROM post_log WHERE user_id = ? ORDER BY id DESC LIMIT 200')
-		.all(userId) as { id: number; lesson_id: string; text: string; day: string }[];
-	return rows.map((r) => ({ ...r, title: findLesson(r.lesson_id)?.lesson.title ?? 'Post' }));
+		.prepare(
+			`SELECT l.id, l.lesson_id, l.text, l.day, p.title AS piece FROM post_log l
+			 LEFT JOIN piece p ON p.user_id = l.user_id AND l.lesson_id = 'piece:' || p.id
+			 WHERE l.user_id = ? ORDER BY l.id DESC LIMIT 200`
+		)
+		.all(userId) as { id: number; lesson_id: string; text: string; day: string; piece: string | null }[];
+	return rows.map((r) => ({ ...r, title: r.piece ?? findLesson(r.lesson_id)?.lesson.title ?? 'Post' }));
 }
 
 /** Saves one written part as soon as you tap Save, so closing a quest midway keeps it. */

@@ -7,6 +7,8 @@ import type { Guide, GuideStep } from '$lib/types';
 import type { Diagram, StudyBlock } from '$lib/types';
 import { randomId } from './crypto';
 import { db, getMeta } from './db';
+import { deleteMedia } from './media';
+import { addNote, listNotes, type NoteView } from './notes';
 import { timeZone } from './env';
 import { formatInZone, nowIso, nowMs } from './time';
 
@@ -61,6 +63,8 @@ export type DecisionView = {
 	answered_at: string | null;
 	option: string | null;
 };
+
+const areaOf = (area: string | null): TaskArea => (area === 'decide' || area === 'create' ? area : 'do');
 
 function parseJson<T>(value: string | null, fallback: T): T {
 	if (!value) return fallback;
@@ -124,6 +128,9 @@ export type TaskView = {
 		frame: string | null;
 	} | null;
 	back: string;
+	/** Only a to-do can be changed in the app; a shot belongs to its brief. */
+	edit: { area: TaskArea; brand: string | null; channel: string | null; date: string | null } | null;
+	notes: NoteView[];
 };
 
 type PlanHit = NonNullable<TaskView['plan']>;
@@ -192,7 +199,7 @@ export function getTask(userId: string, kind: 'todo' | 'week', id: string): Task
 	if (kind === 'todo') {
 		const row = db()
 			.prepare(
-				`SELECT id, text, meta, done, guide_json, base_date, scheduled_on
+				`SELECT id, text, meta, done, guide_json, base_date, scheduled_on, area, brand, channel
          FROM todo WHERE user_id = ? AND id = ? AND archived = 0`
 			)
 			.get(userId, id) as
@@ -204,6 +211,9 @@ export function getTask(userId: string, kind: 'todo' | 'week', id: string): Task
 					guide_json: string | null;
 					base_date: string | null;
 					scheduled_on: string | null;
+					area: string | null;
+					brand: string | null;
+					channel: string | null;
 			  }
 			| undefined;
 		if (!row) return null;
@@ -222,7 +232,9 @@ export function getTask(userId: string, kind: 'todo' | 'week', id: string): Task
 			checklist: checklistFor(userId, 'todo', row.id),
 			stepNotes: notesFor(userId, 'todo', row.id),
 			plan: planLabel(userId, guide?.plan_ref),
-			back: '/you'
+			back: '/you',
+			edit: { area: areaOf(row.area), brand: row.brand, channel: row.channel, date },
+			notes: listNotes(userId, { kind: 'todo', id: row.id })
 		};
 	}
 	const row = db()
@@ -261,7 +273,9 @@ export function getTask(userId: string, kind: 'todo' | 'week', id: string): Task
 		checklist: checklistFor(userId, 'week', row.ingest_id),
 		stepNotes: notesFor(userId, 'week', row.ingest_id),
 		plan: planLabel(userId, guide?.plan_ref),
-		back: '/week'
+		back: '/week',
+		edit: null,
+		notes: listNotes(userId, { kind: 'week', id: row.ingest_id })
 	};
 }
 
@@ -398,6 +412,14 @@ export type TickRecord = {
 	epoch: number | null;
 	date?: string | null;
 	steps?: StepCommentRecord[];
+	/** To-dos only: what the task says now, and when it was last changed in the app. */
+	text?: string;
+	meta?: string | null;
+	area?: string | null;
+	brand?: string | null;
+	channel?: string | null;
+	edited_at?: string | null;
+	archived?: boolean;
 };
 
 type CommentHit = StepCommentRecord & { ms: number };
@@ -440,21 +462,52 @@ function withSteps(record: TickRecord, comments: Map<string, CommentHit[]>): Tic
 	};
 }
 
+type TodoTickRow = {
+	id: string;
+	done: number;
+	done_at: string | null;
+	status_epoch: number | null;
+	base_date: string | null;
+	scheduled_on: string | null;
+	text: string;
+	meta: string | null;
+	area: string | null;
+	brand: string | null;
+	channel: string | null;
+	edited_epoch: number | null;
+	archived: number;
+};
+
+const TODO_TICK = `SELECT id, done, done_at, status_epoch, base_date, scheduled_on, text, meta, area, brand, channel, edited_epoch, archived FROM todo`;
+
+function todoTick(row: TodoTickRow): TickRecord {
+	return {
+		id: row.id,
+		parent_id: null,
+		parent_kind: null,
+		kind: 'todo',
+		done: row.done === 1,
+		done_at: presentDoneAt(row.done_at),
+		epoch: row.status_epoch,
+		date: effectiveDate(row.base_date, row.scheduled_on, row.id),
+		text: row.text,
+		meta: row.meta,
+		area: row.area,
+		brand: row.brand,
+		channel: row.channel,
+		edited_at: row.edited_epoch ? formatInZone(row.edited_epoch, timeZone()) : null,
+		archived: row.archived === 1
+	};
+}
+
 export function listTicks(userId: string, sinceMs: number | null): TickRecord[] {
 	const todos = db()
 		.prepare(
-			`SELECT id, done, done_at, status_epoch, base_date, scheduled_on FROM todo
-       WHERE user_id = ? AND archived = 0 AND (? IS NULL OR status_epoch >= ?)
+			`${TODO_TICK} WHERE user_id = ? AND (archived = 0 OR edited_epoch IS NOT NULL)
+       AND (? IS NULL OR status_epoch >= ? OR edited_epoch >= ?)
        ORDER BY status_epoch ASC, id ASC`
 		)
-		.all(userId, sinceMs, sinceMs) as {
-		id: string;
-		done: number;
-		done_at: string | null;
-		status_epoch: number | null;
-		base_date: string | null;
-		scheduled_on: string | null;
-	}[];
+		.all(userId, sinceMs, sinceMs, sinceMs) as TodoTickRow[];
 	const week = db()
 		.prepare(
 			`SELECT ingest_id, done, done_at, status_epoch, base_date, scheduled_on FROM week_item
@@ -486,16 +539,7 @@ export function listTicks(userId: string, sinceMs: number | null): TickRecord[] 
 	const openChecks = checks.filter((row) => parentIsOpen(userId, row.parent_kind, row.parent_id));
 	const comments = commentMap(userId);
 	const records: TickRecord[] = [
-		...todos.map((row) => ({
-			id: row.id,
-			parent_id: null,
-			parent_kind: null,
-			kind: 'todo' as const,
-			done: row.done === 1,
-			done_at: presentDoneAt(row.done_at),
-			epoch: row.status_epoch,
-			date: effectiveDate(row.base_date, row.scheduled_on, row.id)
-		})),
+		...todos.map(todoTick),
 		...week.map((row) => ({
 			id: row.ingest_id,
 			parent_id: null,
@@ -534,32 +578,8 @@ export function listTicks(userId: string, sinceMs: number | null): TickRecord[] 
 
 function parentTick(userId: string, kind: 'todo' | 'week', id: string): TickRecord | null {
 	if (kind === 'todo') {
-		const row = db()
-			.prepare(
-				`SELECT id, done, done_at, status_epoch, base_date, scheduled_on
-         FROM todo WHERE user_id = ? AND id = ? AND archived = 0`
-			)
-			.get(userId, id) as
-			| {
-					id: string;
-					done: number;
-					done_at: string | null;
-					status_epoch: number | null;
-					base_date: string | null;
-					scheduled_on: string | null;
-			  }
-			| undefined;
-		if (!row) return null;
-		return {
-			id: row.id,
-			parent_id: null,
-			parent_kind: null,
-			kind: 'todo',
-			done: row.done === 1,
-			done_at: presentDoneAt(row.done_at),
-			epoch: row.status_epoch,
-			date: effectiveDate(row.base_date, row.scheduled_on, row.id)
-		};
+		const row = db().prepare(`${TODO_TICK} WHERE user_id = ? AND id = ? AND archived = 0`).get(userId, id) as TodoTickRow | undefined;
+		return row ? todoTick(row) : null;
 	}
 	const row = db()
 		.prepare(
@@ -689,7 +709,7 @@ export function currentTodos(userId: string): { intro: string; items: TodoView[]
 				id: row.id,
 				text: row.text,
 				meta: row.meta,
-				area: row.area === 'decide' || row.area === 'create' ? row.area : 'do',
+				area: areaOf(row.area),
 				brand: row.brand,
 				channel: row.channel,
 				xp: taskXp(row.area, row.xp),
@@ -963,6 +983,84 @@ export function toggleTodo(userId: string, id: string): Pick<TodoView, 'id' | 't
 	return { id: row.id, text: row.text, meta: row.meta, done: done === 1, done_at: doneAt };
 }
 
+export type TaskEdit = {
+	text: string;
+	meta: string | null;
+	area: TaskArea;
+	brand: string | null;
+	channel: string | null;
+	date: string | null;
+	/** Step titles in order. A title that stays keeps its detail and your comment. */
+	steps: string[];
+};
+
+/** Your words, marked as yours so a later brief does not write over them. No id makes a new task at the top of the list. */
+export function saveTask(userId: string, id: string | null, edit: TaskEdit): string | null {
+	return db().transaction(() => {
+		const now = nowIso();
+		const epoch = nowMs();
+		const task = id ? getTask(userId, 'todo', id) : null;
+		if (id && !task) return null;
+		const taskId = id ?? `own-${randomId()}`;
+		if (!id) {
+			db()
+				.prepare(
+					`INSERT INTO todo (user_id, id, sort_order, text, status_epoch, updated_at)
+           VALUES (?, ?, (SELECT COALESCE(MIN(sort_order), 0) - 1 FROM todo WHERE user_id = ?), ?, ?, ?)`
+				)
+				.run(userId, taskId, userId, edit.text, epoch, now);
+		}
+		const before = task?.guide?.steps ?? [];
+		const taken = new Set<number>();
+		const from = edit.steps.map((title) => {
+			const index = before.findIndex((step, i) => !taken.has(i) && step.title === title);
+			if (index >= 0) taken.add(index);
+			return index;
+		});
+		const steps = edit.steps.map((title, i) => (from[i] >= 0 ? before[from[i]] : { title }));
+		if (edit.steps.length !== before.length || from.some((index, i) => index !== i)) {
+			// Comments are stored by step position, so they move with their step. One whose step is gone becomes a note.
+			const comments = notesFor(userId, 'todo', taskId);
+			db().prepare("DELETE FROM step_comment WHERE user_id = ? AND parent_kind = 'todo' AND parent_id = ?").run(userId, taskId);
+			for (const { index, text } of comments) {
+				const to = from.indexOf(index);
+				if (to < 0) addNote(userId, 'you', `On the step “${before[index]?.title ?? index + 1}”: ${text}`, { kind: 'todo', id: taskId });
+				else
+					db()
+						.prepare("INSERT INTO step_comment (user_id, parent_kind, parent_id, step_index, text, updated_at) VALUES (?, 'todo', ?, ?, ?, ?)")
+						.run(userId, taskId, to, text, now);
+			}
+		}
+		const guide = task?.guide || steps.length ? JSON.stringify({ ...task?.guide, steps }) : null;
+		// The same day keeps the plan date, so a task that slid still says where it came from.
+		const moved = !task || task.edit?.date !== edit.date;
+		db()
+			.prepare(
+				`UPDATE todo SET text = ?, meta = ?, area = ?, brand = ?, channel = ?, guide_json = ?, edited_epoch = ?, updated_at = ?,
+           base_date = CASE WHEN ? THEN ? ELSE base_date END, scheduled_on = CASE WHEN ? THEN NULL ELSE scheduled_on END
+         WHERE user_id = ? AND id = ?`
+			)
+			.run(edit.text, edit.meta, edit.area, edit.brand, edit.channel, guide, epoch, now, moved ? 1 : 0, edit.date, moved ? 1 : 0, userId, taskId);
+		return taskId;
+	})();
+}
+
+/** Off the list without being done, or back on it. */
+export function putAwayTask(userId: string, id: string, away: boolean): boolean {
+	return (
+		db()
+			.prepare('UPDATE todo SET archived = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?')
+			.run(away ? 1 : 0, nowMs(), nowIso(), userId, id).changes > 0
+	);
+}
+
+/** What you put away yourself, newest first. Tasks a brief archived are not listed. */
+export function awayTasks(userId: string): { id: string; text: string }[] {
+	return db()
+		.prepare('SELECT id, text FROM todo WHERE user_id = ? AND archived = 1 AND edited_epoch IS NOT NULL ORDER BY edited_epoch DESC LIMIT 50')
+		.all(userId) as { id: string; text: string }[];
+}
+
 export function toggleWeek(userId: string, id: string): { id: string; done: boolean; done_at: string | null } | null {
 	const row = db()
 		.prepare(
@@ -1172,6 +1270,8 @@ export function exportAll(userId: string): Record<string, unknown> {
 	const drafts = db().prepare('SELECT * FROM lesson_draft WHERE user_id = ? ORDER BY lesson_id, slot').all(userId);
 	const posted = db().prepare('SELECT * FROM post_log WHERE user_id = ? ORDER BY posted_at').all(userId);
 	const journal = db().prepare('SELECT * FROM journal WHERE user_id = ? ORDER BY created_at').all(userId);
+	const pieces = db().prepare('SELECT * FROM piece WHERE user_id = ? ORDER BY post_on, sort_order').all(userId);
+	const notes = db().prepare('SELECT * FROM note WHERE user_id = ? ORDER BY id').all(userId);
 	const coachSent = db().prepare('SELECT day, slot FROM coach_sent WHERE user_id = ? ORDER BY day').all(userId);
 	return {
 		app: 'pokedex',
@@ -1194,6 +1294,8 @@ export function exportAll(userId: string): Record<string, unknown> {
 		lesson_drafts: drafts,
 		posts: posted,
 		journal,
+		pieces,
+		notes,
 		coach_sent: coachSent
 	};
 }
@@ -1206,6 +1308,8 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'post_log',
 			'journal',
 			'coach_sent',
+			'piece',
+			'note',
 			'step_comment',
 			'decision_event',
 			'decision',
@@ -1234,4 +1338,5 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 		}
 	});
 	tx();
+	deleteMedia();
 }

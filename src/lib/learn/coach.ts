@@ -18,6 +18,8 @@ export type CoachInput = {
 	today: string;
 	/** A task the brief put on today, still open. */
 	focus: { title: string; prep: string | null; href: string; /** Days it has slid past its first date. */ waited: number } | null;
+	/** The piece whose day has come. It is written and takes two minutes, so it goes before the task. */
+	due: { title: string; where: string; href: string } | null;
 	/** Pieces written and waiting to be posted, oldest first. */
 	ready: { id: string; title: string; where: string }[];
 	next: string | null;
@@ -56,6 +58,16 @@ function tail(input: CoachInput): string {
 
 /** The one thing to do now and how to get ready for it. The morning push and the Today screen both read this. */
 export function morningNote(input: CoachInput): CoachNote {
+	if (input.due) {
+		const after = input.focus ? `Then: ${input.focus.title}.` : null;
+		return {
+			lead: 'Post today',
+			title: input.due.title,
+			body: [`${input.due.where}. It is written, so copy it and send it.`, after, tail(input)].filter(Boolean).join(' '),
+			url: input.due.href,
+			cta: 'Open the post'
+		};
+	}
 	if (input.focus) {
 		return {
 			lead: 'Today',
