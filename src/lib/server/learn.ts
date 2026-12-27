@@ -6,7 +6,7 @@ import { timeZone } from './env';
 import { checkpointXp } from './checkpoints';
 import { duePiece } from './pieces';
 import { nowIso, nowMs } from './time';
-import { bestCount, bigGoalFor, type BigGoalView } from '$lib/learn/belt';
+import { bestCount, bigGoalFor, BLACK, type BigGoalView } from '$lib/learn/belt';
 import { getMeta, setMeta } from './db';
 
 export type LearnProgress = {
@@ -47,7 +47,16 @@ function followerDays(userId: string): Record<string, number> {
 }
 
 export function saveFollowers(userId: string, count: number): void {
-	setMeta(userId, 'followers', JSON.stringify({ ...followerDays(userId), [today()]: count }), '');
+	const days = followerDays(userId);
+	setMeta(userId, 'followers', JSON.stringify({ ...days, [today()]: count }), '');
+	if (count < (days[today()] ?? 0)) recountBlack(userId);
+}
+
+/** After a wrong count is fixed. Only black and above lean on followers, so only those are counted again. */
+function recountBlack(userId: string): void {
+	if (Number(getMeta(userId, 'belt_seen') || 0) < BLACK) return;
+	setMeta(userId, 'belt_seen', String(BLACK - 1), '');
+	setMeta(userId, 'belt_seen', String(learnProgress(userId).belt.now.rank), '');
 }
 
 /** A slip found on a later day: drops every count above the newest one, so a wrong best does not stand forever. */
@@ -55,6 +64,7 @@ export function dropHigherCounts(userId: string): void {
 	const days = Object.entries(followerDays(userId)).sort();
 	const newest = days.at(-1)?.[1] ?? 0;
 	setMeta(userId, 'followers', JSON.stringify(Object.fromEntries(days.filter(([, count]) => count <= newest))), '');
+	recountBlack(userId);
 }
 
 type JournalRow = { id: number; day: string; text: string; crumb_day: string | null };
@@ -106,7 +116,7 @@ export function learnProgress(userId: string): LearnProgress {
 		done: ids,
 		ready: readyIds(userId, ids).length + (duePiece(userId) ? 1 : 0),
 		xp,
-		belt: beltFor(xp, posts.length, bestCount(counts)),
+		belt: beltFor(xp, posts.length, bestCount(counts), Number(getMeta(userId, 'belt_seen') || 0)),
 		bigGoal: bigGoalFor(bestCount(counts)),
 		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,
 		trees: treesOf(rows),

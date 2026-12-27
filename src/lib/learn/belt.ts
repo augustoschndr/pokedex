@@ -2,37 +2,47 @@ import { addDays, startOfWeek } from '../calendar.ts';
 import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from './course.ts';
 
 /** XP that makes a day count. One tree. */
-export const DAY_GOAL = 30;
+export const DAY_GOAL = 27;
+
+/**
+ * One step of the ladder: 9 posts and the XP that comes with them. Belt 1 asks for one step, belt 2 for two more,
+ * belt 3 for three more, so every belt is longer than the last by the same amount.
+ */
+export const STEP = { posts: 9, xp: 540 } as const;
+
+/** Each belt also teaches one martial art, worn as its badge. */
+export type Art = { name: string; from: string; emoji: string; lesson: string };
 
 /** Karate's order. A belt asks for XP and for posts that really went out, so studying alone never earns one. */
-export const BELTS = [
-	{ name: 'White', xp: 0, posts: 0, color: '#f4f1ea' },
-	{ name: 'Yellow', xp: 300, posts: 3, color: '#e9bd3a' },
-	{ name: 'Orange', xp: 900, posts: 10, color: '#dd7a2e' },
-	{ name: 'Green', xp: 2000, posts: 25, color: '#3f8a5a' },
-	{ name: 'Blue', xp: 3600, posts: 45, color: '#2443c9' },
-	{ name: 'Purple', xp: 5800, posts: 70, color: '#6b45a8' },
-	{ name: 'Brown', xp: 8600, posts: 100, color: '#7a4a2b' },
-	{ name: 'Black', xp: 12000, posts: 150, color: '#1b1917' }
-] as const;
+export const BELTS: { name: string; color: string; art?: Art }[] = [
+	{ name: 'White', color: '#f4f1ea' },
+	{ name: 'Yellow', color: '#e9bd3a', art: { name: 'Oil wrestling', from: 'Turkey', emoji: '🤼', lesson: 'Nothing is easy to hold. Grip it again.' } },
+	{ name: 'Orange', color: '#dd7a2e', art: { name: 'Tahtib', from: 'Egypt', emoji: '🥁', lesson: 'It is done to music, with people watching.' } },
+	{ name: 'Green', color: '#3f8a5a', art: { name: 'Backhold', from: 'Scotland', emoji: '🫂', lesson: 'Let go first and you lose. Keep the rhythm.' } },
+	{ name: 'Blue', color: '#2443c9', art: { name: 'Vovinam', from: 'Vietnam', emoji: '🦵', lesson: 'Known for flying scissor takedowns. Take the leap.' } },
+	{ name: 'Purple', color: '#6b45a8', art: { name: 'Muay Thai', from: 'Thailand', emoji: '🥊', lesson: 'Eight ways to strike. Use every channel.' } },
+	{ name: 'Brown', color: '#7a4a2b', art: { name: 'Silat', from: 'Malaysia', emoji: '🐅', lesson: 'Work up close. Talk to people one by one.' } },
+	{ name: 'Black', color: '#1b1917', art: { name: 'Capoeira', from: 'Brazil', emoji: '🤸', lesson: 'Fight, dance and music at once. Your own style.' } }
+];
 export const BLACK = BELTS.length - 1;
 
-/** The big goals, in followers over all accounts. Black asks for the first, each dan for the next. The coloured belts never ask: you can't control followers, only the work. */
-export const BIG_GOALS = [9_000, 45_000, 135_000, 400_000, 1_000_000];
+/** The big goals, in followers over all accounts: multiples of 9, each about three times the last. Black asks for the first, each dan for the next. The coloured belts never ask: you can't control followers, only the work. */
+export const BIG_GOALS = [9_000, 27_000, 90_000, 297_000, 999_000];
 
 export type Belt = { rank: number; name: string; xp: number; posts: number; followers: number; color: string; /** Gold bars on the black belt. */ dan: number };
 
 const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
-/** After black the ladder goes on: another dan every 4,000 XP and 50 posts, at the next big goal. */
+/** After black the ladder goes on the same way: each dan is a step longer and asks for the next big goal. */
 export function beltOf(rank: number): Belt {
 	const base = BELTS[Math.min(rank, BLACK)];
 	const over = Math.max(0, rank - BLACK);
+	const steps = (rank * (rank + 1)) / 2;
 	return {
 		rank,
 		name: over ? `Black belt, ${nth(over + 1)} dan` : `${base.name} belt`,
-		xp: base.xp + over * 4000,
-		posts: base.posts + over * 50,
+		xp: steps * STEP.xp,
+		posts: steps * STEP.posts,
 		followers: rank < BLACK ? 0 : BIG_GOALS[Math.min(over, BIG_GOALS.length - 1)],
 		color: base.color,
 		dan: rank < BLACK ? 0 : over + 1
@@ -41,8 +51,9 @@ export function beltOf(rank: number): Belt {
 
 export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; followersLeft: number; xpPart: number; postsPart: number };
 
-export function beltFor(xp: number, posts: number, followers = 0): BeltView {
-	let rank = 0;
+/** `kept` is the highest belt already shown, so a change to the ladder never takes one back. */
+export function beltFor(xp: number, posts: number, followers = 0, kept = 0): BeltView {
+	let rank = kept;
 	const earned = (b: Belt) => xp >= b.xp && posts >= b.posts && followers >= b.followers;
 	while (earned(beltOf(rank + 1))) rank++;
 	const now = beltOf(rank);

@@ -68,17 +68,23 @@
 			</section>
 
 			<section class="section">
-				<h2>The way to black</h2>
+				<h2>Belts and badges</h2>
+				<p class="meta" style="margin-top: 8px">Trees are for days, dragons for weeks, belts for months. Each belt is a longer climb than the last and teaches a different martial art, which is its badge.</p>
 				<ol class="rows">
 					{#each BELTS as step, i (step.name)}
-						<li class="row" class:is-ahead={i > belt.now.rank}>
-							<BeltArt color={step.color} dan={i === BELTS.length - 1 ? 1 : 0} width={56} />
-							<div class="row-main"><p class="row-title">{step.name}</p><p class="row-sub">{step.xp ? `${n(step.xp)} XP and ${step.posts} posts${i === BLACK ? `, and ${n(BIG_GOALS[0])} followers` : ''}` : 'Where everyone starts'}</p></div>
-							<span class="row-end" class:is-hot={i === belt.now.rank}>{i === belt.now.rank ? 'You are here' : i < belt.now.rank ? 'Earned' : ''}</span>
+						{@const need = beltOf(i)}
+						<li class="row" class:is-ahead={i > belt.now.rank} aria-current={i === belt.now.rank ? 'step' : undefined}>
+							<BeltArt color={step.color} dan={i === BLACK ? 1 : 0} width={56} />
+							<div class="row-main">
+								<p class="row-title">{step.name}{#if i === belt.now.rank}<span class="here">You are here</span>{/if}</p>
+								<p class="row-sub">{i ? `${n(need.xp)} XP and ${need.posts} posts${need.followers ? `, and ${n(need.followers)} followers` : ''}` : 'Where everyone starts'}</p>
+								{#if step.art}<p class="lesson">{step.art.name}, {step.art.from}<span>{step.art.lesson}</span></p>{/if}
+							</div>
+							{#if step.art}<span class="disc small-disc" class:is-won={i <= belt.now.rank} style:--ring={step.color} aria-hidden="true">{step.art.emoji}</span><span class="visually-hidden">{i <= belt.now.rank ? 'Badge earned' : 'Badge not earned yet'}</span>{/if}
 						</li>
 					{/each}
 				</ol>
-				<p class="meta" style="margin-top: 12px">After black come the dans, one every 4,000 XP and 50 posts, at the next big goal. A belt is never taken back for a quiet week.</p>
+				<p class="meta" style="margin-top: 12px">After black come the dans, each a longer climb and the next big goal. A belt is never taken back for a quiet week.</p>
 			</section>
 		</div>
 
@@ -137,6 +143,9 @@
 	.ask-bar i { display: block; height: 100%; border-radius: 99px; background: #a9c5f0; }
 	:global([data-theme="dark"]) .ask-bar i { background: #2443c9; }
 	.row.is-ahead .row-main { opacity: 0.7; }
+	.here { margin-left: 8px; font-size: 13px; color: var(--accent); }
+	.lesson { margin-top: 8px; font-size: 14px; line-height: 1.35; }
+	.lesson span { display: block; font-size: 13px; color: var(--muted); }
 	.goals { list-style: none; margin-top: 12px; }
 	.goals li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 	.goals p { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
@@ -164,6 +173,8 @@
 	.badges { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; margin-top: 16px; }
 	.disc { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; background: var(--fill); font-size: 30px; line-height: 1; }
 	.disc b { position: absolute; right: -10px; bottom: 0; padding: 2px 8px; border: 2px solid var(--bg); border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; }
+	.small-disc { flex: none; width: 48px; height: 48px; margin: 0; font-size: 22px; filter: grayscale(1); opacity: 0.45; }
+	.small-disc.is-won { box-shadow: inset 0 0 0 2px var(--ring); filter: none; opacity: 1; }
 	.is-locked .disc { background: none; box-shadow: inset 0 0 0 1px var(--line); font-size: 30px; }
 	.is-locked .disc { filter: grayscale(1); opacity: 0.45; }
 	@media (min-width: 744px) and (max-width: 1023px) { .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

@@ -66,13 +66,14 @@ Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, 
 
 XP leads somewhere now. All of it is counted from what is already stored (`src/lib/learn/belt.ts`), so nothing can drift, and none of it is ever taken back.
 
-- **Belts**: a belt needs XP *and* posts out, so study alone never earns one. White to black, then a dan every 4,000 XP and 50 posts. Black and each dan also ask for the next of the big goals (`BIG_GOALS`: 9k, 45k, 135k, 400k, 1M followers over all accounts), typed in by hand on `/belt`, one count a day; the best one stands, unless "That was a slip" drops it. The coloured belts never ask for followers, because only the work is in your hands. A new belt gets one full-screen moment, once (`belt_seen`).
-- **Trees**: one for each day with 30 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
+- **Belts**: the long loop (trees are days, dragons weeks). A belt needs XP *and* posts out, so study alone never earns one. One step is 9 posts and 540 XP (`STEP`); belt 1 is one step, belt 2 two more, and so on through black (28 steps) and the dans. The highest belt shown (`belt_seen`) is a floor, so changing the ladder never takes one back. Black and each dan also ask for the next of the big goals (`BIG_GOALS`: 9k, 27k, 90k, 297k, 999k followers over all accounts), typed in by hand on `/belt`, one count a day; the best one stands, unless "That was a slip" drops it. The coloured belts never ask for followers, because only the work is in your hands. A new belt gets one full-screen moment, once (`belt_seen`).
+- **Badges**: each belt after white teaches one martial art, worn as its badge (`BELTS[].art`).
+- **Trees**: one for each day with 27 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
 - **Achievements**: nine, three levels each, like GitHub's. They count things done, never time in the app.
 
 ## The week's goal and checkpoints
 
-- **Week goal**: 250 XP, Monday to Sunday (`WEEK_GOAL`). That is the rhythm itself: 3 posts, the Letter, 5 journal days. Tasks can fill in.
+- **Week goal**: 270 XP, Monday to Sunday (`WEEK_GOAL`). That is the rhythm (3 posts, the Letter, 5 journal days, 250 XP) and one more thing, such as a task.
 - **Checkpoints**: every milestone of the plan is a result with a deadline, such as a client signed. A deadline never slides by itself, unlike a task's day: it moves only when Baltha or a new plan changes it, and Baltha's date wins. Baltha sets it, and "We did it" pays 100 XP, the most in the app. Table `checkpoint` holds only what Baltha did, so a new plan cannot undo it.
 - The next one shows on Today with the days left, and in the morning push during its last week.
 

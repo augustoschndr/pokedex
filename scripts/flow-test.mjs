@@ -816,6 +816,10 @@ try {
 		db.prepare("UPDATE screen_meta SET value = ? WHERE key = 'followers'").run(JSON.stringify({ '2020-01-01': 12400, '2020-01-02': 900, [zoneToday]: 1240 }));
 		check((await form('/belt?/slip', {})).type === 'success', 'a slip in an older count is dropped');
 		const left = JSON.parse(db.prepare("SELECT value FROM screen_meta WHERE key = 'followers'").get().value);
+		const seen = db.prepare("SELECT user_id FROM screen_meta WHERE key = 'followers'").get().user_id;
+		db.prepare("INSERT OR REPLACE INTO screen_meta (user_id, key, value, brief_id, updated_at) VALUES (?, 'belt_seen', '7', '', 'x')").run(seen);
+		await form('/belt?/followers', { count: '1239' });
+		check(Number(db.prepare("SELECT value FROM screen_meta WHERE key = 'belt_seen'").get().value) < 7, 'fixing a count the same day also takes back the black belt it gave');
 		check(!left['2020-01-01'] && left['2020-01-02'] === 900 && left[zoneToday] === 1240, 'the other counts stay');
 		db.close();
 	}

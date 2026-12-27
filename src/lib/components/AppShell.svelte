@@ -17,7 +17,7 @@
 		tabRoot,
 		type TabHref
 	} from '$lib/tabs';
-	import { beltAsk } from '$lib/learn/belt';
+	import { beltAsk, BELTS } from '$lib/learn/belt';
 	import BeltArt from './BeltArt.svelte';
 	import TabBar from './TabBar.svelte';
 	import Won from './Won.svelte';
@@ -60,6 +60,7 @@
 	// A new belt is announced once, on the first tab you open after earning it.
 	let bowed = $state(0);
 	const belt = $derived(tabs.side.belt);
+	const art = $derived(BELTS[belt.now.rank]?.art);
 	async function bow() {
 		bowed = belt.now.rank;
 		await fetch('/api/v1/me/belt', { method: 'POST' }).catch(() => undefined);
@@ -393,7 +394,7 @@
 	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>
 {#if onTab && belt.now.rank > Math.max(tabs.side.beltSeen, bowed)}
-	<Won tag="New belt" sub="{beltAsk(belt)} to {belt.next.name}" stay={0} onclose={bow}>
+	<Won tag="New belt" sub={belt.now.dan > 1 || !art ? `${beltAsk(belt)} to ${belt.next.name}` : `${art.emoji} New badge: ${art.name}, ${art.from}. ${art.lesson}`} stay={0} onclose={bow}>
 		{#snippet seal()}<BeltArt color={belt.now.color} dan={belt.now.dan} width={240} />{/snippet}
 		{belt.now.name}
 	</Won>
