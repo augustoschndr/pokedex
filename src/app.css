@@ -157,6 +157,8 @@ html:has(.app-shell) body {
 	flex: none;
 	background: var(--bg);
 }
+/* A full-screen moment inside a detail page covers the menu bar too. */
+.pane.detail:has(.won) { z-index: 41; }
 
 .step, .settings {
 	min-height: 100dvh;
