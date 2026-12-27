@@ -27,7 +27,7 @@ ENV NODE_ENV=production \
 	PROTOCOL_HEADER=x-forwarded-proto \
 	HOST_HEADER=x-forwarded-host \
 	ADDRESS_HEADER=x-forwarded-for \
-	BODY_SIZE_LIMIT=1048576
+	BODY_SIZE_LIMIT=8388608
 COPY --from=build --chown=nodeapp:nodeapp /app/build ./build
 COPY --from=build --chown=nodeapp:nodeapp /app/node_modules ./node_modules
 COPY --from=build --chown=nodeapp:nodeapp /app/package.json ./package.json

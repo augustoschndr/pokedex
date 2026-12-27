@@ -3,6 +3,14 @@
 
 	const groups = $derived([
 		{
+			name: 'You and Claude',
+			rows: [
+				{ href: '/talk', title: 'Claude', sub: 'Your notes and the answers', end: data.unread ? `${data.unread} new` : '', hot: data.unread > 0 },
+				{ href: '/roadmap', title: 'Roadmap', sub: 'What you built, told in posts', end: data.roadmap.total ? `${data.roadmap.posted} of ${data.roadmap.total}` : '' },
+				{ href: '/belt', title: 'Belt', sub: 'Trees, dragons and achievements', end: data.belt }
+			]
+		},
+		{
 			name: 'Your writing',
 			rows: [
 				{ href: '/learn/journal', title: 'Journal', sub: 'Every entry, newest first', end: `${data.journalCount}` },
@@ -15,7 +23,7 @@
 			rows: [
 				{ href: '/study', title: 'Study', sub: 'Frameworks and rules to reread', end: `${data.studyCount}` },
 				{ href: '/briefs', title: 'Briefs', sub: 'Every brief that was posted', end: `${data.briefCount}` },
-				{ href: '/plan', title: 'Plan', sub: 'Phases and what each one needs', end: '' },
+				{ href: '/plan', title: 'Missions', sub: 'The plan, and what each part needs', end: '' },
 				{ href: '/decisions', title: 'Decisions', sub: 'Asked and answered', end: data.pending ? `${data.pending} waiting` : '', hot: data.pending > 0 }
 			]
 		},

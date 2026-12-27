@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import BeltStrip from '$lib/components/BeltStrip.svelte';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
+	import WeekGoal from '$lib/components/WeekGoal.svelte';
 	import Tags from '$lib/components/Tags.svelte';
+	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
 	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
@@ -9,7 +12,6 @@
 	const screen = $derived(data.screen);
 	const focus = $derived(screen?.focus ?? null);
 	const coach = $derived(data.coach);
-	const GOAL = 30;
 	// One tile is 10 XP, capped so a huge day does not break the chart.
 	const tiles = (xp: number) => Math.min(8, Math.ceil(xp / 10));
 	const letter = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'narrow', timeZone: 'UTC' });
@@ -55,8 +57,13 @@
 				{/each}
 			</ol>
 		</div>
+		<div class="xp-belt"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
+		<div class="xp-belt"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	</section>
 	</div>
+
+	<div class="belt-row narrow-only"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
+	<div class="belt-row narrow-only"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 
 	<a class="lstats week-strip narrow-only" href="/week">
 		<div class="lstat"><b>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>
@@ -147,6 +154,13 @@
 				</div>
 				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>
+			<a class="row" href="/talk">
+				<div class="row-main">
+					<p class="row-title">Claude</p>
+					<p class="row-sub">Say what changed or what is stuck</p>
+				</div>
+				<span class="row-end" class:is-hot={data.unread > 0}>{data.unread ? `${data.unread} new` : ''} <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+			</a>
 			<a class="row" href="/learn/bank">
 				<div class="row-main">
 					<p class="row-title">Bank</p>
@@ -176,6 +190,8 @@
 </main>
 
 <style>
+	.belt-row { margin-top: 24px; }
+	.xp-belt { grid-column: 1 / -1; padding-top: 20px; border-top: var(--hairline) solid var(--line); }
 	.week-strip { margin-top: 24px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 	.brief-title { margin-top: 8px; font-size: 22px; line-height: 1.15; letter-spacing: -0.025em; }
 </style>

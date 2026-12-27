@@ -43,7 +43,7 @@ export const COURSE: Section[] = [
 						format: 'Your promise, one line',
 						where: 'Private, just for you',
 						watch: [
-							{ title: "I failed 27 startups… and made $1M as a solo developer (my story)", by: "Marc Lou", url: "https://www.youtube.com/watch?v=eqgUjOByexc", steal: "He opens on the failures, not the win. Your 15 countries and the hostel are that opening." }
+							{ title: "I failed 27 startups… and made $1M as a solo developer (my story)", by: "Marc Lou", url: "https://www.youtube.com/watch?v=eqgUjOByexc", steal: "He opens on the failures, not the win. Yours is 15 countries with a laptop, going from hostel to hostel without knowing the next step." }
 						],
 						steps: [
 							{
@@ -184,7 +184,7 @@ export const COURSE: Section[] = [
 								body: 'MrBeast never warms up: the first seconds show the stakes. Bartlett’s clips open on the most surprising line of the talk. You do both: open on your strongest line, then tell the road.',
 								points: [
 									'Open on a line that makes people ask “how?”.',
-									'Tell it in chapters: the road, the fire, the folder.',
+									'Tell it in chapters: the road, the stop, the folder.',
 									'End on something you draw, and hold it.'
 								]
 							},
@@ -193,7 +193,7 @@ export const COURSE: Section[] = [
 								prompt: 'Which opening do you film?',
 								options: [
 									'“Hi everyone, today I want to tell you a bit about me…”',
-									'“I built a business across 15 countries. Then I came home, because the world ran out of fire.”',
+									'“I ran my business from hostels across 15 countries. Then I stopped, and the journey didn’t end.”',
 									'“Welcome to Escape Television, my new channel.”'
 								],
 								answer: 1,
@@ -204,15 +204,15 @@ export const COURSE: Section[] = [
 								slot: 'hook',
 								prompt: 'Write your opening line the way you would say it.',
 								hint: 'Under 20 words. A number and a turn.',
-								example: 'I built a business across 15 countries. Then I came home, because the world ran out of fire.'
+								example: 'I ran my business from hostels across 15 countries. Then I stopped, and the journey didn’t end.'
 							},
 							{
 								kind: 'order',
 								prompt: 'Put your film in order.',
 								items: [
-									'Hook: 15 countries, then home',
-									'The road: a hostel in Turkey',
-									'The fire: why Brasília',
+									'Hook: 15 countries, then a stop',
+									'The road: hostel to hostel',
+									'The stop: why Brasília',
 									'The folder of folders',
 									'Draw it and hold it',
 									'One CTA'
@@ -222,15 +222,15 @@ export const COURSE: Section[] = [
 								kind: 'write',
 								slot: 'road',
 								prompt: 'Chapter 1, the road. One scene people can see.',
-								hint: 'A place, an object, a moment.',
-								example: 'A hostel in Turkey. A laptop on the stairs. A client site going live while I was still in flip-flops.'
+								hint: 'A place, an object, a moment. Only what really happened.',
+								example: 'Hostel to hostel, without knowing the next step. I still woke up before everyone, made coffee and worked until the end of the morning.'
 							},
 							{
 								kind: 'write',
 								slot: 'fire',
-								prompt: 'Chapter 2, the fire. Why you came home.',
+								prompt: 'Chapter 2, the stop. Why you are in Brasília now.',
 								hint: 'Say what you felt, not what you did.',
-								example: 'I didn’t come back to Brazil to slow down. I came back because this is where my fire still burns.'
+								example: 'I’m back in Brasília, and the journey goes on. Now it has a place to start from.'
 							},
 							{
 								kind: 'write',
@@ -349,7 +349,7 @@ export const COURSE: Section[] = [
 				lessons: [
 					{
 						id: 'q-cut',
-						title: 'The Turkey cut',
+						title: 'The road cut',
 						model: 'Primo Rico and Joel Jota cortes',
 						format: 'Reel, 30 s, cut from the origin film',
 						where: 'English · Instagram @augustoschndr and YouTube Shorts',
@@ -367,7 +367,7 @@ export const COURSE: Section[] = [
 							{
 								kind: 'choice',
 								prompt: 'Your film has four strong moments. Which one becomes the first corte?',
-								options: ['The CTA', 'The hostel in Turkey', 'The title card'],
+								options: ['The CTA', 'The mornings in the hostels', 'The title card'],
 								answer: 1,
 								why: 'A place people can picture beats an idea. Save the folder line for the second corte.'
 							},
@@ -376,23 +376,23 @@ export const COURSE: Section[] = [
 								slot: 'line',
 								prompt: 'The first line on screen. It is also the text overlay.',
 								hint: 'Mid-story, no setup.',
-								example: 'A hostel in Turkey. A laptop. A client site going live.'
+								example: 'Hostel to hostel. The same morning in all of them.'
 							},
 							{
 								kind: 'write',
 								slot: 'caption',
 								prompt: 'The post caption, three lines max.',
 								hint: 'Say what the full film is and where to find it.',
-								example: 'That was my office for years. The full story of why I came home is on YouTube.\nEscape Television, episode 1.'
+								example: 'That was my office for 15 countries. The full story is on YouTube.\nEscape Television, episode 1.'
 							},
 							{
 								kind: 'ship',
-								template: 'ON SCREEN: {line}\n\nCUT: from the hostel line to the end of chapter 1 (about 30 s).\n\nCAPTION:\n{caption}'
+								template: 'ON SCREEN: {line}\n\nCUT: from the road scene to the end of chapter 1 (about 30 s).\n\nCAPTION:\n{caption}'
 							},
 							{
 								kind: 'mission',
 								title: 'Cut three more',
-								body: 'The fire, the folder, and the drawing. Same rules. That is every Tuesday reel in January.'
+								body: 'The stop, the folder, and the drawing. Same rules. That is every Tuesday reel in January.'
 							}
 						]
 					},
@@ -920,6 +920,10 @@ export const WEEKLY_POSTS = 3;
 export const WEEKLY_LETTERS = 1;
 export const WEEKLY_JOURNAL = 5;
 export const JOURNAL_XP = 10;
+/** The week's XP goal is the rhythm itself: 3 posts, the Letter and 5 journal days. Tasks can fill in for any of it. */
+export const WEEK_GOAL = (WEEKLY_POSTS + WEEKLY_LETTERS) * POST_XP + WEEKLY_JOURNAL * JOURNAL_XP;
+/** A checkpoint is a result, such as a client signed, so it pays the most. */
+export const CHECKPOINT_XP = 100;
 /** A finished task pays by what it asks of you. A brief can set its own number. */
 export const TASK_XP = { decide: 15, create: 20, do: 10 } as const;
 export type TaskArea = keyof typeof TASK_XP;

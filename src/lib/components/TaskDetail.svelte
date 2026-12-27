@@ -5,7 +5,11 @@
 	import { createToggleQueue } from '$lib/toggle-queue';
 	import { safeHttpUrl } from '$lib/urls';
 	import { scriptReader } from '$lib/script-reader';
+	import { keepForm } from '$lib/keep-form';
+	import Notes from '$lib/components/Notes.svelte';
 	import Tags from '$lib/components/Tags.svelte';
+	import TaskForm from '$lib/components/TaskForm.svelte';
+	import { enhance } from '$app/forms';
 	import type { TaskView } from '$lib/server/content';
 
 	let { task }: { task: TaskView } = $props();
@@ -16,6 +20,7 @@
 	let saved = $state<Record<number, string>>({});
 	let draftKey = $state('');
 	let error = $state('');
+	let editing = $state(false);
 	const noteTimers = new Map<number, ReturnType<typeof setTimeout>>();
 	const noteGen = new Map<number, number>();
 
@@ -160,6 +165,9 @@
 		<h1>{task.title}</h1>
 	</div>
 
+	{#if editing}
+		<TaskForm {task} action="?/save" oncancel={() => (editing = false)} onsaved={() => { editing = false; drafts = {}; saved = {}; }} />
+	{:else}
 	<Tags phase={task.plan?.phaseTitle} frame={task.plan?.frame} />
 	<div class="chips">
 		{#if task.lead}<span class="chip">{task.lead}</span>{/if}
@@ -190,6 +198,13 @@
 		</span>
 		<span class="tick-label">{done ? 'Done' : 'Mark done'}</span>
 	</button>
+
+	{#if task.edit}
+		<div class="task-tools">
+			<button class="pill secondary" type="button" onclick={() => (editing = true)}>Edit</button>
+			<form method="POST" action="?/away" use:enhance={keepForm((end) => { if (end === 'offline') error = 'No connection. Try again.'; })}><button class="pill secondary">No longer true</button></form>
+		</div>
+	{/if}
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 	{#if task.detail}<p class="lede">{task.detail}</p>{/if}
@@ -322,10 +337,20 @@
 		</section>
 	{/if}
 
+	<section class="section">
+		<h2>Notes to Claude</h2>
+		<Notes notes={task.notes} about={{ kind: task.kind, id: task.id }} placeholder="What changed, or what is stopping you?" />
+	</section>
+
 	{#if task.plan}
 		<a class="card prep-link" href="/plan/{task.plan.phaseId}#plan-{task.plan.id}" style="margin-top: 22px">
-			<p class="kicker">{task.plan.kind === 'milestone' ? 'Milestone' : 'Phase'}</p>
+			<p class="kicker">{task.plan.kind === 'milestone' ? 'Mission' : 'Phase'}</p>
 			<p class="guide-title" style="margin-top: 4px">{task.plan.title}</p>
 		</a>
 	{/if}
+	{/if}
 </main>
+
+<style>
+	.task-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+</style>

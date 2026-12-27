@@ -11,7 +11,7 @@ The quests live in `src/lib/learn/course.ts`, in parts that follow the 12-week c
 | --- | --- | --- |
 | Pick your models | now | The greats → your promise in one line |
 | Week 0 · Bank it | Dec 21 – Jan 4 | Bartlett + MrBeast → origin film script · Mark Rober → Abrasom reveal reel (PT) |
-| Weeks 1–3 · Origin | Jan 5 – 25 | Primo Rico / Joel Jota cortes → Turkey cut · Levels + Marc Lou → Checkpoint #1 X thread · Chris Do → Rented vs owned carousel |
+| Weeks 1–3 · Origin | Jan 5 – 25 | Primo Rico / Joel Jota cortes → Road cut · Levels + Marc Lou → Checkpoint #1 X thread · Chris Do → Rented vs owned carousel |
 | Weeks 4–7 · Proof | Jan 26 – Feb 22 | Chris Do + Codie Sanchez → Raio-X carousel (PT) · Nath Finanças → Corretor, faça isso reel (PT) · Carlinhos Maia → a day in Stories (PT) |
 | Weeks 8–10 · Teach | Feb 23 – Mar 15 | Hormozi → value equation whiteboard reel (PT) · Marc Lou → SKILO build log |
 | Weeks 11–12 · Offer | Mar 16 – 29 | Hormozi Grand Slam Offer → Core, 5 vagas reel (PT) · CLOSER → the DM that closes |
@@ -35,7 +35,7 @@ The look follows the app (cream, Bricolage + Instrument Sans) with Duolingo mech
 - [YouTube Recap 2026, Brazil](https://www.jwave.com.br/2026/12/youtube-recap-2026-confira-os-criadores-musicas-e-assuntos-que-marcaram-o-ano-no-brasil/)
 - [Refero Styles: Duolingo](https://styles.refero.design/style/95b472c5-fc07-46a8-a11f-c5432e290fcd)
 
-The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, Turkey hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.
+The creator moves are summarized from public knowledge of their work, not from view-count data. Example answers use Baltha's own facts (15 countries, hostel to hostel, Brasília, Abrasom 600 → 2k followers and R$16–20M properties, Core R$4.5k, 5 spots); check the Abrasom numbers with them before posting.
 
 ## Look (second pass, Dec 2026)
 
@@ -60,7 +60,27 @@ Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make afte
 
 ## Coach and the five tabs
 
-Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
+Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the Roadmap post due today, else the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
+
+## Belts, trees, dragons and achievements
+
+XP leads somewhere now. All of it is counted from what is already stored (`src/lib/learn/belt.ts`), so nothing can drift, and none of it is ever taken back.
+
+- **Belts**: a belt needs XP *and* posts out, so study alone never earns one. White to black, then a dan every 4,000 XP and 50 posts. A new belt gets one full-screen moment, once (`belt_seen`).
+- **Trees**: one for each day with 30 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
+- **Achievements**: nine, three levels each, like GitHub's. They count things done, never time in the app.
+
+## The week's goal and checkpoints
+
+- **Week goal**: 250 XP, Monday to Sunday (`WEEK_GOAL`). That is the rhythm itself: 3 posts, the Letter, 5 journal days. Tasks can fill in.
+- **Checkpoints**: every milestone of the plan is a result with a deadline, such as a client signed. A deadline never slides by itself, unlike a task's day: it moves only when Baltha or a new plan changes it, and Baltha's date wins. Baltha sets it, and "We did it" pays 100 XP, the most in the app. Table `checkpoint` holds only what Baltha did, so a new plan cannot undo it.
+- The next one shows on Today with the days left, and in the morning push during its last week.
+
+## Roadmap, Claude and tasks
+
+- **Roadmap** (`/roadmap`, table `piece`): posts Claude wrote from finished work, with picture or video, copy and save buttons. "I posted it" pays +50 XP, counts in the week and lands in Posted. A video piece carries its parts by name (script, what to film, caption), and a script opens in the Teleprompter.
+- **Claude** (`/talk`, table `note`): notes both ways, on their own or attached to a task or a post. Not a live chat: Claude reads on its next update.
+- **Tasks** can be edited, added and put away ("No longer true"). Milestones in the plan show as **Missions** with their progress.
 
 ## Default UI
 

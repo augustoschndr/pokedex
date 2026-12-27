@@ -1,6 +1,6 @@
 # Pokedex ingest contract
 
-Hand this to BALTHA. The app is single-user. Content is read-only in the UI except to-do ticks and decision answers. All copy the phone shows is English.
+Hand this to BALTHA. The app is single-user. In the UI Augusto ticks, edits, adds and puts away tasks, edits posts, answers decisions and writes notes. What Augusto edited wins over a later post (see [Edits win](#edits-win)). All copy the phone shows is English.
 
 Base URL in production: `https://pokedex.folderr.co`
 
@@ -11,8 +11,10 @@ Canonical paths are versioned so a later MCP server can wrap them without a seco
 - `POST /api/v1/ingest`
 - `GET /api/v1/decisions/answers?since=<ISO-8601>`
 - `GET /api/v1/todos?since=<ISO-8601>`
+- `GET /api/v1/notes`
+- `PUT /api/v1/media/<name>`
 
-The same handlers also live at `/api/ingest`, `/api/decisions/answers`, and `/api/todos`.
+The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/todos`.
 
 ## When to post
 
@@ -22,7 +24,7 @@ The same handlers also live at `/api/ingest`, `/api/decisions/answers`, and `/ap
 | Weekly plan | `weekly` | Friday 16:00 America/Sao_Paulo |
 | Anything else | `ad_hoc` | Whenever |
 
-The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n> }`. `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
+The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [] } }`. `kept` lists items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
 
 ## Test a push
 
@@ -43,11 +45,14 @@ Omitted sections are left as they are. Sending a section replaces that section.
 - `today` inserts a new current lesson and keeps the previous one as history.
 - `week.items` replaces the current shot list. An empty array clears it. `week.intro` replaces the intro. An id that comes back keeps its done tick and, unless you send a new `date`, its reschedule override. An included `guide` replaces that item's guide. Omitting `guide` leaves the previous one. Step comments are not part of `guide` and are left in place.
 - A to-do's `area` is `decide` (a business decision), `create` (content or marketing to make) or `do` (the default). The Tasks screen groups by it. `brand` and `channel` are short labels shown as chips, such as `Escape Television` and `YouTube`. Finishing a task pays XP: 15 for `decide`, 20 for `create`, 10 for `do`, or the `xp` you send (5 to 100). Answering a decision card pays 15. A label left out of a later post stays as it was; send `null` to clear it.
-- `todos.items` upserts by `id`. Text, meta, and an included `guide` update. `done` is kept unless `force_status: true` is sent with a boolean `done`. An omitted `date` keeps the plan date and any reschedule override. An item included in the list is active again. `archived: true` hides one item. An empty `items` array archives every current to-do. Omitting `guide` leaves the previous guide, its checklist ticks, and step comments.
+- `todos.items` upserts by `id`. Text, meta, and an included `guide` update. `done` is kept unless `force_status: true` is sent with a boolean `done`. An omitted `date` keeps the plan date and any reschedule override. An item included in the list is active again. `archived: true` hides one item. An empty `items` array archives every current to-do that Augusto did not write or edit. Omitting `guide` leaves the previous guide, its checklist ticks, and step comments.
 - `guide.checklist` upserts by `id` under that task. Text updates. The tick is kept unless that checklist item sends `force_status: true` with a boolean `done`. An id left out of the array is archived. An empty array archives every sub-step. Omitting `checklist` leaves the current sub-steps.
 - `plan` replaces the whole plan. Phases and milestones upsert by id inside that replacement, so posting the same plan twice does not duplicate rows. Omitting `plan` leaves the current plan. An empty `phases` array clears it. Phase and milestone ids must be unique across the plan, because `guide.plan_ref` may point at either.
 - `study` replaces only the study blocks. `reels_rules` replaces only the Reels rules blocks. They do not clear each other. An empty `blocks` array clears that group.
 - `decisions` create or, while still `pending`, update title and detail. An answered decision is left untouched. Post a new `id` for a follow-up. Decisions are never deleted by ingest.
+
+- `pieces` upsert by `id`: finished posts, ready to copy. They show on the Roadmap under `part`, in date order. The oldest one with `post_on` today or earlier leads Today, at most one a day. Each post replaces the whole piece, so send every field. `archived: true` takes one off the Roadmap. A piece Augusto already posted is left untouched.
+- `notes` are Claude's lines in the conversation. A note id is written once; posting it again changes nothing. `about` ties it to a `todo`, a `week` shot or a `piece`.
 
 Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
 
@@ -111,18 +116,49 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
       "title": "Phase",
       "detail": "Optional",
       "order": 1,
-      "milestones": [{ "id": "ms-origin-film", "title": "Milestone", "detail": "Optional" }]
+      "milestones": [{ "id": "ms-origin-film", "title": "Milestone", "detail": "Optional", "due": "2027-01-25" }]
     }]
   },
   "study": { "intro": "Optional", "blocks": [] },
   "reels_rules": { "intro": "Optional", "blocks": [] },
-  "decisions": [{ "id": "dec-us-pricing-2026-11", "title": "Decide", "detail": "Optional" }]
+  "decisions": [{ "id": "dec-us-pricing-2026-11", "title": "Decide", "detail": "Optional" }],
+  "pieces": [{
+    "id": "checkpoint-08",
+    "title": "One look for everything",
+    "brand": "Optional",
+    "channel": "X",
+    "part": "The ground",
+    "post_on": "2026-12-28",
+    "note": "Optional. What to check before posting",
+    "posts": [{ "label": "Optional", "text": "The post", "media": ["checkpoint-08.png"] }, { "text": "The reply" }]
+  }],
+  "notes": [{ "id": "note-2026-12-28", "text": "What changed and why", "about": { "kind": "todo", "id": "cf-cal" } }]
 }
 ```
+
+A piece with several `posts` is a thread. When the parts belong to one post, give each a `label`, such as `Script`, `Caption` or `Slides`. A part whose label starts with `Script` opens in the Teleprompter; give a long film one per chapter, `Script 1: The road`.
 
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 
 The phone does not treat `date_label` as the current day. It uses the real date in the server timezone. When `for_date` is still in the future, Today is a prep day and counts down to that date. A week shot's plan date is its `date` field when you send one, otherwise the `YYYY-MM-DD` prefix on its id. After a lost day the phone may show a later day. See [Dates and lost days](#dates-and-lost-days). Days with no item stay empty.
+
+## Pictures and videos
+
+Upload each file before the post that names it: `PUT /api/v1/media/<name>` with the bearer token, the file as the body, and its own content type (`image/png`, `image/jpeg`, `image/webp`, `video/mp4`). A missing content type is refused as a form. Names are lowercase-safe file names ending in png, jpg, jpeg, webp or mp4. The limit is `BODY_SIZE_LIMIT`, 8 MB in the image. The same name replaces the file. Files live in `media/` beside the database and are served to the signed-in phone only.
+
+## Edits win
+
+When Augusto edits a task in the app, later posts of the same id leave its text, meta, labels, day and guide steps alone. Everything else still lands: the tick (`force_status`), `archived: true`, `xp`, and the rest of `guide`. An edited piece is left alone as a whole. The ingest response names what it kept: `"kept": { "todos": ["cf-cal"], "pieces": [] }`. Read the row back first: `edited_at` is set and the words are the current ones. To write over an edit on purpose, because Augusto asked for it, send `replace_edit: true` on that one item. A task put away by hand also stays away until then.
+
+## Notes to Claude
+
+`GET /api/v1/notes` with `todos:read` returns what Augusto wrote, and marks it read, which the phone shows as "Read by Claude":
+
+```json
+{ "notes": [{ "id": 12, "from": "you", "about": { "kind": "todo", "id": "cf-cal", "title": "Do the thing" }, "text": "I do this by hand now.", "at": "2026-12-27T17:30:00-03:00", "read": false }] }
+```
+
+Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
 
 ## Dates and lost days
 
@@ -157,7 +193,7 @@ Omit `date` on routine posts. That is the safe choice. The plan date and the ove
 | `checklist[]` | `{ id, text, done, force_status }`. Sub-steps he can tick. Ticks survive a later post unless `force_status` |
 | `plan_ref` | A phase id or a milestone id from `plan` |
 
-`plan.phases[]` is `{ id, title, detail, order, milestones }`. Each milestone is `{ id, title, detail }`. `order` is an integer. The phone counts a task toward a milestone when `plan_ref` is that milestone, and also toward the milestone's phase. A `plan_ref` that is a phase id counts toward the phase only. Done means the task's own tick, not its checklist.
+`plan.phases[]` is `{ id, title, detail, order, milestones }`. Each milestone is `{ id, title, detail, due }`. `due` is its deadline, `YYYY-MM-DD`; leave it out and the milestone keeps the one it had. A deadline Augusto set in the app wins, and a reached checkpoint stays reached, as long as the milestone keeps its id. `GET /api/v1/todos` returns them all as `checkpoints[]`: `{ id, phase_id, title, due, due_by_you, reached_on }`. `order` is an integer. The phone counts a task toward a milestone when `plan_ref` is that milestone, and also toward the milestone's phase. A `plan_ref` that is a phase id counts toward the phase only. Done means the task's own tick, not its checklist.
 
 Study blocks:
 
@@ -214,7 +250,7 @@ GET /api/v1/todos?since=2026-11-20T00:00:00-03:00
 Authorization: Bearer <INGEST_TOKEN>
 ```
 
-`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first.
+`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned, plus tasks Augusto put away, which carry `archived: true` and are not open work. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first. Add `put_away=1` to also get `put_away[]`, the last 200 tasks and shots no longer on screen: `{ id, kind, text, meta, done, guide, updated_at }`.
 
 ```json
 {
@@ -259,7 +295,7 @@ Authorization: Bearer <INGEST_TOKEN>
 
 `kind` is `todo`, `week`, or `checklist`. `parent_id` and `parent_kind` are set for checklist rows and null otherwise. `parent_kind` is `todo` or `week`. `done_at` is an ISO-8601 timestamp in the server zone when the row is done, and null when it is not. Ticking sets it. Unticking clears it. A bad `since` is `400` with `invalid_since`. The token needs the `todos:read` scope, which the primary ingest token has.
 
-To-do and week rows always include `date` and `steps`. Checklist rows do not.
+To-do and week rows always include `date` and `steps`. Checklist rows do not. To-do rows also carry `text`, `meta`, `area`, `brand`, `channel`, `edited_at` (null until Augusto edits it) and `archived`.
 
 | Field | Meaning |
 | --- | --- |

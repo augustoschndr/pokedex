@@ -1,6 +1,6 @@
 export const TAB_HREFS = ['/today', '/learn', '/week', '/you', '/more'] as const;
 
-const MORE_ROOTS = ['/study', '/decisions', '/settings', '/briefs', '/plan'] as const;
+const MORE_ROOTS = ['/study', '/decisions', '/settings', '/briefs', '/plan', '/roadmap', '/talk', '/belt'] as const;
 
 export type TabHref = (typeof TAB_HREFS)[number];
 

@@ -691,6 +691,123 @@ try {
 	const loadedTodos = (await api('/api/v1/todos', { cookie })).json.items;
 	check(loadedTodos.length === 1 && loadedTodos[0].text === 'Loaded from Settings', 'old tasks archived, new one in');
 
+	// Pieces, media, edited tasks and notes, end to end.
+	const form = (pathname, fields) =>
+		fetch(origin + pathname, { method: 'POST', redirect: 'manual', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body: new URLSearchParams(fields) }).then((r) => r.json());
+	const media = (name, init = {}) => fetch(`${origin}/api/v1/media/${name}`, init);
+	const png = Buffer.from('89504e470d0a1a0a0001020304', 'hex');
+	const auth = { authorization: `Bearer ${token}`, 'content-type': 'image/png' };
+	check((await media('cp-1.png', { method: 'PUT', body: png })).status === 401, 'media upload needs the token');
+	check((await media('cp-1.svg', { method: 'PUT', body: png, headers: auth })).status === 400, 'media refuses other types');
+	check((await media('..%2Fcp-1.png', { method: 'PUT', body: png, headers: auth })).status !== 200, 'media refuses a path');
+	check((await media('cp-1.png', { method: 'PUT', body: png, headers: auth })).status === 200, 'media upload');
+	check((await media('cp-1.png')).status === 401, 'media needs a session');
+	const tag = (await media('cp-1.png', { headers: { cookie } })).headers.get('etag');
+	check((await media('cp-1.png', { headers: { cookie, 'if-none-match': tag } })).status === 304, 'an unchanged file is not sent again');
+	const part = await media('cp-1.png', { headers: { cookie, range: 'bytes=2-5' } });
+	check(part.status === 206 && part.headers.get('content-range') === `bytes 2-5/${png.length}` && Buffer.from(await part.arrayBuffer()).equals(png.subarray(2, 6)), 'media answers a range');
+	const pieces = (text, more = {}) => ({
+		id: 'pieces-1',
+		type: 'ad_hoc',
+		pieces: [
+			{ id: 'cp-1', title: 'First checkpoint', channel: 'X', part: 'Ground', post_on: addIso(zoneToday, -1), posts: [{ text, media: ['cp-1.png'] }, { text: 'Reply' }], ...more },
+			{ id: 'cp-2', title: 'Second checkpoint', part: 'Ground', post_on: zoneToday, posts: [{ label: 'Script 1: Start', text: 'Two' }, { label: 'Caption', text: 'Three' }] }
+		],
+		notes: [{ id: 'note-1', text: 'Your first checkpoint is ready', about: { kind: 'piece', id: 'cp-1' } }]
+	});
+	const load = (body) => api('/api/v1/me/brief', { method: 'POST', cookie, sameOrigin: true, body });
+	const rows = (sql, ...args) => {
+		const read = new Database(dbPath, { readonly: true });
+		const out = read.prepare(sql).all(...args);
+		read.close();
+		return out;
+	};
+	check((await load(pieces('Draft'))).status === 200, 'pieces load');
+	check((await form('/roadmap/cp-1?/save', [['text', 'My words'], ['text', 'My reply']])).type === 'success', 'piece edit');
+	await load(pieces('Draft again'));
+	const pieceText = () => JSON.parse(rows("SELECT posts_json FROM piece WHERE id = 'cp-1'")[0].posts_json);
+	check(pieceText()[0].text === 'My words' && pieceText()[0].media[0] === 'cp-1.png', 'a later brief keeps an edited piece');
+	await load(pieces('Agreed text', { replace_edit: true }));
+	check(pieceText()[0].text === 'Agreed text', 'replace_edit writes over an edited piece');
+	check(rows("SELECT id FROM note WHERE ext_id = 'note-1'").length === 1, 'a note is loaded once');
+	const postedBefore = rows('SELECT COUNT(*) AS c FROM post_log')[0].c;
+	check((await form('/roadmap/cp-1?/posted', {})).type === 'success' && (await form('/roadmap/cp-1?/posted', {})).type === 'failure', 'a piece posts once');
+	check(rows('SELECT COUNT(*) AS c FROM post_log')[0].c === postedBefore + 1, 'a posted piece lands in the log once');
+	check(!(await (await fetch(`${origin}/learn/bank`, { headers: { cookie } })).text()).includes('Second checkpoint'), 'one piece a day');
+	await form('/roadmap/cp-1?/unpost', {});
+	check(rows('SELECT COUNT(*) AS c FROM post_log')[0].c === postedBefore, 'taking a post back removes its XP');
+
+	const task = (text, more = {}) => ({ id: 'tasks-1', type: 'ad_hoc', todos: { items: [{ id: 'sort', text, brand: 'Studio', guide: { steps: [{ title: 'Open the list', detail: 'All of it' }, { title: 'Sort it' }] }, ...more }] } });
+	await load(task('Sort the old list'));
+	for (const [index, text] of [[0, 'opened'], [1, 'too slow']]) await api('/api/v1/steps/comment', { method: 'POST', cookie, body: { parent_kind: 'todo', parent_id: 'sort', index, text } });
+	const edit = { text: 'Add 15 contacts', meta: '', area: 'do', brand: 'Studio', channel: '', date: addIso(zoneToday, 2), steps: 'Save the number\r\nOpen the list' };
+	check((await form('/you/sort?/save', edit)).type === 'success', 'task edit');
+	check((await form('/you/sort?/save', { ...edit, text: ' ' })).type === 'failure', 'a task needs a name');
+	await load(task('Sort the old list'));
+	const mine = (await api('/api/v1/todos', { bearer: token })).json.items.find((item) => item.id === 'sort');
+	check(mine.text === 'Add 15 contacts' && mine.edited_at && mine.date === edit.date, 'a later brief keeps an edited task, and the readback shows it');
+	check(mine.steps.length === 1 && mine.steps[0].index === 1 && mine.steps[0].comment === 'opened', 'a comment moves with its step');
+	check(rows("SELECT text FROM note WHERE about_id = 'sort'")[0]?.text.includes('too slow'), 'a comment on a removed step becomes a note');
+	const partly = await api('/api/v1/ingest', { method: 'POST', bearer: token, body: task('Sort the old list', { done: true, force_status: true, date: zoneToday, guide: { why: 'New reason', steps: [{ title: 'Old step' }] } }) });
+	const half = rows("SELECT text, done, guide_json FROM todo WHERE id = 'sort'")[0];
+	check(partly.json.kept.todos.join() === 'sort', 'ingest says which edits it kept');
+	check(half.text === 'Add 15 contacts' && half.done === 1 && half.guide_json.includes('New reason') && half.guide_json.includes('Save the number') && !half.guide_json.includes('Old step'), 'the rest of a brief still reaches an edited task');
+	const dated = `${zoneToday}-shoot`;
+	await load({ id: 'dated', type: 'ad_hoc', todos: { items: [{ id: dated, text: 'x'.repeat(600), guide: { steps: [{ title: ' A\nB ', detail: 'kept' }] } }] } });
+	check((await form(`/you/${dated}?/save`, { ...edit, text: 'x'.repeat(600), date: '', steps: 'A B' })).type === 'success', 'a long title can be saved');
+	check((await api('/api/v1/todos', { bearer: token })).json.items.find((item) => item.id === dated).date === null, 'a cleared day stays cleared');
+	check(rows('SELECT guide_json FROM todo WHERE id = ?', dated)[0].guide_json.includes('kept'), 'a step keeps its detail');
+	await load({ id: 'dated', type: 'ad_hoc', todos: { items: [{ id: dated, text: 'x', archived: true }] } });
+	const made = await form('/you/new', { ...edit, text: 'My own task' });
+	check(made.type === 'redirect' && made.location.startsWith('/you/own-'), 'new task');
+	await form('/you/sort?/away', {});
+	await load(task('Sort the old list'));
+	check(!(await api('/api/v1/todos', { cookie })).json.items.some((item) => item.id === 'sort'), 'a task put away stays away');
+	await load({ id: 'wipe', type: 'ad_hoc', todos: { items: [] } });
+	check((await api('/api/v1/todos', { cookie })).json.items.map((item) => item.text).join() === 'My own task', 'an empty list keeps your own tasks');
+	await form('/you/sort?/back', {});
+	await load(task('Agreed task', { replace_edit: true }));
+	check((await api('/api/v1/todos', { cookie })).json.items.some((item) => item.text === 'Agreed task'), 'replace_edit writes over an edited task');
+
+	const plan = (due) => ({ id: 'plan-due', type: 'ad_hoc', plan: { phases: [{ id: 'ph', title: 'Year', order: 1, milestones: [{ id: 'ms-late', title: 'Later one', due: addIso(zoneToday, 30) }, { id: 'ms-first', title: 'First client', due }] }] } });
+	await load(plan(addIso(zoneToday, 5)));
+	const mark = () => rows("SELECT * FROM checkpoint WHERE id = 'ms-first'")[0];
+	check((await form('/plan/ph?/due', { id: 'ms-first', due: '2027-02-31' })).type === 'failure', 'a deadline is a real day');
+	await form('/plan/ph?/due', { id: 'ms-first', due: addIso(zoneToday, 9) });
+	check((await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' })).type === 'success' && (await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' })).type === 'failure', 'a checkpoint pays once');
+	await load(plan(addIso(zoneToday, 2)));
+	check(mark().due === addIso(zoneToday, 9) && mark().reached_on === zoneToday, 'a new plan keeps your deadline and what you reached');
+	const phasePage = await (await fetch(`${origin}/plan/ph`, { headers: { cookie } })).text();
+	check(phasePage.includes('Not yet after all') && phasePage.includes('30 days left'), 'the mission page shows the reached one and the days left');
+	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
+	check(mark().reached_on === null, 'a checkpoint can be taken back');
+	const early = new Database(dbPath);
+	early.prepare("UPDATE checkpoint SET paid_on = ? WHERE id = 'ms-first'").run(addIso(zoneToday, -3));
+	early.close();
+	await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' });
+	check(mark().reached_on === addIso(zoneToday, -3), 'marking it again keeps the first day');
+	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
+	const kept = rows("SELECT due FROM plan_milestone WHERE id = 'ms-first'")[0].due;
+	await load(plan(undefined));
+	check(rows("SELECT due FROM plan_milestone WHERE id = 'ms-first'")[0].due === kept, 'a plan without dates keeps the ones it had');
+	const script = await (await fetch(`${origin}/roadmap/cp-2`, { headers: { cookie } })).text();
+	check(script.includes('Read the script') && script.includes('Caption') && !script.includes('Thread of'), 'a script opens in the Teleprompter and is not a thread');
+	const away = (await api('/api/v1/todos?put_away=1', { bearer: token })).json.put_away;
+	check(Array.isArray(away) && away.every((item) => item.text), 'put away items keep their words');
+	check(new Set(away.map((item) => item.kind + item.id)).size === away.length, 'each put away item is listed once');
+	const missions = await (await fetch(`${origin}/plan`, { headers: { cookie } })).text();
+	check(missions.indexOf('First client') < missions.indexOf('Later one') && missions.includes('9 days left'), 'nearest deadline first, and yours wins');
+
+	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'The list changed', about: { kind: 'todo', id: 'sort' } } })).status === 200, 'note saved');
+	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'x', about: { kind: 'todo', id: 'nope' } } })).status === 404, 'a note needs a real task');
+	check((await api('/api/v1/notes', { cookie })).status === 401, 'reading notes needs the token');
+	const heard = (await api('/api/v1/notes', { bearer: token })).json.notes.at(-1);
+	check(heard.text === 'The list changed' && heard.about.title === 'Agreed task' && heard.read === false, 'Claude reads the note with its task');
+	check((await api('/api/v1/notes', { bearer: token })).json.notes.at(-1).read === true, 'a fetched note is marked read');
+	check((await api('/api/v1/notes', { method: 'DELETE', cookie, body: { id: heard.id } })).status === 409, 'a read note cannot be taken back');
+	check((await form('/belt?/reward', { at: '6', text: 'A good dinner' })).type === 'success', 'reward saved');
+	for (const page of ['/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
+
 	const exported = await api('/api/v1/me/export', { cookie });
 	check(exported.status === 200 && exported.json.app === 'pokedex', 'export');
 	check(!exported.text.includes(token) && !exported.text.includes(vapid.privateKey), 'export has no secrets');
@@ -717,6 +834,7 @@ try {
 		body: { confirm: 'DELETE MY POKEDEX DATA', keep_passkey: true }
 	});
 	check(removed.status === 200, 'delete data');
+	check(!fs.existsSync(path.join(dir, 'media')), 'delete removes the media');
 	const after = await api('/api/v1/today', { cookie });
 	check(after.status === 401, 'session cleared after delete');
 	const again = await api('/api/v1/ingest', {

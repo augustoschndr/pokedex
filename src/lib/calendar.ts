@@ -46,6 +46,19 @@ export function diffDays(from: string, to: string): number {
 	return Math.round(ms / 86_400_000);
 }
 
+/** Days left in the week, today included. Weeks run Monday to Sunday. */
+export function weekLeft(today: string): number {
+	return 7 - ((weekdayIndex(today) + 6) % 7);
+}
+
+/** How far a deadline is, in words. */
+export function daysTo(today: string, due: string): string {
+	const days = diffDays(today, due);
+	if (days === 0) return 'Today';
+	if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`;
+	return `${days} ${days === 1 ? 'day' : 'days'} left`;
+}
+
 export function weekdayIndex(iso: string): number {
 	const { y, m, d } = parseIso(iso);
 	return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -137,17 +150,17 @@ export type ScheduleMove = {
 	date: string;
 };
 
-/** Effective day the phone shows. The override wins, then the stored plan date, then a date prefix on the id. */
+/** Effective day the phone shows. The override wins, then the stored plan date, then a date prefix on the id. A base of '' is a day cleared by hand. */
 export function effectiveDate(base: string | null, override: string | null, id: string): string | null {
 	if (override && isIsoDate(override)) return override;
 	if (base && isIsoDate(base)) return base;
-	return dateFromId(id);
+	return base === '' ? null : dateFromId(id);
 }
 
 /** The day the plan gave this item, before any slide. */
 export function planDate(base: string | null, id: string): string | null {
 	if (base && isIsoDate(base)) return base;
-	return dateFromId(id);
+	return base === '' ? null : dateFromId(id);
 }
 
 /** True when a reschedule override moved the item off its plan day. */
@@ -167,7 +180,7 @@ export function keepSchedule(
 	id: string
 ): { base: string | null; scheduled: string | null } {
 	const derived = dateFromId(id);
-	const previousBase = prior ? (prior.base && isIsoDate(prior.base) ? prior.base : derived) : null;
+	const previousBase = prior ? (prior.base === '' || (prior.base && isIsoDate(prior.base)) ? prior.base : derived) : null;
 	const sent = explicit !== undefined && isIsoDate(explicit) ? explicit : undefined;
 	if (!prior) return { base: sent ?? derived, scheduled: null };
 	if (sent === undefined || sent === previousBase) {

@@ -3,13 +3,16 @@ import { test } from 'node:test';
 import { eveningNote, morningNote, noteAt, slotAt, type CoachInput } from '../src/lib/learn/coach.ts';
 import { LESSONS } from '../src/lib/learn/course.ts';
 
-const base: CoachInput = { today: '2027-01-06', focus: null, ready: [], next: LESSONS[0].id, week: { posts: 1, letters: 0 }, decided: [], hour: 9, journaledToday: false, streak: 3 };
+const base: CoachInput = { today: '2027-01-06', focus: null, due: null, ready: [], next: LESSONS[0].id, week: { posts: 1, letters: 0 }, decided: [], hour: 9, journaledToday: false, streak: 3 };
 
 test('the morning note picks the brief, then a waiting piece, then the next quest', () => {
 	const focus = { title: 'Film the desk tour', prep: 'First: clear the desk.', href: '/week/a', waited: 0 };
 	const ready = [{ id: LESSONS[0].id, title: 'Origin reel', where: 'English · Instagram' }];
 	assert.equal(morningNote({ ...base, focus, ready }).url, '/week/a');
 	assert.deepEqual([morningNote({ ...base, ready }).lead, morningNote({ ...base, ready }).title], ['Post today', 'Origin reel']);
+	const due = { title: 'Checkpoint 1', where: 'Studio · X', href: '/roadmap/cp-1' };
+	assert.equal(morningNote({ ...base, focus, due }).url, '/roadmap/cp-1');
+	assert.match(morningNote({ ...base, focus, due }).body, /Then: Film the desk tour\./);
 	const quest = morningNote(base);
 	assert.equal(quest.url, `/learn/${LESSONS[0].id}`);
 	assert.match(quest.body, /1 of \d posts this week/);
@@ -44,4 +47,11 @@ test('the note reads the week, the phase and the hour', () => {
 	assert.match(morningNote({ ...base, focus: stale }).body, /^It has waited 26 days\. First:/);
 	assert.equal(noteAt({ ...base, hour: 21 }).lead, 'Journal');
 	assert.equal(noteAt({ ...base, hour: 21, journaledToday: true }).lead, "Today's quest");
+});
+
+test('a deadline speaks up in its last week and when it is late', () => {
+	const body = (due: string) => morningNote({ ...base, checkpoint: { title: 'First client', due } }).body;
+	assert.doesNotMatch(body('2027-01-20'), /First client/);
+	assert.match(body('2027-01-08'), /First client: 2 days left\./);
+	assert.match(body('2027-01-05'), /First client: 1 day late\./);
 });

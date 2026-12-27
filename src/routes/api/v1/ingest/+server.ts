@@ -1,4 +1,4 @@
-import { applyIngest, allow, markPushed, principalForToken } from '$lib/server/db';
+import { applyIngest, allow, editedByYou, markPushed, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { pushTarget, pushToUser } from '$lib/server/push';
 import { shiftSchedule } from '$lib/server/schedule';
@@ -40,10 +40,11 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			400
 		);
 	}
+	const kept = editedByYou(principal.id, parsed.data);
 	const briefId = applyIngest(principal.id, parsed.data);
 	shiftSchedule(principal.id, Date.now(), { force: true });
 	const pushed = (await pushToUser(principal.id, pushTarget(parsed.data))).sent;
 	markPushed(principal.id, briefId);
 	console.log(`ingest brief=${briefId} type=${parsed.data.type} pushed=${pushed}`);
-	return json({ ok: true, brief_id: briefId, pushed });
+	return json({ ok: true, brief_id: briefId, pushed, kept });
 };

@@ -14,11 +14,11 @@
     "lesson": "Origin-story long-form, 10–12 min",
     "where_it_goes": "YouTube @augustoschndr and logbook/archive",
     "pillar": "The logbook: travel and founder origin",
-    "body": "This is the first day of the calendar. Film the origin story: a designer who built the business across 15 countries, found the world had no soul left to fire his fire, and came home to Brasília to build folders. Include the Turkey hostel beat so Tuesday's reel can be cut from this take. If logbook/archive is not live yet, the video still ships on YouTube and the post follows.",
-    "hook": "I built a business across 15 countries. Then I came home, because the world ran out of fire. This is what I'm building now.",
+    "body": "This is the first day of the calendar. Film the origin story: a designer who ran the business from hostels across 15 countries and stopped in Brasília to build folders. Include one real scene from the road so Tuesday's reel can be cut from this take. If logbook/archive is not live yet, the video still ships on YouTube and the post follows.",
+    "hook": "I ran my business from hostels across 15 countries. Then I stopped, and the journey didn't end. This is what I'm building now.",
     "talking_points": [
-      "I built a business across 15 countries. A hostel in Turkey, a laptop, a client site going live. That was the office.",
-      "I didn't come back to Brazil to slow down. I came back because this is where my fire still burns.",
+      "I ran my business across 15 countries, going from hostel to hostel without knowing the next step. That was the office.",
+      "I'm back in Brasília, and the journey goes on. Now it has a place to start from.",
       "untitledfolderr.co is not an agency anymore. It's a folder of folders, and each one unfolds into an app.",
       "A profile is rented land. A site, a list and a database are ground you own. Use the first to build the second.",
       "Post less. Mean more. Send every view somewhere you own."
@@ -27,7 +27,7 @@
       "caption": "Draw this at the end and hold it for a few seconds. It can also become the logbook header.",
       "nodes": [
         { "id": "road", "label": "15 countries", "detail": "The business, on the road", "kind": "box" },
-        { "id": "home", "label": "Brasília", "detail": "Came home for the fire", "kind": "box" },
+        { "id": "home", "label": "Brasília", "detail": "A place to start from", "kind": "box" },
         { "id": "hold", "label": "untitledfolderr.co", "detail": "A folder of folders", "kind": "terminal" },
         { "id": "f01", "label": "Folder 01", "detail": "Real estate, already a paying client", "kind": "box" }
       ],
@@ -46,7 +46,7 @@
         "id": "2026-11-23-origin",
         "lead": "Mon 23",
         "title": "Film the origin-story long-form",
-        "detail": "YouTube + logbook/archive, 10–12 min. Include the Turkey hostel beat so Tuesday's reel can be cut from it.",
+        "detail": "YouTube + logbook/archive, 10–12 min. Include one real scene from the road so Tuesday's reel can be cut from it.",
         "meta": "Logbook",
         "status": { "label": "Film", "tone": "warning" },
         "guide": {
@@ -58,7 +58,7 @@
             { "title": "Frame the desk", "detail": "Laptop open, notebook in frame, window light from the left." },
             { "title": "Hold the last line", "detail": "Stay on the folder drawing for a few seconds after you stop talking." }
           ],
-          "script": "I built a business across 15 countries.\n\nA hostel in Turkey. A laptop. A client site going live while I was still on the stairs.\n\nI didn't come back to Brazil to slow down. I came back because this is where my fire still burns.\n\nuntitledfolderr.co is not an agency anymore. It's a folder of folders, and each one unfolds into an app.\n\nA profile is rented land. A site, a list, and a database are ground you own.\n\nPost less. Mean more. Send every view somewhere you own.",
+          "script": "I ran my business across 15 countries.\n\nHostel to hostel, without knowing the next step. I still woke up before everyone, made coffee and worked until the end of the morning.\n\nI'm back in Brasília, and the journey goes on. Now it has a place to start from.\n\nuntitledfolderr.co is not an agency anymore. It's a folder of folders, and each one unfolds into an app.\n\nA profile is rented land. A site, a list, and a database are ground you own.\n\nPost less. Mean more. Send every view somewhere you own.",
           "cut": [
             { "title": "0:00", "detail": "Open on the hook. No logo card." },
             { "title": "Cover", "detail": "The folder drawing, held still. That frame is the thumbnail." }
@@ -79,7 +79,7 @@
         "id": "2026-11-24-reel",
         "lead": "Tue 24",
         "title": "Reel cut from the long-form",
-        "detail": "Instagram + Facebook. Hook: A hostel in Turkey, a laptop, a client site going live.",
+        "detail": "Instagram + Facebook. Hook: Hostel to hostel. The same morning in all of them.",
         "meta": "Logbook",
         "status": { "label": "Cut" }
       },

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import LearnPage from '../../routes/learn/+page.svelte';
 	import MorePage from '../../routes/more/+page.svelte';
@@ -17,7 +17,10 @@
 		tabRoot,
 		type TabHref
 	} from '$lib/tabs';
+	import { beltAsk } from '$lib/learn/belt';
+	import BeltArt from './BeltArt.svelte';
 	import TabBar from './TabBar.svelte';
+	import Won from './Won.svelte';
 
 	let {
 		path,
@@ -53,6 +56,15 @@
 	const moving = $derived(dragging || animating);
 	const barPath = $derived(heading ?? (onTab ? (TAB_HREFS[shown] ?? path) : (tabRoot(path) ?? path)));
 	const title = $derived(isTab(path) ? titles[path] : '');
+
+	// A new belt is announced once, on the first tab you open after earning it.
+	let bowed = $state(0);
+	const belt = $derived(tabs.side.belt);
+	async function bow() {
+		bowed = belt.now.rank;
+		await fetch('/api/v1/me/belt', { method: 'POST' }).catch(() => undefined);
+		await invalidateAll();
+	}
 
 	$effect(() => {
 		pathNow = path;
@@ -380,3 +392,9 @@
 	</div>
 	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>
+{#if onTab && belt.now.rank > Math.max(tabs.side.beltSeen, bowed)}
+	<Won tag="New belt" sub="{beltAsk(belt)} to {belt.next.name}" stay={0} onclose={bow}>
+		{#snippet seal()}<BeltArt color={belt.now.color} dan={belt.now.dan} width={240} />{/snippet}
+		{belt.now.name}
+	</Won>
+{/if}

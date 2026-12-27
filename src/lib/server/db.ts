@@ -12,6 +12,7 @@ import {
 import { assertEnv, databasePath, displayName } from './env';
 import { nowIso, nowMs } from './time';
 import { keepSchedule } from '$lib/schedule';
+import { addNote } from './notes';
 import { ingestSchema, type IngestPayload } from './schema';
 import sampleBrief from '../../../docs/example-payload.json';
 
@@ -207,6 +208,17 @@ CREATE TABLE IF NOT EXISTS plan_milestone (
   PRIMARY KEY (user_id, id)
 );
 
+CREATE TABLE IF NOT EXISTS checkpoint (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  due TEXT,
+  reached_on TEXT,
+  paid_on TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id)
+);
+
 CREATE TABLE IF NOT EXISTS study_block (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES user(id),
@@ -307,6 +319,38 @@ CREATE TABLE IF NOT EXISTS journal (
   crumb_day TEXT
 );
 
+CREATE TABLE IF NOT EXISTS piece (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  id TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  brand TEXT,
+  channel TEXT,
+  part TEXT,
+  post_on TEXT,
+  note TEXT,
+  posts_json TEXT NOT NULL,
+  posted_day TEXT,
+  edited_epoch INTEGER,
+  archived INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id)
+);
+
+CREATE TABLE IF NOT EXISTS note (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES user(id),
+  sender TEXT NOT NULL,
+  about_kind TEXT,
+  about_id TEXT,
+  ext_id TEXT,
+  text TEXT NOT NULL,
+  epoch INTEGER NOT NULL,
+  read_at TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE (user_id, ext_id)
+);
+
 CREATE TABLE IF NOT EXISTS coach_sent (
   user_id TEXT NOT NULL REFERENCES user(id),
   day TEXT NOT NULL,
@@ -349,6 +393,10 @@ export function db(): Database.Database {
 		ensureColumn(database, 'todo', 'base_date', 'base_date TEXT');
 		for (const column of ['area', 'brand', 'channel']) ensureColumn(database, 'todo', column, `${column} TEXT`);
 		ensureColumn(database, 'todo', 'xp', 'xp INTEGER');
+		// When you last changed the task in the app. Set, it keeps later briefs from writing over your words.
+		ensureColumn(database, 'todo', 'edited_epoch', 'edited_epoch INTEGER');
+		ensureColumn(database, 'plan_milestone', 'due', 'due TEXT');
+		ensureColumn(database, 'checkpoint', 'paid_on', 'paid_on TEXT');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
 	}
 	return database;
@@ -500,6 +548,19 @@ function keptTick(
 		statusEpoch = epoch;
 	}
 	return { done, doneAt, statusEpoch };
+}
+
+function parseGuideSteps(guideJson: string | null): unknown[] {
+	return (guideJson ? (JSON.parse(guideJson) as { steps?: unknown[] }).steps : null) ?? [];
+}
+
+/** Items this brief may not reword, because you edited them in the app. Claude gets the list back, so nothing is skipped in silence. */
+export function editedByYou(userId: string, payload: IngestPayload): { todos: string[]; pieces: string[] } {
+	const pick = (table: 'todo' | 'piece', items: { id: string; replace_edit?: boolean }[] = []) => {
+		const edited = db().prepare(`SELECT 1 FROM ${table} WHERE user_id = ? AND id = ? AND edited_epoch IS NOT NULL`);
+		return items.filter((item) => !item.replace_edit && edited.get(userId, item.id)).map((item) => item.id);
+	};
+	return { todos: pick('todo', payload.todos?.items), pieces: pick('piece', payload.pieces) };
 }
 
 function syncChecklist(
@@ -666,23 +727,24 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 			if (payload.todos.items.length === 0) {
 				db()
 					.prepare(
-						`UPDATE todo SET archived = 1, brief_id = ?, updated_at = ? WHERE user_id = ? AND archived = 0`
+						`UPDATE todo SET archived = 1, brief_id = ?, updated_at = ? WHERE user_id = ? AND archived = 0 AND edited_epoch IS NULL AND id NOT LIKE 'own-%'`
 					)
 					.run(payload.id, now, userId);
 				db()
 					.prepare(
-						`UPDATE checklist SET archived = 1, updated_at = ? WHERE user_id = ? AND parent_kind = 'todo' AND archived = 0`
+						`UPDATE checklist SET archived = 1, updated_at = ? WHERE user_id = ? AND parent_kind = 'todo' AND archived = 0
+             AND parent_id NOT IN (SELECT id FROM todo WHERE todo.user_id = checklist.user_id AND (edited_epoch IS NOT NULL OR id LIKE 'own-%'))`
 					)
 					.run(now, userId);
 			} else {
 				const select = db().prepare(
-					'SELECT done, done_at, status_epoch, guide_json, base_date, scheduled_on, area, brand, channel, xp FROM todo WHERE user_id = ? AND id = ?'
+					'SELECT text, meta, archived, done, done_at, status_epoch, guide_json, base_date, scheduled_on, area, brand, channel, xp, edited_epoch FROM todo WHERE user_id = ? AND id = ?'
 				);
 				const upsert = db().prepare(
 					`INSERT INTO todo (
             user_id, id, brief_id, sort_order, text, meta, done, done_at, status_epoch, guide_json,
-            base_date, scheduled_on, archived, updated_at, area, brand, channel, xp
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            base_date, scheduled_on, archived, updated_at, area, brand, channel, xp, edited_epoch
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(user_id, id) DO UPDATE SET
              brief_id = excluded.brief_id,
              sort_order = excluded.sort_order,
@@ -699,11 +761,15 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
              area = excluded.area,
              brand = excluded.brand,
              channel = excluded.channel,
-             xp = excluded.xp`
+             xp = excluded.xp,
+             edited_epoch = excluded.edited_epoch`
 				);
 				payload.todos.items.forEach((item, index) => {
 					const existing = select.get(userId, item.id) as
 						| {
+								text: string;
+								meta: string | null;
+								archived: number;
 								done: number;
 								done_at: string | null;
 								status_epoch: number | null;
@@ -714,35 +780,40 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 								brand: string | null;
 								channel: string | null;
 								xp: number | null;
+								edited_epoch: number | null;
 						  }
 						| undefined;
+					// You changed this one by hand: your words, labels, day and steps stay, the rest of the brief still lands.
+					const yours = existing?.edited_epoch && !item.replace_edit ? existing : null;
 					const kept = keptTick(existing, item, now, epoch);
-					const dates = keepSchedule(
+					const dates = yours ? { base: yours.base_date, scheduled: yours.scheduled_on } : keepSchedule(
 						existing ? { base: existing.base_date, scheduled: existing.scheduled_on } : null,
 						item.date,
 						item.id
 					);
-					const archived = item.archived === true ? 1 : 0;
+					const archived = item.archived === true || yours?.archived ? 1 : 0;
+					const guide = item.guide && yours ? { ...item.guide, steps: parseGuideSteps(yours.guide_json) } : item.guide;
 					upsert.run(
 						userId,
 						item.id,
 						payload.id,
 						index,
-						item.text,
-						item.meta ?? null,
+						yours ? yours.text : item.text,
+						yours ? yours.meta : (item.meta ?? null),
 						kept.done,
 						kept.doneAt,
 						kept.statusEpoch,
-						item.guide ? JSON.stringify(item.guide) : (existing?.guide_json ?? null),
+						guide ? JSON.stringify(guide) : (existing?.guide_json ?? null),
 						dates.base,
 						dates.scheduled,
 						archived,
 						now,
 						// Like the guide, a label left out of a post stays as it was; null clears it.
-						item.area === undefined ? (existing?.area ?? null) : item.area,
-						item.brand === undefined ? (existing?.brand ?? null) : item.brand,
-						item.channel === undefined ? (existing?.channel ?? null) : item.channel,
-						item.xp === undefined ? (existing?.xp ?? null) : item.xp
+						yours || item.area === undefined ? (existing?.area ?? null) : item.area,
+						yours || item.brand === undefined ? (existing?.brand ?? null) : item.brand,
+						yours || item.channel === undefined ? (existing?.channel ?? null) : item.channel,
+						item.xp === undefined ? (existing?.xp ?? null) : item.xp,
+						yours?.edited_epoch ?? null
 					);
 					if (archived) {
 						db()
@@ -759,6 +830,10 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 		}
 
 		if (payload.plan) {
+			// A plan sent again without its dates keeps them.
+			const dues = new Map(
+				(db().prepare('SELECT id, due FROM plan_milestone WHERE user_id = ?').all(userId) as { id: string; due: string | null }[]).map((row) => [row.id, row.due])
+			);
 			db().prepare('DELETE FROM plan_milestone WHERE user_id = ?').run(userId);
 			db().prepare('DELETE FROM plan_phase WHERE user_id = ?').run(userId);
 			const insertPhase = db().prepare(
@@ -766,8 +841,8 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
          VALUES (?, ?, ?, ?, ?, ?)`
 			);
 			const insertMilestone = db().prepare(
-				`INSERT INTO plan_milestone (user_id, id, phase_id, title, detail, sort_order, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+				`INSERT INTO plan_milestone (user_id, id, phase_id, title, detail, due, sort_order, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 			);
 			const phases = [...payload.plan.phases].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 			for (const phase of phases) {
@@ -779,6 +854,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 						phase.id,
 						milestone.title,
 						milestone.detail ?? null,
+						milestone.due ?? dues.get(milestone.id) ?? null,
 						index,
 						now
 					);
@@ -816,6 +892,37 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 		};
 		replaceGroup('study', 'study_intro');
 		replaceGroup('reels_rules', 'reels_intro');
+
+		if (payload.pieces) {
+			const upsert = db().prepare(
+				`INSERT INTO piece (user_id, id, sort_order, title, brand, channel, part, post_on, note, posts_json, archived, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(user_id, id) DO UPDATE SET
+           sort_order = excluded.sort_order, title = excluded.title, brand = excluded.brand, channel = excluded.channel,
+           part = excluded.part, post_on = excluded.post_on, note = excluded.note, posts_json = excluded.posts_json,
+           archived = excluded.archived, updated_at = excluded.updated_at, edited_epoch = NULL
+         WHERE piece.posted_day IS NULL AND (piece.edited_epoch IS NULL OR ?)`
+			);
+			payload.pieces.forEach((item, index) =>
+				upsert.run(
+					userId,
+					item.id,
+					index,
+					item.title,
+					item.brand ?? null,
+					item.channel ?? null,
+					item.part ?? null,
+					item.post_on ?? null,
+					item.note ?? null,
+					JSON.stringify(item.posts),
+					item.archived ? 1 : 0,
+					now,
+					item.replace_edit ? 1 : 0
+				)
+			);
+		}
+
+		for (const item of payload.notes ?? []) addNote(userId, 'claude', item.text, item.about ?? null, item.id);
 
 		if (payload.decisions) {
 			const select = db().prepare('SELECT status FROM decision WHERE user_id = ? AND id = ?');
