@@ -6,6 +6,8 @@ import { timeZone } from './env';
 import { checkpointXp } from './checkpoints';
 import { duePiece } from './pieces';
 import { nowIso, nowMs } from './time';
+import { bestCount, bigGoalFor, type BigGoalView } from '$lib/learn/belt';
+import { getMeta, setMeta } from './db';
 
 export type LearnProgress = {
 	done: string[];
@@ -24,6 +26,9 @@ export type LearnProgress = {
 	decided: string[];
 	next: string | null;
 	belt: BeltView;
+	bigGoal: BigGoalView | null;
+	/** The last count typed in, and its day. */
+	followers: { count: number; day: string; best: number } | null;
 	trees: number;
 	dragons: number;
 	badges: ReturnType<typeof badgesFor>;
@@ -33,6 +38,23 @@ const MAX_TEXT = 4000;
 
 function today(): string {
 	return isoDateInZone(nowMs(), timeZone());
+}
+
+export const MAX_FOLLOWERS = 100_000_000;
+
+function followerDays(userId: string): Record<string, number> {
+	return JSON.parse(getMeta(userId, 'followers') || '{}');
+}
+
+export function saveFollowers(userId: string, count: number): void {
+	setMeta(userId, 'followers', JSON.stringify({ ...followerDays(userId), [today()]: count }), '');
+}
+
+/** A slip found on a later day: drops every count above the newest one, so a wrong best does not stand forever. */
+export function dropHigherCounts(userId: string): void {
+	const days = Object.entries(followerDays(userId)).sort();
+	const newest = days.at(-1)?.[1] ?? 0;
+	setMeta(userId, 'followers', JSON.stringify(Object.fromEntries(days.filter(([, count]) => count <= newest))), '');
 }
 
 type JournalRow = { id: number; day: string; text: string; crumb_day: string | null };
@@ -78,11 +100,15 @@ export function learnProgress(userId: string): LearnProgress {
 	const xp = rows.reduce((sum, r) => sum + r.xp, 0);
 	const letters = posts.filter((r) => r.lesson_id === LETTER_ID).map((r) => r.day);
 	const social = posts.filter((r) => r.lesson_id !== LETTER_ID).map((r) => r.day);
+	const counts = followerDays(userId);
+	const lastCount = Object.keys(counts).sort().at(-1);
 	return {
 		done: ids,
 		ready: readyIds(userId, ids).length + (duePiece(userId) ? 1 : 0),
 		xp,
-		belt: beltFor(xp, posts.length),
+		belt: beltFor(xp, posts.length, bestCount(counts)),
+		bigGoal: bigGoalFor(bestCount(counts)),
+		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,
 		trees: treesOf(rows),
 		dragons: dragonsOf(social, letters, journalDays),
 		badges: badgesFor({

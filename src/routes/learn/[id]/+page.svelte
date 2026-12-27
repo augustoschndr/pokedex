@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { deserialize, enhance } from '$app/forms';
-	import { assemble, findLesson, graded, kindOf, lessonXp, NEXT_STEPS, slotsOf, SPOKEN, type Step } from '$lib/learn/course';
+	import { assemble, findLesson, graded, kindOf, lessonXp, NEXT_STEPS, slotsOf, SPOKEN, type Step, type Watch } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 	import { seededShuffle, TONES } from '$lib/learn/tones';
 
@@ -16,6 +16,9 @@
 	let right = $state(0);
 	let checked = $state<null | { ok: boolean; title: string; body: string }>(null);
 	let finished = $state(false);
+	/** The YouTube video playing on this page. Nothing loads from YouTube before you tap. */
+	let watching = $state<string | null>(null);
+	const youtubeId = (url: string) => /^https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})/.exec(url)?.[1];
 	let sending = $state(false);
 
 	// Per-step answer state, reset on every step.
@@ -156,10 +159,23 @@
 
 	function onKey(event: KeyboardEvent) {
 		if (event.key !== 'Enter' || event.target instanceof HTMLTextAreaElement || finished) return;
+		// Enter on a video opens it, not the next step.
+		if (event.target instanceof Element && event.target.closest('.steal')) return;
 		if (checked) next();
 		else if (ready) check();
 	}
 </script>
+
+{#snippet watchRow(w: Watch)}
+	<span class="play" aria-hidden="true">
+		<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 2.5v9l7.5-4.5L4 2.5Z" fill="currentColor" /></svg>
+	</span>
+	<span class="watch-copy">
+		<span class="watch-title">{w.title}</span>
+		<span class="watch-by">{w.by}</span>
+		<span class="watch-steal">{w.steal}</span>
+	</span>
+{/snippet}
 
 <svelte:window onkeydown={onKey} />
 <svelte:head><title>{lesson.title} · Learn · Pokedex</title></svelte:head>
@@ -218,16 +234,19 @@
 						<section class="steal" aria-label="Steal this">
 							<p class="tag">Steal this · watch first</p>
 							{#each lesson.watch as w (w.url)}
-								<a class="watch" href={w.url} target="_blank" rel="noopener noreferrer">
-									<span class="play" aria-hidden="true">
-										<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 2.5v9l7.5-4.5L4 2.5Z" fill="currentColor" /></svg>
-									</span>
-									<span class="watch-copy">
-										<span class="watch-title">{w.title}</span>
-										<span class="watch-by">{w.by}</span>
-										<span class="watch-steal">{w.steal}</span>
-									</span>
-								</a>
+								{@const video = w.noEmbed ? null : youtubeId(w.url)}
+								{#if video}
+									<div class="watch-item">
+										<button class="watch" type="button" aria-expanded={watching === video} onclick={() => (watching = watching === video ? null : video)}>{@render watchRow(w)}</button>
+										{#if watching === video}
+											<!-- YouTube refuses to play without the page's address (error 153), so this frame sends it. -->
+											<iframe src="https://www.youtube-nocookie.com/embed/{video}?autoplay=1&playsinline=1&rel=0" title={w.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+											<a class="watch-out" href={w.url} target="_blank" rel="noopener noreferrer">Open in YouTube</a>
+										{/if}
+									</div>
+								{:else}
+									<a class="watch watch-item" href={w.url} target="_blank" rel="noopener noreferrer">{@render watchRow(w)}</a>
+								{/if}
 							{/each}
 						</section>
 					{/if}
@@ -378,8 +397,10 @@
 	.points-list li { padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); line-height: 1.4; font-size: 15px; }
 
 	.steal { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--ink); }
-	.watch { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-	.watch:first-of-type { margin-top: 4px; }
+	.watch-item { border-bottom: 1px solid var(--line); }
+	.watch { display: flex; gap: 14px; width: 100%; padding: 16px 0; border: 0; background: none; text-align: left; text-decoration: none; }
+	.steal iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: var(--fill); }
+	.watch-out { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--muted); }
 	.watch:active { opacity: 0.6; }
 	.play { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--bg); }
 	.play svg { margin-left: 2px; }

@@ -18,7 +18,7 @@ export type Step =
 
 /** model = the creator this quest copies; format = what you walk away with. */
 /** One real piece to watch before you write: what it is, who made it, and the one move to steal. */
-export type Watch = { title: string; by: string; url: string; steal: string };
+export type Watch = { title: string; by: string; url: string; steal: string; /** The owner only lets it play on youtube.com. */ noEmbed?: true };
 export type Lesson = { id: string; title: string; model: string; format: string; where: string; watch: Watch[]; steps: Step[] };
 export type Unit = { id: string; title: string; goal: string; tone: Tone; lessons: Lesson[] };
 /** ends = the phase deadline (ISO day); decisions = the calls to make before it. */
@@ -701,7 +701,7 @@ export const COURSE: Section[] = [
 						format: 'Reel, 45 s, whiteboard',
 						where: 'Portuguese · Reate Instagram',
 						watch: [
-							{ title: "This ONE equation will make you rich", by: "Alex Hormozi", url: "https://www.youtube.com/watch?v=5MHQr-Z17Hc", steal: "He draws four words on a board and fills them with examples. Watch the first five minutes." }
+							{ title: "This ONE equation will make you rich", by: "Alex Hormozi", url: "https://www.youtube.com/watch?v=5MHQr-Z17Hc", noEmbed: true, steal: "He draws four words on a board and fills them with examples. Watch the first five minutes." }
 						],
 						steps: [
 							{
@@ -853,7 +853,7 @@ export const COURSE: Section[] = [
 						format: 'WhatsApp reply script',
 						where: 'Portuguese · WhatsApp',
 						watch: [
-							{ title: "3 simple steps to close any sale", by: "Alex Hormozi", url: "https://www.youtube.com/watch?v=CojS0DwflXc", steal: "He asks before he pitches. Copy the questions, not the tone." }
+							{ title: "3 simple steps to close any sale", by: "Alex Hormozi", url: "https://www.youtube.com/watch?v=CojS0DwflXc", noEmbed: true, steal: "He asks before he pitches. Copy the questions, not the tone." }
 						],
 						steps: [
 							{

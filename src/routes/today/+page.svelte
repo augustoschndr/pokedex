@@ -58,12 +58,12 @@
 			</ol>
 		</div>
 		<div class="xp-belt"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
-		<div class="xp-belt"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+		<div class="xp-belt"><BeltStrip belt={data.belt} bigGoal={data.bigGoal} trees={data.trees} dragons={data.dragons} /></div>
 	</section>
 	</div>
 
 	<div class="belt-row narrow-only"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
-	<div class="belt-row narrow-only"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+	<div class="belt-row narrow-only"><BeltStrip belt={data.belt} bigGoal={data.bigGoal} trees={data.trees} dragons={data.dragons} /></div>
 
 	<a class="lstats week-strip narrow-only" href="/week">
 		<div class="lstat"><b>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>

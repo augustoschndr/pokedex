@@ -15,13 +15,16 @@ export const BELTS = [
 	{ name: 'Brown', xp: 8600, posts: 100, color: '#7a4a2b' },
 	{ name: 'Black', xp: 12000, posts: 150, color: '#1b1917' }
 ] as const;
-const BLACK = BELTS.length - 1;
+export const BLACK = BELTS.length - 1;
 
-export type Belt = { rank: number; name: string; xp: number; posts: number; color: string; /** Gold bars on the black belt. */ dan: number };
+/** The big goals, in followers over all accounts. Black asks for the first, each dan for the next. The coloured belts never ask: you can't control followers, only the work. */
+export const BIG_GOALS = [9_000, 45_000, 135_000, 400_000, 1_000_000];
+
+export type Belt = { rank: number; name: string; xp: number; posts: number; followers: number; color: string; /** Gold bars on the black belt. */ dan: number };
 
 const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 
-/** After black the ladder goes on: another dan every 4,000 XP and 50 posts. */
+/** After black the ladder goes on: another dan every 4,000 XP and 50 posts, at the next big goal. */
 export function beltOf(rank: number): Belt {
 	const base = BELTS[Math.min(rank, BLACK)];
 	const over = Math.max(0, rank - BLACK);
@@ -30,16 +33,18 @@ export function beltOf(rank: number): Belt {
 		name: over ? `Black belt, ${nth(over + 1)} dan` : `${base.name} belt`,
 		xp: base.xp + over * 4000,
 		posts: base.posts + over * 50,
+		followers: rank < BLACK ? 0 : BIG_GOALS[Math.min(over, BIG_GOALS.length - 1)],
 		color: base.color,
 		dan: rank < BLACK ? 0 : over + 1
 	};
 }
 
-export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; xpPart: number; postsPart: number };
+export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; followersLeft: number; xpPart: number; postsPart: number };
 
-export function beltFor(xp: number, posts: number): BeltView {
+export function beltFor(xp: number, posts: number, followers = 0): BeltView {
 	let rank = 0;
-	while (xp >= beltOf(rank + 1).xp && posts >= beltOf(rank + 1).posts) rank++;
+	const earned = (b: Belt) => xp >= b.xp && posts >= b.posts && followers >= b.followers;
+	while (earned(beltOf(rank + 1))) rank++;
 	const now = beltOf(rank);
 	const next = beltOf(rank + 1);
 	const part = (have: number, from: number, to: number) => Math.min(1, Math.max(0, (have - from) / (to - from)));
@@ -48,15 +53,29 @@ export function beltFor(xp: number, posts: number): BeltView {
 		next,
 		xpLeft: Math.max(0, next.xp - xp),
 		postsLeft: Math.max(0, next.posts - posts),
+		followersLeft: Math.max(0, next.followers - followers),
 		xpPart: part(xp, now.xp, next.xp),
 		postsPart: part(posts, now.posts, next.posts)
 	};
 }
 
+export type BigGoalView = { have: number; goal: number; part: number; belt: string };
+
+/** The mountain behind the belts: the first big goal not reached yet. Null once all are. */
+export function bigGoalFor(followers: number): BigGoalView | null {
+	const i = BIG_GOALS.findIndex((goal) => followers < goal);
+	return i < 0 ? null : { have: followers, goal: BIG_GOALS[i], part: followers / BIG_GOALS[i], belt: beltOf(BLACK + i).name };
+}
+
+/** One count per day, so typing again the same day fixes a slip. The best day counts: a belt is never taken back. */
+export function bestCount(days: Record<string, number>): number {
+	return Math.max(0, ...Object.values(days));
+}
+
 /** "210 XP and 2 posts" */
-export function beltAsk(b: { xpLeft: number; postsLeft: number }): string {
-	const asks = [b.xpLeft ? `${b.xpLeft} XP` : '', b.postsLeft ? `${b.postsLeft} ${b.postsLeft === 1 ? 'post' : 'posts'}` : ''];
-	return asks.filter(Boolean).join(' and ');
+export function beltAsk(b: { xpLeft: number; postsLeft: number; followersLeft: number }): string {
+	const asks = [b.xpLeft ? `${b.xpLeft.toLocaleString('en')} XP` : '', b.postsLeft ? `${b.postsLeft} ${b.postsLeft === 1 ? 'post' : 'posts'}` : '', b.followersLeft ? `${b.followersLeft.toLocaleString('en')} ${b.followersLeft === 1 ? 'follower' : 'followers'}` : ''].filter(Boolean);
+	return asks.length > 2 ? `${asks[0]}, ${asks[1]} and ${asks[2]}` : asks.join(' and ');
 }
 
 /** Days that reached the goal. */

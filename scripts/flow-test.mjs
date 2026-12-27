@@ -706,6 +706,7 @@ try {
 	check((await media('cp-1.png', { headers: { cookie, 'if-none-match': tag } })).status === 304, 'an unchanged file is not sent again');
 	const part = await media('cp-1.png', { headers: { cookie, range: 'bytes=2-5' } });
 	check(part.status === 206 && part.headers.get('content-range') === `bytes 2-5/${png.length}` && Buffer.from(await part.arrayBuffer()).equals(png.subarray(2, 6)), 'media answers a range');
+	check(part.headers.get('content-encoding') === 'identity' && part.headers.get('content-length') === '4', 'media tells the proxy not to compress it');
 	const pieces = (text, more = {}) => ({
 		id: 'pieces-1',
 		type: 'ad_hoc',
@@ -806,6 +807,18 @@ try {
 	check((await api('/api/v1/notes', { bearer: token })).json.notes.at(-1).read === true, 'a fetched note is marked read');
 	check((await api('/api/v1/notes', { method: 'DELETE', cookie, body: { id: heard.id } })).status === 409, 'a read note cannot be taken back');
 	check((await form('/belt?/reward', { at: '6', text: 'A good dinner' })).type === 'success', 'reward saved');
+	check((await form('/belt?/followers', { count: '1.240' })).type === 'success', 'followers saved');
+	check((await form('/belt?/followers', { count: 'many' })).type === 'failure', 'followers need a number');
+	check((await form('/belt?/followers', { count: '9.0000' })).type === 'failure', 'followers refuse a half-written number');
+	check((await (await fetch(origin + '/belt', { headers: { cookie } })).text()).includes('value="1240"'), 'followers show on the belt page');
+	{
+		const db = new Database(dbPath);
+		db.prepare("UPDATE screen_meta SET value = ? WHERE key = 'followers'").run(JSON.stringify({ '2020-01-01': 12400, '2020-01-02': 900, [zoneToday]: 1240 }));
+		check((await form('/belt?/slip', {})).type === 'success', 'a slip in an older count is dropped');
+		const left = JSON.parse(db.prepare("SELECT value FROM screen_meta WHERE key = 'followers'").get().value);
+		check(!left['2020-01-01'] && left['2020-01-02'] === 900 && left[zoneToday] === 1240, 'the other counts stay');
+		db.close();
+	}
 	for (const page of ['/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
 
 	const exported = await api('/api/v1/me/export', { cookie });

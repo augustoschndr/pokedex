@@ -5,7 +5,7 @@
 	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
 	import type { LearnProgress } from '$lib/server/learn';
 
-	type Trail = Omit<LearnProgress, 'belt' | 'trees' | 'dragons' | 'badges'>;
+	type Trail = Omit<LearnProgress, 'belt' | 'bigGoal' | 'followers' | 'trees' | 'dragons' | 'badges'>;
 	let { data }: { data: { progress: Trail | null } } = $props();
 
 	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, weekXp: 0, days: [], today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };

@@ -1,14 +1,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import BeltArt from '$lib/components/BeltArt.svelte';
+	import { formatShort } from '$lib/calendar';
 	import { keepForm } from '$lib/keep-form';
-	import { beltAsk, BELTS, DAY_GOAL } from '$lib/learn/belt';
+	import { beltAsk, beltOf, BELTS, BIG_GOALS, BLACK, DAY_GOAL } from '$lib/learn/belt';
 	import { WEEKLY_JOURNAL, WEEKLY_POSTS } from '$lib/learn/course';
 
 	let { data } = $props();
 	const belt = $derived(data.belt);
 	let saved = $state<number | null>(null);
 	let failed = $state<number | null>(null);
+	let countSaved = $state(false);
+	let countFailed = $state('');
+	const best = $derived(data.followers?.best ?? 0);
+	const bars = $derived([
+		{ label: 'XP', have: data.xp, want: belt.next.xp, part: belt.xpPart },
+		{ label: 'Posts out', have: data.posts, want: belt.next.posts, part: belt.postsPart },
+		...(belt.next.followers ? [{ label: 'Followers', have: best, want: belt.next.followers, part: Math.min(1, best / belt.next.followers) }] : [])
+	]);
 	const n = (value: number) => value.toLocaleString('en');
 </script>
 
@@ -25,7 +34,7 @@
 		<div class="belt-lead">
 			<div class="hero-card belt-card">
 				<BeltArt color={belt.now.color} dan={belt.now.dan} width={280} />
-				{#each [['XP', data.xp, belt.next.xp, belt.xpPart], ['Posts out', data.posts, belt.next.posts, belt.postsPart]] as const as [label, have, want, part] (label)}
+				{#each bars as { label, have, want, part } (label)}
 					<div class="ask">
 						<p><span>{label}</span><b>{n(Math.min(have, want))} / {n(want)}</b></p>
 						<span class="ask-bar" aria-hidden="true"><i style:width="{part * 100}%"></i></span>
@@ -34,17 +43,42 @@
 			</div>
 
 			<section class="section">
+				<h2>The big goals</h2>
+				<p class="meta" style="margin-top: 8px">Work earns the coloured belts. Black and every dan after it also ask for people who follow you, all your accounts together.</p>
+				<ol class="goals">
+					{#each BIG_GOALS as goal, i (goal)}
+						{@const now = data.bigGoal?.goal === goal}
+						<li class:is-now={now} class:is-ahead={!now && (data.bigGoal?.goal ?? Infinity) < goal}>
+							<p><b>{n(goal)}</b><span>{beltOf(BLACK + i).name.replace('Black belt, ', '')}{now && data.followers ? ` · ${n(goal - data.bigGoal!.have)} to go` : ''}</span></p>
+							{#if now && data.bigGoal}<span class="goal-bar" aria-hidden="true"><i style:width="{data.bigGoal.part * 100}%"></i></span>{/if}
+							{#if !now && (data.bigGoal?.goal ?? Infinity) > goal}<span class="visually-hidden">Reached</span>{/if}
+						</li>
+					{/each}
+				</ol>
+				<form class="followers" method="POST" action="?/followers" use:enhance={keepForm((end) => { countSaved = end === 'saved'; countFailed = end === 'saved' ? '' : end === 'offline' ? 'No connection. Nothing is lost, so try again.' : 'Not saved. Write the whole number, like 1240.'; })}>
+					<label for="count">Your followers today</label>
+					<div><input id="count" class="field" name="count" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Such as 1240" value={data.followers?.count ?? ''} oninput={() => { countSaved = false; countFailed = ''; }} aria-describedby="count-note" />
+					<button class="chip">{countSaved ? 'Saved' : 'Save'}</button></div>
+					{#if countFailed}<p id="count-note" class="error" role="alert">{countFailed}</p>
+					{:else}<p id="count-note" class="meta">{data.followers ? `Last count on ${formatShort(data.followers.day)}. ` : ''}Once a week is enough. Your best count is the one that stays.</p>{/if}
+				</form>
+				{#if data.followers && best > data.followers.count}
+					<form class="slip" method="POST" action="?/slip" use:enhance={keepForm((end) => (countFailed = end === 'offline' ? 'No connection. Nothing is lost, so try again.' : ''))}><p class="meta">Your best is {n(best)}.</p><button class="text-btn">That was a slip</button></form>
+				{/if}
+			</section>
+
+			<section class="section">
 				<h2>The way to black</h2>
 				<ol class="rows">
 					{#each BELTS as step, i (step.name)}
 						<li class="row" class:is-ahead={i > belt.now.rank}>
 							<BeltArt color={step.color} dan={i === BELTS.length - 1 ? 1 : 0} width={56} />
-							<div class="row-main"><p class="row-title">{step.name}</p><p class="row-sub">{step.xp ? `${n(step.xp)} XP and ${step.posts} posts` : 'Where everyone starts'}</p></div>
+							<div class="row-main"><p class="row-title">{step.name}</p><p class="row-sub">{step.xp ? `${n(step.xp)} XP and ${step.posts} posts${i === BLACK ? `, and ${n(BIG_GOALS[0])} followers` : ''}` : 'Where everyone starts'}</p></div>
 							<span class="row-end" class:is-hot={i === belt.now.rank}>{i === belt.now.rank ? 'You are here' : i < belt.now.rank ? 'Earned' : ''}</span>
 						</li>
 					{/each}
 				</ol>
-				<p class="meta" style="margin-top: 12px">After black come the dans, one every 4,000 XP and 50 posts. A belt is never taken back for a quiet week.</p>
+				<p class="meta" style="margin-top: 12px">After black come the dans, one every 4,000 XP and 50 posts, at the next big goal. A belt is never taken back for a quiet week.</p>
 			</section>
 		</div>
 
@@ -103,6 +137,21 @@
 	.ask-bar i { display: block; height: 100%; border-radius: 99px; background: #a9c5f0; }
 	:global([data-theme="dark"]) .ask-bar i { background: #2443c9; }
 	.row.is-ahead .row-main { opacity: 0.7; }
+	.goals { list-style: none; margin-top: 12px; }
+	.goals li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+	.goals p { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
+	.goals b { font-weight: 500; }
+	.goals p span { font-size: 14px; color: var(--muted); }
+	.goals .is-now b { font-size: 28px; line-height: 1.15; }
+	.goals .is-ahead { opacity: 0.7; }
+	.goal-bar { display: block; height: 6px; margin-top: 12px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+	.goal-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+	.followers { margin-top: 20px; }
+	.followers label { font-weight: 500; }
+	.followers div { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+	.followers .field { flex: 1; min-width: 0; min-height: 44px; padding: 8px 14px; background: var(--card); }
+	.followers .chip { flex: none; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }
+	.slip { display: flex; align-items: center; gap: 12px; }
 	.grove { margin-top: 16px; font-size: 24px; line-height: 1.35; overflow-wrap: anywhere; }
 	.is-empty { filter: grayscale(1); opacity: 0.28; }
 	.tier { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }

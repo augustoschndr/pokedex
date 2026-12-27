@@ -45,7 +45,7 @@ Motion here is not gated on Reduce Motion, on purpose: Baltha keeps that setting
 
 ## Steal this
 
-Every quest carries `watch`: one or two real pieces to watch before writing, each with the one move to steal. They show under the first step. Links were checked against YouTube on 2026-12-15; `scripts/learn.test.ts` only checks their shape, not that they still exist. Spacing in Learn follows 8, 12, 16, 24, 32, 48.
+Every quest carries `watch`: one or two real pieces to watch before writing, each with the one move to steal. They show under the first step and YouTube ones play right there after a tap (`noEmbed` marks the ones whose owner only allows youtube.com; those open YouTube). Links were checked against YouTube on 2026-12-15; `scripts/learn.test.ts` only checks their shape, not that they still exist. Spacing in Learn follows 8, 12, 16, 24, 32, 48.
 
 ## The weekly system (third pass)
 
@@ -66,7 +66,7 @@ Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, 
 
 XP leads somewhere now. All of it is counted from what is already stored (`src/lib/learn/belt.ts`), so nothing can drift, and none of it is ever taken back.
 
-- **Belts**: a belt needs XP *and* posts out, so study alone never earns one. White to black, then a dan every 4,000 XP and 50 posts. A new belt gets one full-screen moment, once (`belt_seen`).
+- **Belts**: a belt needs XP *and* posts out, so study alone never earns one. White to black, then a dan every 4,000 XP and 50 posts. Black and each dan also ask for the next of the big goals (`BIG_GOALS`: 9k, 45k, 135k, 400k, 1M followers over all accounts), typed in by hand on `/belt`, one count a day; the best one stands, unless "That was a slip" drops it. The coloured belts never ask for followers, because only the work is in your hands. A new belt gets one full-screen moment, once (`belt_seen`).
 - **Trees**: one for each day with 30 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
 - **Achievements**: nine, three levels each, like GitHub's. They count things done, never time in the app.
 

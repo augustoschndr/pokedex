@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { badgesFor, beltAsk, beltFor, beltOf, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
+import { badgesFor, beltAsk, beltFor, beltOf, bestCount, bigGoalFor, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
 
 test('a belt needs the XP and the posts, and the ladder never ends', () => {
 	assert.equal(beltFor(0, 0).now.name, 'White belt');
@@ -9,9 +9,19 @@ test('a belt needs the XP and the posts, and the ladder never ends', () => {
 	assert.equal(beltAsk(beltFor(90, 1)), '210 XP and 2 posts');
 	assert.equal(beltFor(300, 3).now.name, 'Yellow belt');
 	assert.deepEqual([beltFor(600, 3).xpPart, beltFor(600, 3).postsPart], [0.5, 0]);
-	assert.equal(beltFor(12000, 150).now.dan, 1);
-	assert.equal(beltFor(16000, 200).now.name, 'Black belt, 2nd dan');
+	assert.equal(beltFor(12000, 150, 9000).now.dan, 1);
+	assert.equal(beltFor(16000, 200, 45000).now.name, 'Black belt, 2nd dan');
 	assert.equal(beltOf(17).name, 'Black belt, 11th dan');
+});
+
+test('black and the dans also ask for the big goals, the coloured belts never do', () => {
+	assert.equal(beltFor(8600, 100).now.name, 'Brown belt');
+	assert.equal(beltFor(12000, 150, 8999).now.name, 'Brown belt');
+	assert.equal(beltAsk(beltFor(12000, 150, 1240)), '7,760 followers');
+	assert.equal(beltAsk(beltFor(11000, 149, 0)), '1,000 XP, 1 post and 9,000 followers');
+	assert.equal(beltFor(0, 0, 50000).now.name, 'White belt');
+	assert.deepEqual([bigGoalFor(0)?.goal, bigGoalFor(9000)?.goal, bigGoalFor(9000)?.belt, bigGoalFor(1_000_000)], [9000, 45000, 'Black belt, 2nd dan', null]);
+	assert.deepEqual([bestCount({}), bestCount({ '2027-01-01': 1300, '2027-01-08': 1240 })], [0, 1300]);
 });
 
 test('trees count days that reach the goal, dragons count full weeks', () => {
