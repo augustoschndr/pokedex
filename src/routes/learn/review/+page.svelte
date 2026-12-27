@@ -43,7 +43,7 @@
 					<article class="card">
 						<p class="guide-title">{post.title}</p>
 						<p class="small muted" style="margin-top: 2px">Posted {day(post.day)}</p>
-						<ResultForm {post} />
+						<ResultForm {post} connected={data.connected} />
 					</article>
 				{/each}
 			</div>
@@ -114,7 +114,7 @@
 					<li>
 						<details>
 							<summary><span class="guide-title">{post.title}</span><span class="small muted">{day(post.day)}</span></summary>
-							<ResultForm {post} />
+							<ResultForm {post} connected={data.connected} />
 						</details>
 					</li>
 				{/each}

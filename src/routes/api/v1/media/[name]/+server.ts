@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
+import sharp from 'sharp';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
-import { mediaFile, mediaType, saveMedia } from '$lib/server/media';
+import { mediaFile, mediaType, publicMediaOk, saveMedia } from '$lib/server/media';
 import type { RequestHandler } from './$types';
 
 /** Uploads one picture or video for a piece. The body is the file itself, up to BODY_SIZE_LIMIT. */
@@ -16,18 +17,23 @@ export const PUT: RequestHandler = async ({ params, request, getClientAddress })
 	if (!allow(clientKey(address, 'media'), 200)) return json({ ok: false, error: 'rate_limited' }, 429);
 	const token = readBearer(request);
 	if (!(token && principalForToken(token)?.scopes.includes('ingest:write'))) return json({ ok: false, error: 'unauthorized' }, 401);
-	if (!mediaType(params.name)) return json({ ok: false, error: 'use a png, jpg, webp or mp4 name' }, 400);
+	if (!mediaType(params.name)) return json({ ok: false, error: 'use a png, jpg, webp, mp4 or mov name' }, 400);
 	const bytes = Buffer.from(await request.arrayBuffer());
 	if (!bytes.length) return json({ ok: false, error: 'empty' }, 400);
 	saveMedia(params.name, bytes);
 	return json({ ok: true, name: params.name, size: bytes.length });
 };
 
-/** Signed-in only. Answers byte ranges, because Safari will not play a video without them. */
-export const GET: RequestHandler = ({ params, request, locals }) => {
-	if (!locals.user) return json({ ok: false, error: 'unauthorized' }, 401);
+/** Signed in, or with a link signed for an hour (Instagram fetches what it posts). Answers byte ranges, because Safari will not play a video without them. */
+export const GET: RequestHandler = async ({ params, request, locals, url }) => {
+	const open = publicMediaOk(params.name, url.searchParams);
+	if (!locals.user && !open) return json({ ok: false, error: 'unauthorized' }, 401);
 	const media = mediaFile(params.name);
 	if (!media) return json({ ok: false, error: 'not_found' }, 404);
+	if (open && url.searchParams.get('as') === 'jpg') {
+		const jpeg = await sharp(media.file).rotate().resize({ width: 1440, withoutEnlargement: true }).flatten({ background: '#fff' }).toColourspace('srgb').jpeg({ quality: 92 }).toBuffer();
+		return new Response(new Uint8Array(jpeg), { headers: { 'content-type': 'image/jpeg', 'content-length': String(jpeg.length), 'cache-control': 'private, no-store' } });
+	}
 	// The same name can be uploaded again, so the browser asks each time and gets a 304 when nothing changed.
 	const etag = `"${media.version}"`;
 	const headers: Record<string, string> = { 'content-type': media.type, 'accept-ranges': 'bytes', 'cache-control': 'private, no-cache', etag };

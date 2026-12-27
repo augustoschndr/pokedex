@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Won from '$lib/components/Won.svelte';
+	import { PLATFORM_NAME } from '$lib/social';
+	import type { Counted } from '$lib/server/social';
 	import { CLIENT_XP, LIMITS, LOG_XP, resultXp, type Brought } from '$lib/learn/results';
 
-	let { post }: { post: { id: number; brought: Brought | null; result_note: string | null } } = $props();
+	let { post, connected = false }: { post: { id: number; brought: Brought | null; result_note: string | null; counted: Counted | null }; /** An account is connected, so replies can be counted. */ connected?: boolean } = $props();
 
 	const FIELDS: { key: keyof Brought; label: string; hint: string }[] = [
 		{ key: 'replies', label: 'Replies', hint: 'Comments and DMs' },
@@ -14,7 +16,7 @@
 	// Prefilled once from what was saved; after that the inputs are yours.
 	// svelte-ignore state_referenced_locally
 	const start = $state.snapshot(post);
-	let values = $state<Brought>(start.brought ? { ...start.brought } : { replies: 0, convos: 0, clients: 0 });
+	let values = $state<Brought>(start.brought ? { ...start.brought } : { replies: Math.min(LIMITS.replies, start.counted?.replies ?? 0), convos: 0, clients: 0 });
 	let saved = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
@@ -22,6 +24,8 @@
 	let won = $state<number | null>(null);
 	// The reload can move this post to another list and unmount the form, so it waits until the moment is closed.
 	let reload: (() => Promise<void>) | null = null;
+	let linking = $state(false);
+	let linkProblem = $state('');
 
 	const first = $derived(!post.brought);
 	const xp = $derived(resultXp(values));
@@ -81,6 +85,35 @@
 		</span>
 	</div>
 </form>
+{#if post.counted}
+	<p class="small muted counted">
+		Counted by itself:
+		{#each post.counted.links as link, i (link.url)}{i ? ', ' : ''}<a href={link.url} target="_blank" rel="noreferrer">{link.replies} on {PLATFORM_NAME[link.platform]}</a>{/each}
+	</p>
+{:else if connected}
+	<form
+		class="link-row"
+		method="POST"
+		action="?/link"
+		use:enhance={() => {
+			linking = true;
+			linkProblem = '';
+			return async ({ result, update }) => {
+				linking = false;
+				if (result.type === 'success') {
+					await update({ reset: false });
+					values.replies = Math.max(values.replies, Math.min(LIMITS.replies, post.counted?.replies ?? 0));
+				} else linkProblem = result.type === 'failure' ? String(result.data?.message) : 'No connection. Try again.';
+			};
+		}}
+	>
+		<input type="hidden" name="id" value={post.id} />
+		<label class="visually-hidden" for="l-{post.id}">Link to the post</label>
+		<input id="l-{post.id}" class="field" name="link" type="url" inputmode="url" required placeholder="Paste its link to count replies" />
+		<button class="chip count-btn" disabled={linking}>{linking ? 'Looking' : 'Count'}</button>
+		{#if linkProblem}<p class="error" role="alert">{linkProblem}</p>{/if}
+	</form>
+{/if}
 
 {#if won}<Won tag="+{won * CLIENT_XP} XP" sub="A post brought {won === 1 ? 'a client' : `${won} clients`}" onclose={() => { won = null; reload?.(); reload = null; }}>Content that <em class="serif">pays</em></Won>{/if}
 
@@ -100,6 +133,12 @@
 	.stepper input:focus { outline: none; }
 	.note { margin-top: 12px; min-height: 44px; }
 	.save-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+	.counted { margin-top: 12px; }
+	.counted a { color: inherit; font-variant-numeric: tabular-nums; }
+	.link-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+	.link-row .field { flex: 1; min-width: 0; min-height: 44px; }
+	.link-row .error { flex-basis: 100%; margin: 0; }
+	.count-btn { flex: none; border: 0; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
 	.save { border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; background: var(--ink); color: var(--bg); cursor: pointer; }
 	.save:disabled { opacity: 0.6; }
 	.problem { color: var(--accent); font-weight: 600; }

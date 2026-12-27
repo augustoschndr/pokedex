@@ -6,6 +6,7 @@ import { db } from './db';
 import { timeZone } from './env';
 import { checkpointXp } from './checkpoints';
 import { duePiece } from './pieces';
+import { countedFor, linkByUrl } from './social';
 import { nowIso, nowMs } from './time';
 
 export type LearnProgress = {
@@ -160,8 +161,10 @@ type LogRow = { id: number; lesson_id: string; text: string; day: string; piece:
 const LOG_SELECT = `SELECT l.id, l.lesson_id, l.text, l.day, l.replies, l.convos, l.clients, l.result_note, l.result_day, p.title AS piece FROM post_log l
 	LEFT JOIN piece p ON p.user_id = l.user_id AND l.lesson_id = 'piece:' || p.id`;
 
-const logView = ({ piece, replies, convos, clients, ...r }: LogRow) => ({
+const logView = ({ piece, replies, convos, clients, ...r }: LogRow, counted: ReturnType<typeof countedFor>) => ({
 	...r,
+	/** Replies the app counted by itself, waiting in the form until you log the rest. */
+	counted: counted.get(r.id) ?? null,
 	title: piece ?? findLesson(r.lesson_id)?.lesson.title ?? 'Post',
 	brought: r.result_day ? { replies: replies ?? 0, convos: convos ?? 0, clients: clients ?? 0 } : null
 });
@@ -173,7 +176,8 @@ export function postLog(userId: string, since?: string): LoggedPost[] {
 	const rows = since
 		? db().prepare(`${LOG_SELECT} WHERE l.user_id = ? AND l.day >= ? ORDER BY l.id DESC`).all(userId, since)
 		: db().prepare(`${LOG_SELECT} WHERE l.user_id = ? ORDER BY l.id DESC LIMIT 200`).all(userId);
-	return (rows as LogRow[]).map(logView);
+	const counted = countedFor(userId);
+	return (rows as LogRow[]).map((row) => logView(row, counted));
 }
 
 /** Posts of the last 7 days for the Sunday review, and older ones from the month still waiting for their numbers. */
@@ -209,6 +213,11 @@ export function logResultForm(userId: string, form: FormData): boolean {
 	const num = (key: string) => Number(form.get(key) || 0);
 	const note = form.get('note');
 	return logResult(userId, Number(form.get('id')), { replies: num('replies'), convos: num('convos'), clients: num('clients') }, typeof note === 'string' ? note : '');
+}
+
+/** "Paste its link", next to that form. Returns what went wrong, or null. */
+export async function linkForm(userId: string, form: FormData): Promise<string | null> {
+	return linkByUrl(userId, Number(form.get('id')), String(form.get('link') ?? ''));
 }
 
 /** Saves one written part as soon as you tap Save, so closing a quest midway keeps it. */

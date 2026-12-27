@@ -17,7 +17,7 @@ export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
 	if (!principal?.scopes.includes('todos:read')) return json({ ok: false, error: 'unauthorized' }, 401);
 	const since = url.searchParams.get('since');
 	if (since !== null && !/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ ok: false, error: 'invalid_since' }, 400);
-	const posts = postLog(principal.id, since ?? undefined).map(({ id, lesson_id, title, text, day, brought, result_note, result_day }) => ({
+	const posts = postLog(principal.id, since ?? undefined).map(({ id, lesson_id, title, text, day, brought, result_note, result_day, counted }) => ({
 		id,
 		source: lesson_id,
 		title,
@@ -25,7 +25,8 @@ export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
 		day,
 		brought,
 		note: result_note,
-		logged_on: result_day
+		logged_on: result_day,
+		counted: counted && { replies: counted.replies, links: counted.links }
 	}));
 	return json({ posts });
 };

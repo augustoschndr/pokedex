@@ -1295,6 +1295,9 @@ export function exportAll(userId: string): Record<string, unknown> {
 	const pieces = db().prepare('SELECT * FROM piece WHERE user_id = ? ORDER BY post_on, sort_order').all(userId);
 	const notes = db().prepare('SELECT * FROM note WHERE user_id = ? ORDER BY id').all(userId);
 	const coachSent = db().prepare('SELECT day, slot FROM coach_sent WHERE user_id = ? ORDER BY day').all(userId);
+	// Without the sign-ins: an export is a plain file, and a key in it could post for you.
+	const socialAccounts = db().prepare('SELECT platform, account_id, handle FROM social_account WHERE user_id = ?').all(userId);
+	const postLinks = db().prepare('SELECT platform, remote_id, post_id, account_id, url, replies FROM post_link WHERE user_id = ?').all(userId);
 	return {
 		app: 'pokedex',
 		exported_at: nowIso(),
@@ -1319,7 +1322,9 @@ export function exportAll(userId: string): Record<string, unknown> {
 		journal,
 		pieces,
 		notes,
-		coach_sent: coachSent
+		coach_sent: coachSent,
+		social_accounts: socialAccounts,
+		post_links: postLinks
 	};
 }
 
@@ -1331,6 +1336,9 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'post_log',
 			'journal',
 			'coach_sent',
+			'social_account',
+			'post_link',
+			'publish',
 			'piece',
 			'note',
 			'step_comment',

@@ -351,6 +351,50 @@ CREATE TABLE IF NOT EXISTS note (
   UNIQUE (user_id, ext_id)
 );
 
+CREATE TABLE IF NOT EXISTS social_account (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  platform TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  handle TEXT NOT NULL,
+  token TEXT NOT NULL,
+  refresh TEXT,
+  expires_epoch INTEGER,
+  issued_epoch INTEGER NOT NULL,
+  long_posts INTEGER NOT NULL DEFAULT 0,
+  synced_epoch INTEGER,
+  problem TEXT,
+  PRIMARY KEY (user_id, platform, account_id)
+);
+
+CREATE TABLE IF NOT EXISTS post_link (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  platform TEXT NOT NULL,
+  remote_id TEXT NOT NULL,
+  post_id INTEGER NOT NULL,
+  account_id TEXT NOT NULL,
+  url TEXT NOT NULL,
+  replies INTEGER NOT NULL,
+  epoch INTEGER NOT NULL,
+  PRIMARY KEY (user_id, platform, remote_id)
+);
+
+CREATE TABLE IF NOT EXISTS publish (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  piece_id TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  run TEXT NOT NULL,
+  parts_json TEXT NOT NULL,
+  state_json TEXT NOT NULL,
+  out INTEGER NOT NULL DEFAULT 0,
+  epoch INTEGER NOT NULL,
+  detail TEXT,
+  url TEXT,
+  started_epoch INTEGER NOT NULL,
+  PRIMARY KEY (user_id, piece_id)
+);
+
 CREATE TABLE IF NOT EXISTS coach_sent (
   user_id TEXT NOT NULL REFERENCES user(id),
   day TEXT NOT NULL,
@@ -560,13 +604,18 @@ function parseGuideSteps(guideJson: string | null): unknown[] {
 	return (guideJson ? (JSON.parse(guideJson) as { steps?: unknown[] }).steps : null) ?? [];
 }
 
-/** Items this brief may not reword, because you edited them in the app. Claude gets the list back, so nothing is skipped in silence. */
+/** A piece that is going out, may be out, or is partly out. Nothing may change under it. */
+const HALF_OUT = "(status IN ('sending', 'unsure') OR (status = 'failed' AND out > 0))";
+
+/** Items this brief may not reword, because you edited them in the app or they are going out. Claude gets the list back, so nothing is skipped in silence. */
 export function editedByYou(userId: string, payload: IngestPayload): { todos: string[]; pieces: string[] } {
 	const pick = (table: 'todo' | 'piece', items: { id: string; replace_edit?: boolean }[] = []) => {
 		const edited = db().prepare(`SELECT 1 FROM ${table} WHERE user_id = ? AND id = ? AND edited_epoch IS NOT NULL`);
 		return items.filter((item) => !item.replace_edit && edited.get(userId, item.id)).map((item) => item.id);
 	};
-	return { todos: pick('todo', payload.todos?.items), pieces: pick('piece', payload.pieces) };
+	const halfOut = db().prepare(`SELECT 1 FROM publish WHERE user_id = ? AND piece_id = ? AND ${HALF_OUT}`);
+	const goingOut = (payload.pieces ?? []).filter((item) => halfOut.get(userId, item.id)).map((item) => item.id);
+	return { todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])] };
 }
 
 function syncChecklist(
@@ -907,7 +956,8 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
            sort_order = excluded.sort_order, title = excluded.title, brand = excluded.brand, channel = excluded.channel,
            part = excluded.part, post_on = excluded.post_on, note = excluded.note, posts_json = excluded.posts_json,
            archived = excluded.archived, updated_at = excluded.updated_at, edited_epoch = NULL
-         WHERE piece.posted_day IS NULL AND (piece.edited_epoch IS NULL OR ?)`
+         WHERE piece.posted_day IS NULL AND (piece.edited_epoch IS NULL OR ?)
+           AND NOT EXISTS (SELECT 1 FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND ${HALF_OUT})`
 			);
 			payload.pieces.forEach((item, index) =>
 				upsert.run(

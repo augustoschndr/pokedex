@@ -2,6 +2,7 @@ import { redirect, type Handle } from '@sveltejs/kit';
 import { applyNoStore, isPublicIconPath, uncachedDocument } from '$lib/icons';
 import { credentialCount, readSession } from '$lib/server/auth';
 import { startCoach } from '$lib/server/coach';
+import { startSocial } from '$lib/server/publish';
 import { boot } from '$lib/server/db';
 import { secureCookie } from '$lib/server/env';
 import { shiftSchedule } from '$lib/server/schedule';
@@ -18,6 +19,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	try {
 		boot();
 		startCoach();
+		startSocial();
 	} catch (error) {
 		console.error(error instanceof Error ? error.message : error);
 		return new Response('Pokedex is not configured', { status: 500 });

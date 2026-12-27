@@ -1,0 +1,107 @@
+/** What the app knows about X, Instagram and YouTube without asking them. Pure, so the screen and the server agree. */
+export type Platform = 'x' | 'instagram' | 'youtube';
+export const PLATFORM_NAME: Record<Platform, string> = { x: 'X', instagram: 'Instagram', youtube: 'YouTube' };
+
+type Part = { label?: string; text: string; media: string[] };
+
+/** X links a bare domain too, so `untitledfolderr.co` counts, and costs, as a link. */
+const LINK = /https?:\/\/\S+|(?<![\p{L}\p{N}@._-])(?:[a-z0-9-]+\.)+(?:com|co|app|net|org|io|dev|me|ai|br|tv|xyz|be|ly|so|sh|design|studio|online|site|store|shop)(?![\p{L}\p{N}])(?:\/\S*)?/giu;
+export const hasLink = (text: string) => text.search(LINK) !== -1;
+
+export const X_LIMIT = 280;
+const graphemes = new Intl.Segmenter('en', { granularity: 'grapheme' });
+const light = (code: number) => code <= 4351 || (code >= 8192 && code <= 8205) || (code >= 8208 && code <= 8223) || (code >= 8242 && code <= 8247);
+
+/** X's own count: a link is 23, an emoji 2, most letters 1. */
+export function xLength(text: string): number {
+	let links = 0;
+	const rest = text.normalize('NFC').replace(LINK, () => (links++, ''));
+	let size = links * 23;
+	for (const { segment } of graphemes.segment(rest)) {
+		size += /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(segment) && !/^[\d#*©®™]$/u.test(segment) ? 2 : [...segment].reduce((n, c) => n + (light(c.codePointAt(0)!) ? 1 : 2), 0);
+	}
+	return size;
+}
+
+/** US dollars, from docs.x.com/x-api/getting-started/pricing (December 2026): 0.015 a post, 0.20 with a link in it. */
+export const xCost = (texts: string[]) => texts.reduce((sum, text) => sum + (hasLink(text) ? 0.2 : 0.015), 0);
+
+export const isVideo = (name: string) => /\.(mp4|mov)$/i.test(name);
+
+const captionIndex = (posts: Part[]) => (posts.length === 1 ? 0 : posts.findIndex((p) => /^caption/i.test(p.label ?? '')));
+
+/** Where a finished video or picture goes when you add one to a piece. */
+export const mediaIndex = (posts: Part[]) => Math.max(0, captionIndex(posts));
+
+export type PostPlan = { platform: 'x' | 'instagram'; parts: { text: string; media: string[] }[]; problems: string[]; needsMedia: boolean };
+
+/** What would go out for a piece, and what still stands in the way. Null when the app can't post it: YouTube, a Letter, a script. */
+export function planPost(channel: string | null, posts: Part[], longPosts = false): PostPlan | null {
+	const problems: string[] = [];
+	const name = channel?.trim().toLowerCase();
+	if (name === 'x') {
+		if (posts.some((p) => p.label)) return null;
+		posts.forEach((post, i) => {
+			const where = posts.length > 1 ? `Post ${i + 1}` : 'The post';
+			const size = xLength(post.text);
+			if (size > X_LIMIT && !longPosts) problems.push(`${where} is ${size - X_LIMIT} over X's ${X_LIMIT}. Shorten it first.`);
+			const videos = post.media.filter(isVideo).length;
+			if (post.media.length > 4 || (videos && post.media.length > 1)) problems.push(`${where} can hold 4 pictures or 1 video.`);
+		});
+		return { platform: 'x', parts: posts.map(({ text, media }) => ({ text, media })), problems, needsMedia: false };
+	}
+	if (name === 'instagram') {
+		const index = captionIndex(posts);
+		if (index < 0) return null;
+		const text = posts[index].text;
+		const all = posts.flatMap((p) => p.media);
+		// What you added yourself is the finished work. Pictures on a script or a shot list are only there to help you film.
+		const own = all.filter((name) => name.startsWith('own-'));
+		const media = own.length ? own : posts.filter((p) => !/^(script|what to)/i.test(p.label ?? '')).flatMap((p) => p.media);
+		if (text.length > 2200) problems.push(`The caption is ${text.length - 2200} over Instagram's 2,200.`);
+		if ((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) problems.push('Instagram takes 30 hashtags at most.');
+		if (media.length > 10) problems.push('Instagram takes 10 pictures or videos at most.');
+		return { platform: 'instagram', parts: [{ text, media }], problems, needsMedia: media.length === 0 };
+	}
+	return null;
+}
+
+const bare = (text: string) =>
+	text.replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replace(LINK, ' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** Is this published text the start of that logged one? Links and marks are ignored: X rewrites links, and you may have fixed a comma. */
+export function sameText(logged: string, published: string): boolean {
+	const start = bare(published).slice(0, 40);
+	return start.length >= 12 && bare(logged).includes(start);
+}
+
+/** The post a pasted link points at, or null. */
+export function readPostLink(link: string): { platform: Platform; key: string } | null {
+	let url: URL;
+	try {
+		url = new URL(link.trim());
+	} catch {
+		return null;
+	}
+	const host = url.hostname.replace(/^(www|m|mobile)\./, '');
+	const find = (platform: Platform, key: string | null | undefined) => (key ? { platform, key } : null);
+	if (host === 'x.com' || host === 'twitter.com') return find('x', /\/status\/(\d+)/.exec(url.pathname)?.[1]);
+	if (host === 'instagram.com') return find('instagram', /\/(?:p|reels?)\/([\w-]+)/.exec(url.pathname)?.[1]);
+	if (host === 'youtu.be') return find('youtube', /^\/([\w-]{6,})/.exec(url.pathname)?.[1]);
+	if (host === 'youtube.com') return find('youtube', url.searchParams.get('v') ?? /^\/(?:shorts|live)\/([\w-]{6,})/.exec(url.pathname)?.[1]);
+	return null;
+}
+
+/** The whole text, compared strictly: is this public post the one that was being sent? X escapes &, rewrites links and adds one for a picture. */
+export function samePost(sent: string, published: string): boolean {
+	const whole = (text: string) => text.normalize('NFC').replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replace(LINK, ' § ').replace(/\s+/g, ' ').trim().replace(/( ?§)+$/, '');
+	return whole(sent) === whole(published);
+}
+
+export type OwnPost = { id: string; text: string; metrics: number; conversation: string; replyToMe: boolean; isReply: boolean };
+
+/** Replies from other people on a post and its thread: every count X gives, less the posts you hung under it yourself. */
+export function threadReplies(rootId: string, posts: OwnPost[]): number {
+	const mine = posts.filter((p) => p.conversation === rootId);
+	return Math.max(0, mine.reduce((sum, p) => sum + p.metrics, 0) - mine.filter((p) => p.id !== rootId && p.replyToMe).length);
+}

@@ -87,7 +87,7 @@
 							<span class="small" class:muted={post.brought} class:is-hot={!post.brought}>{post.brought ? broughtLine(post.brought) : 'Log results'} · {day(post.day)}</span>
 						</summary>
 						<pre class="bank-text">{post.text}</pre>
-						<ResultForm {post} />
+						<ResultForm {post} connected={data.connected} />
 					</details>
 				</li>
 			{/each}

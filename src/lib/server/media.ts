@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { databasePath } from './env';
-import { randomId } from './crypto';
+import { databasePath, origin, sessionSecret } from './env';
+import { randomId, safeEqual, signBody } from './crypto';
+import { nowMs } from './time';
 import { MEDIA_NAME } from './schema';
 
-const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4' };
+const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime' };
 
 /** Beside the database, so it lives on the same persistent volume. */
 function mediaDir(): string {
@@ -33,4 +34,50 @@ export function saveMedia(name: string, bytes: Buffer): void {
 
 export function deleteMedia(): void {
 	fs.rmSync(mediaDir(), { recursive: true, force: true });
+}
+
+export function removeMedia(name: string): void {
+	if (mediaType(name)) fs.rmSync(path.join(mediaDir(), name), { force: true });
+}
+
+const signature = (name: string, until: number) => signBody(`media:${name}:${until}`, sessionSecret());
+
+/** A link to one file that works without a sign-in for an hour. Instagram fetches what it posts by itself, and takes only JPEG pictures. */
+export function publicMediaUrl(name: string): string {
+	const until = nowMs() + 3_600_000;
+	const jpeg = mediaType(name)?.startsWith('image/') ? '&as=jpg' : '';
+	return `${origin()}/api/v1/media/${name}?until=${until}&sig=${signature(name, until)}${jpeg}`;
+}
+
+export function publicMediaOk(name: string, query: URLSearchParams): boolean {
+	const until = Number(query.get('until'));
+	return until > nowMs() && safeEqual(query.get('sig') ?? '', signature(name, until));
+}
+
+/* A phone video is bigger than one request may be, so it comes in pieces and is joined here. */
+
+export const UPLOAD_MAX = 300 * 1024 * 1024;
+export const UPLOAD_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const partial = (id: string) => path.join(mediaDir(), `.up-${id}`);
+
+/** Adds one chunk. Returns the size so far, which is where the next chunk starts; a chunk that does not fit there changes nothing. */
+export function addChunk(id: string, offset: number, bytes: Buffer): number {
+	fs.mkdirSync(mediaDir(), { recursive: true });
+	if (offset === 0) {
+		for (const file of fs.readdirSync(mediaDir())) {
+			const old = path.join(mediaDir(), file);
+			if (file.startsWith('.up-') && nowMs() - (fs.statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? 0) > 86_400_000) fs.rmSync(old, { force: true });
+		}
+	}
+	const size = fs.statSync(partial(id), { throwIfNoEntry: false })?.size ?? 0;
+	if (offset === size && size + bytes.length <= UPLOAD_MAX) fs.appendFileSync(partial(id), bytes);
+	return fs.statSync(partial(id), { throwIfNoEntry: false })?.size ?? 0;
+}
+
+/** The whole file arrived: gives it its name. Null when some of it is missing. */
+export function finishUpload(id: string, ext: string, size: number): string | null {
+	const name = `own-${id}.${ext.toLowerCase()}`;
+	if (!UPLOAD_ID.test(id) || !mediaType(name) || !size || fs.statSync(partial(id), { throwIfNoEntry: false })?.size !== size) return null;
+	fs.renameSync(partial(id), path.join(mediaDir(), name));
+	return name;
 }

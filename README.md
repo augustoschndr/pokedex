@@ -104,6 +104,9 @@ Do not proxy the record. An optional AAAA to `2a02:4780:41:2e97::1`, also DNS on
 | `SETUP_CODE` | no | Operator override for the first passkey. Remove after enrollment |
 | `DECISIONS_WEBHOOK_URL` | no | Optional receiver for decision answers. `DECISION_WEBHOOK_URL` is an alias |
 | `DECISIONS_WEBHOOK_SECRET` | no | HMAC key. Defaults to `INGEST_TOKEN` |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET` | no | Post to X and count replies. See [docs/SOCIAL.md](docs/SOCIAL.md) |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | no | The same for Instagram |
+| `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL` | no | Count YouTube comments |
 | `TZ` | no | `America/Sao_Paulo` |
 | `PORT` | no | Default `3000` |
 | `SEED_DEMO` | no | `1` loads the sample brief when the database has none |
@@ -146,6 +149,7 @@ Passkeys use discoverable credentials and `userVerification: required`, so iOS c
 
 ```bash
 npm run build
+npm run test:social    # sign in, post and count against stand-in platforms
 npm run test:flow      # ingest, screens, answer, answers, webhook HMAC, delete
 npm run screenshots    # 375×667 PNGs in docs/screenshots
 npm run vapid

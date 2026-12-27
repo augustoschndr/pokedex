@@ -19,3 +19,4 @@ jobs:
       - run: node --experimental-strip-types --test scripts/*.test.ts
       - run: npm run build
       - run: npm run test:flow
+      - run: npm run test:social

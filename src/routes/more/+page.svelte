@@ -28,7 +28,7 @@
 				{ href: '/decisions', title: 'Decisions', sub: 'Asked and answered', end: data.pending ? `${data.pending} waiting` : '', hot: data.pending > 0 }
 			]
 		},
-		{ name: 'App', rows: [{ href: '/settings', title: 'Settings', sub: 'Theme, Home Screen, notifications', end: '' }] }
+		{ name: 'App', rows: [{ href: '/settings', title: 'Settings', sub: 'Accounts, theme, notifications', end: '' }] }
 	]);
 </script>
 

@@ -1,0 +1,410 @@
+import crypto from 'node:crypto';
+import { addDays, isoDateInZone } from '$lib/calendar';
+import { PLATFORM_NAME, readPostLink, sameText, threadReplies, type OwnPost, type Platform } from '$lib/social';
+import { randomId } from './crypto';
+import { db } from './db';
+import { origin, sessionSecret, timeZone } from './env';
+import { pushToUser } from './push';
+import { nowIso, nowMs } from './time';
+
+const DAY = 86_400_000;
+
+/** The platform answered and said no. Anything else that goes wrong (timeout, 5xx, no network) leaves the outcome open. */
+export class Refused extends Error {
+	constructor(
+		message: string,
+		readonly status: number
+	) {
+		super(message);
+	}
+}
+
+type Answer = Record<string, any>;
+
+function reason(body: Answer, status: number): string {
+	const error = body.error;
+	const text =
+		(typeof error === 'object' && (error?.error_user_msg || error?.message)) ||
+		body.errors?.[0]?.message ||
+		body.detail ||
+		body.error_message ||
+		body.error_description ||
+		(typeof error === 'string' && error) ||
+		body.title ||
+		`error ${status}`;
+	return String(text).slice(0, 300);
+}
+
+/** One request to a platform. Never logs or repeats the URL, as some of them carry a key. */
+export async function call(url: string, init: RequestInit = {}, timeout = 30_000): Promise<Answer> {
+	// Tests point every platform at one local server.
+	const stub = process.env.SOCIAL_STUB;
+	const response = await fetch(stub ? url.replace('https://', `${stub}/`) : url, { ...init, signal: AbortSignal.timeout(timeout) });
+	const body = (await response.json().catch(() => ({}))) as Answer;
+	if (response.ok) return body;
+	if (response.status >= 500) throw new Error(`it is having trouble (${response.status})`);
+	throw new Refused(reason(body, response.status), response.status);
+}
+
+export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
+export const jsonBody = (token: string, body: unknown): RequestInit => ({
+	method: 'POST',
+	headers: { ...bearer(token), 'content-type': 'application/json' },
+	body: JSON.stringify(body)
+});
+
+// Sign-ins are stored encrypted, so a copy of the database file alone can't post for you.
+const tokenKey = () => Buffer.from(crypto.hkdfSync('sha256', sessionSecret(), '', 'pokedex social tokens', 32));
+
+function lock(value: string): string {
+	const iv = crypto.randomBytes(12);
+	const cipher = crypto.createCipheriv('aes-256-gcm', tokenKey(), iv);
+	const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+	return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64');
+}
+
+function unlock(value: string): string {
+	const raw = Buffer.from(value, 'base64');
+	try {
+		const decipher = crypto.createDecipheriv('aes-256-gcm', tokenKey(), raw.subarray(0, 12));
+		decipher.setAuthTag(raw.subarray(12, 28));
+		return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
+	} catch {
+		throw new Refused('Sign in again', 401);
+	}
+}
+
+const env = (key: string) => process.env[key]?.trim() || '';
+
+export const configured = (platform: Platform): boolean =>
+	platform === 'x'
+		? Boolean(env('X_CLIENT_ID') && env('X_CLIENT_SECRET'))
+		: platform === 'instagram'
+			? Boolean(env('INSTAGRAM_APP_ID') && env('INSTAGRAM_APP_SECRET'))
+			: Boolean(env('YOUTUBE_API_KEY') && env('YOUTUBE_CHANNEL'));
+
+export type Account = {
+	user_id: string;
+	platform: Platform;
+	account_id: string;
+	handle: string;
+	token: string;
+	refresh: string | null;
+	expires_epoch: number | null;
+	issued_epoch: number;
+	long_posts: number;
+	synced_epoch: number | null;
+	problem: string | null;
+};
+
+export function accounts(userId: string): Account[] {
+	return db().prepare('SELECT * FROM social_account WHERE user_id = ? ORDER BY platform, handle').all(userId) as Account[];
+}
+
+export function getAccount(userId: string, platform: string, accountId: string): Account | null {
+	return (db().prepare('SELECT * FROM social_account WHERE user_id = ? AND platform = ? AND account_id = ?').get(userId, platform, accountId) as Account | undefined) ?? null;
+}
+
+/** What the screens may see. No keys. */
+export const accountView = (a: Account) => ({ platform: a.platform, id: a.account_id, handle: a.handle, longPosts: a.long_posts === 1, synced: a.synced_epoch, problem: a.problem });
+
+type NewAccount = { id: string; handle: string; token: string; refresh?: string; expiresIn?: number; longPosts?: boolean };
+
+function saveAccount(userId: string, platform: Platform, a: NewAccount): void {
+	db()
+		.prepare(
+			`INSERT INTO social_account (user_id, platform, account_id, handle, token, refresh, expires_epoch, issued_epoch, long_posts)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT (user_id, platform, account_id) DO UPDATE SET handle = excluded.handle, token = excluded.token, refresh = excluded.refresh,
+			   expires_epoch = excluded.expires_epoch, issued_epoch = excluded.issued_epoch, long_posts = excluded.long_posts, problem = NULL`
+		)
+		.run(userId, platform, a.id, a.handle, a.token && lock(a.token), a.refresh ? lock(a.refresh) : null, a.expiresIn ? nowMs() + a.expiresIn * 1000 : null, nowMs(), a.longPosts ? 1 : 0);
+}
+
+/** Counts right after a sign-in, so the first numbers are there when you look. */
+function firstCount(userId: string, platform: Platform, id: string): void {
+	tried.delete(`${platform}:${id}`);
+	void countReplies(userId).catch(() => undefined);
+}
+
+export function forgetAccount(userId: string, platform: string, accountId: string): boolean {
+	return db().prepare('DELETE FROM social_account WHERE user_id = ? AND platform = ? AND account_id = ?').run(userId, platform, accountId).changes > 0;
+}
+
+/* Signing in */
+
+const callbackUrl = (platform: Platform) => `${origin()}/api/v1/social/${platform}/callback`;
+const X_SCOPES = 'tweet.read tweet.write users.read media.write offline.access';
+const xBasic = () => ({ authorization: `Basic ${Buffer.from(`${encodeURIComponent(env('X_CLIENT_ID'))}:${encodeURIComponent(env('X_CLIENT_SECRET'))}`).toString('base64')}` });
+
+/** The platform's own sign-in page. The state is kept here, not in a cookie: an iPhone may come back in Safari instead of the app. */
+export function signInUrl(userId: string, platform: 'x' | 'instagram'): string {
+	const state = randomId();
+	const verifier = crypto.randomBytes(48).toString('base64url');
+	db()
+		.prepare('INSERT INTO auth_challenge (id, user_id, type, challenge, expires_at) VALUES (?, ?, ?, ?, ?)')
+		.run(state, userId, `social:${platform}`, verifier, new Date(nowMs() + 10 * 60_000).toISOString());
+	const common = { response_type: 'code', redirect_uri: callbackUrl(platform), state };
+	if (platform === 'x') {
+		const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+		return `https://x.com/i/oauth2/authorize?${new URLSearchParams({ ...common, client_id: env('X_CLIENT_ID'), scope: X_SCOPES, code_challenge: challenge, code_challenge_method: 'S256' })}`;
+	}
+	// force_reauth asks which account, so a second and third profile can be added.
+	return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ ...common, client_id: env('INSTAGRAM_APP_ID'), scope: 'instagram_business_basic,instagram_business_content_publish', force_reauth: 'true' })}`;
+}
+
+/** Trades the code for a sign-in and saves the account. Throws when the state is not one of ours. */
+export async function finishSignIn(platform: 'x' | 'instagram', state: string, code: string): Promise<string> {
+	const row = db()
+		.prepare('SELECT user_id, challenge FROM auth_challenge WHERE id = ? AND type = ? AND consumed_at IS NULL AND expires_at > ?')
+		.get(state, `social:${platform}`, nowIso()) as { user_id: string; challenge: string } | undefined;
+	if (!row) throw new Refused('That sign-in took too long. Start again.', 400);
+	db().prepare('UPDATE auth_challenge SET consumed_at = ? WHERE id = ?').run(nowIso(), state);
+	const grant = { grant_type: 'authorization_code', code, redirect_uri: callbackUrl(platform) };
+	if (platform === 'x') {
+		const t = await call('https://api.x.com/2/oauth2/token', { method: 'POST', headers: xBasic(), body: new URLSearchParams({ ...grant, code_verifier: row.challenge }) });
+		const me = (await call('https://api.x.com/2/users/me?user.fields=subscription_type', { headers: bearer(t.access_token) })).data;
+		saveAccount(row.user_id, 'x', {
+			id: me.id,
+			handle: `@${me.username}`,
+			token: t.access_token,
+			refresh: t.refresh_token,
+			expiresIn: t.expires_in ?? 7200,
+			longPosts: Boolean(me.subscription_type && me.subscription_type !== 'None')
+		});
+		firstCount(row.user_id, 'x', me.id);
+		return `@${me.username}`;
+	}
+	const secret = env('INSTAGRAM_APP_SECRET');
+	const first = await call('https://api.instagram.com/oauth/access_token', { method: 'POST', body: new URLSearchParams({ ...grant, client_id: env('INSTAGRAM_APP_ID'), client_secret: secret }) });
+	const short = first.data?.[0]?.access_token ?? first.access_token;
+	const long = await call(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: secret, access_token: short })}`);
+	const who = await call('https://graph.instagram.com/me?fields=user_id,username', { headers: bearer(long.access_token) });
+	const me = who.data?.[0] ?? who;
+	if (!me.user_id || !me.username) throw new Refused('Instagram did not say which account this is. Is it a Business or Creator profile?', 400);
+	saveAccount(row.user_id, 'instagram', { id: String(me.user_id), handle: `@${me.username}`, token: long.access_token, expiresIn: long.expires_in ?? 5_184_000 });
+	firstCount(row.user_id, 'instagram', String(me.user_id));
+	return `@${me.username}`;
+}
+
+const tried = new Map<string, number>();
+const renewing = new Map<string, Promise<string>>();
+
+/** A token that works now. X's lasts 2 hours and its refresh key works once, so two calls must never renew at the same time. */
+export function freshToken(account: Account): Promise<string> {
+	const key = `${account.platform}:${account.account_id}`;
+	const running = renewing.get(key);
+	if (running) return running;
+	const work = renew(account).finally(() => renewing.delete(key));
+	renewing.set(key, work);
+	return work;
+}
+
+async function renew({ user_id, platform, account_id }: Account): Promise<string> {
+	const a = getAccount(user_id, platform, account_id);
+	if (!a) throw new Refused('That account is no longer connected', 401);
+	const left = (a.expires_epoch ?? 0) - nowMs();
+	const store = (token: string, refresh: string | null, expiresIn: number) =>
+		db()
+			.prepare('UPDATE social_account SET token = ?, refresh = ?, expires_epoch = ?, issued_epoch = ? WHERE user_id = ? AND platform = ? AND account_id = ?')
+			.run(lock(token), refresh && lock(refresh), nowMs() + expiresIn * 1000, nowMs(), user_id, platform, account_id);
+	if (platform === 'x') {
+		if (left > 5 * 60_000) return unlock(a.token);
+		if (!a.refresh) throw new Refused('Sign in again', 401);
+		const refresh = unlock(a.refresh);
+		const t = await call('https://api.x.com/2/oauth2/token', { method: 'POST', headers: xBasic(), body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }) });
+		store(t.access_token, t.refresh_token ?? refresh, t.expires_in ?? 7200);
+		return t.access_token;
+	}
+	const token = unlock(a.token);
+	if (left <= 0) throw new Refused('Sign in again', 401);
+	// Instagram's lasts 60 days and can be renewed once it is a day old.
+	if (left < 45 * DAY && nowMs() - a.issued_epoch > DAY) {
+		try {
+			const t = await call(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token })}`);
+			store(t.access_token, null, t.expires_in ?? 5_184_000);
+			return t.access_token;
+		} catch {
+			// The old one still works for weeks. The next check tries again.
+		}
+	}
+	return token;
+}
+
+/* Reading replies */
+
+/** One of your published posts, as its platform shows it. `keys` are the ids a pasted link can hold. */
+type Remote = { id: string; keys: string[]; url: string; text: string; at: number; replies: number };
+
+const COUNT_DAYS: Record<Platform, number> = { x: 8, instagram: 35, youtube: 35 };
+
+export async function ownXPosts(account: Account, since: number): Promise<(OwnPost & { at: number })[]> {
+	const query = new URLSearchParams({
+		// shortcut: one page of 100 posts (US$0.10 at most); follow next_token if a week ever holds more.
+		max_results: '100',
+		start_time: `${new Date(since).toISOString().slice(0, 19)}Z`,
+		exclude: 'retweets',
+		'tweet.fields': 'created_at,public_metrics,conversation_id,in_reply_to_user_id,note_tweet'
+	});
+	const body = await call(`https://api.x.com/2/users/${account.account_id}/tweets?${query}`, { headers: bearer(await freshToken(account)) });
+	return ((body.data ?? []) as Answer[]).map((t) => ({
+		id: t.id,
+		text: t.note_tweet?.text ?? t.text,
+		metrics: t.public_metrics?.reply_count ?? 0,
+		conversation: t.conversation_id ?? t.id,
+		replyToMe: t.in_reply_to_user_id === account.account_id,
+		isReply: Boolean(t.in_reply_to_user_id),
+		at: Date.parse(t.created_at)
+	}));
+}
+
+export const xUrl = (account: Account, id: string) => `https://x.com/${account.handle.slice(1)}/status/${id}`;
+
+async function readPosts(account: Account, since: number): Promise<Remote[]> {
+	if (account.platform === 'x') {
+		const posts = await ownXPosts(account, since);
+		return posts.filter((p) => !p.isReply).map((p) => ({ id: p.id, keys: [p.id], url: xUrl(account, p.id), text: p.text, at: p.at, replies: threadReplies(p.id, posts) }));
+	}
+	if (account.platform === 'instagram') {
+		const query = new URLSearchParams({ fields: 'id,caption,permalink,timestamp,comments_count', limit: '50' });
+		const body = await call(`https://graph.instagram.com/v25.0/${account.account_id}/media?${query}`, { headers: bearer(await freshToken(account)) });
+		return ((body.data ?? []) as Answer[])
+			.map((m) => ({ id: m.id, keys: [readPostLink(m.permalink ?? '')?.key ?? m.id], url: m.permalink ?? '', text: m.caption ?? '', at: Date.parse(m.timestamp), replies: m.comments_count ?? 0 }))
+			.filter((m) => m.at >= since);
+	}
+	const key = { 'x-goog-api-key': env('YOUTUBE_API_KEY') };
+	// Every channel's uploads are a playlist named after it: UC… becomes UU….
+	const list = await call(`https://www.googleapis.com/youtube/v3/playlistItems?${new URLSearchParams({ part: 'contentDetails', maxResults: '50', playlistId: account.account_id.replace(/^UC/, 'UU') })}`, { headers: key });
+	const ids = ((list.items ?? []) as Answer[]).map((i) => i.contentDetails.videoId);
+	if (!ids.length) return [];
+	const videos = await call(`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({ part: 'snippet,statistics', id: ids.join(',') })}`, { headers: key });
+	return ((videos.items ?? []) as Answer[])
+		.map((v) => ({ id: v.id, keys: [v.id], url: `https://youtu.be/${v.id}`, text: v.snippet.title, at: Date.parse(v.snippet.publishedAt), replies: Number(v.statistics?.commentCount ?? 0) }))
+		.filter((v) => v.at >= since);
+}
+
+/** YouTube needs no sign-in: comment counts are public, so a key and the channel's name are enough. */
+async function ensureYouTube(userId: string): Promise<void> {
+	const saved = accounts(userId).filter((a) => a.platform === 'youtube');
+	if (!configured('youtube')) return;
+	const handle = `@${env('YOUTUBE_CHANNEL').replace(/^@/, '')}`;
+	if (saved.some((a) => a.handle.toLowerCase() === handle.toLowerCase())) return;
+	const body = await call(`https://www.googleapis.com/youtube/v3/channels?${new URLSearchParams({ part: 'id', forHandle: handle })}`, { headers: { 'x-goog-api-key': env('YOUTUBE_API_KEY') } });
+	const id = body.items?.[0]?.id;
+	if (!id) throw new Refused(`YouTube does not know ${handle}`, 404);
+	for (const a of saved) forgetAccount(userId, 'youtube', a.account_id);
+	saveAccount(userId, 'youtube', { id, handle, token: '' });
+}
+
+/** Ties a published post to its row in Posted, and brings the row's replies up. A higher number you typed stays. */
+export function linkPost(userId: string, postId: number, account: Account, post: Pick<Remote, 'id' | 'url' | 'replies'>): void {
+	db().transaction(() => {
+		db()
+			.prepare(
+				`INSERT INTO post_link (user_id, platform, remote_id, post_id, account_id, url, replies, epoch) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+				 ON CONFLICT (user_id, platform, remote_id) DO UPDATE SET post_id = excluded.post_id, replies = excluded.replies, epoch = excluded.epoch`
+			)
+			.run(userId, account.platform, post.id, postId, account.account_id, post.url, post.replies, nowMs());
+		// Only on a post you already logged: opening the log stays yours, as it pays XP.
+		db()
+			.prepare('UPDATE post_log SET replies = MAX(COALESCE(replies, 0), MIN(999, (SELECT SUM(replies) FROM post_link WHERE post_id = post_log.id))) WHERE id = ? AND user_id = ? AND result_day IS NOT NULL')
+			.run(postId, userId);
+	})();
+}
+
+type Logged = { id: number; text: string; title: string | null; channel: string | null; day: string };
+
+function loggedSince(userId: string, day: string): Logged[] {
+	return db()
+		.prepare("SELECT l.id, l.text, l.day, p.title, p.channel FROM post_log l LEFT JOIN piece p ON p.user_id = l.user_id AND l.lesson_id = 'piece:' || p.id WHERE l.user_id = ? AND l.day >= ? ORDER BY l.id DESC")
+		.all(userId, day) as Logged[];
+}
+
+const dayOf = (epoch: number) => isoDateInZone(epoch, timeZone());
+
+async function readAccount(account: Account): Promise<void> {
+	const since = nowMs() - COUNT_DAYS[account.platform] * DAY;
+	const logged = loggedSince(account.user_id, dayOf(since));
+	// Reading X costs money, so only when there is something of yours to count.
+	if (logged.length) {
+		const known = new Map(
+			(db().prepare('SELECT remote_id, post_id FROM post_link WHERE user_id = ? AND platform = ?').all(account.user_id, account.platform) as { remote_id: string; post_id: number }[]).map((l) => [l.remote_id, l.post_id])
+		);
+		for (const post of await readPosts(account, since)) {
+			const same = logged.filter((l) => l.day >= addDays(dayOf(post.at), -3) && l.day <= addDays(dayOf(post.at), 3) && sameText(`${l.title ?? ''}\n${l.text}`, post.text));
+			// The same words on two platforms are two pieces: each takes its own. A Reel that also went to Shorts has only the one.
+			const home = known.get(post.id) ?? (same.find((l) => l.channel?.trim().toLowerCase() === account.platform) ?? same[0])?.id;
+			if (home) linkPost(account.user_id, home, account, post);
+		}
+	} else if (account.platform !== 'youtube') await freshToken(account);
+	db().prepare('UPDATE social_account SET synced_epoch = ?, problem = NULL WHERE user_id = ? AND platform = ? AND account_id = ?').run(nowMs(), account.user_id, account.platform, account.account_id);
+}
+
+/** Keeps what a platform refused where you can see it, and says so once on the phone. */
+export function noteProblem(account: Account, error: unknown): void {
+	if (!(error instanceof Refused)) return;
+	const text = error.status === 401 ? 'Sign in again' : error.message;
+	const before = getAccount(account.user_id, account.platform, account.account_id)?.problem;
+	db().prepare('UPDATE social_account SET problem = ? WHERE user_id = ? AND platform = ? AND account_id = ?').run(text, account.user_id, account.platform, account.account_id);
+	if (!before) void pushToUser(account.user_id, { title: `${PLATFORM_NAME[account.platform]} stopped answering`, body: `${account.handle}: ${text}`, url: '/settings/accounts' }).catch(() => undefined);
+}
+
+const EVERY: Record<Platform, number> = { x: DAY, instagram: 3 * 3_600_000, youtube: 3 * 3_600_000 };
+
+/** Reads every account that is due. `now` reads them all, for the button. */
+export async function countReplies(userId: string, now = false): Promise<string[]> {
+	const problems: string[] = [];
+	const say = (name: string, error: unknown) => {
+		console.error('social', name, error instanceof Error ? error.message : 'failed');
+		problems.push(`${name}: ${error instanceof Refused ? (error.status === 401 ? 'sign in again' : error.message) : 'did not answer. Try again later.'}`);
+	};
+	// At most one try an hour while a platform is down.
+	const due = (key: string, last = 0, every = 0) => {
+		if (!now && (nowMs() - last < every || nowMs() - (tried.get(key) ?? 0) < 3_600_000)) return false;
+		tried.set(key, nowMs());
+		return true;
+	};
+	if (configured('youtube') && due('youtube')) await ensureYouTube(userId).catch((error) => say('YouTube', error));
+	for (const account of accounts(userId)) {
+		if (!configured(account.platform) || !due(`${account.platform}:${account.account_id}`, account.synced_epoch ?? 0, EVERY[account.platform])) continue;
+		try {
+			await readAccount(account);
+		} catch (error) {
+			say(`${PLATFORM_NAME[account.platform]} ${account.handle}`, error);
+			noteProblem(account, error);
+		}
+	}
+	return problems;
+}
+
+/** You pasted a post's link: finds it among your own posts and counts it from now on. Returns what went wrong, or null. */
+export async function linkByUrl(userId: string, postId: number, link: string): Promise<string | null> {
+	const target = readPostLink(link);
+	if (!target) return 'That is not a link to a post on X, Instagram or YouTube.';
+	const row = db().prepare('SELECT day FROM post_log WHERE user_id = ? AND id = ?').get(userId, postId) as { day: string } | undefined;
+	if (!row) return 'That post is gone.';
+	const mine = accounts(userId).filter((a) => a.platform === target.platform && configured(a.platform));
+	if (!mine.length) return `Connect ${PLATFORM_NAME[target.platform]} in Settings first.`;
+	try {
+		for (const account of mine) {
+			const found = (await readPosts(account, Date.parse(`${addDays(row.day, -4)}T00:00:00Z`))).find((p) => p.keys.includes(target.key));
+			if (found) return linkPost(userId, postId, account, found), null;
+		}
+	} catch (error) {
+		return error instanceof Refused ? `${PLATFORM_NAME[target.platform]}: ${error.message}` : `${PLATFORM_NAME[target.platform]} did not answer. Try again.`;
+	}
+	return 'That post is not on an account you connected, or it is older than the day you logged.';
+}
+
+export type Counted = { replies: number; at: number; links: { platform: Platform; url: string; replies: number }[] };
+
+/** What was counted by itself, for every post in Posted. */
+export function countedFor(userId: string): Map<number, Counted> {
+	const rows = db().prepare('SELECT post_id, platform, url, replies, epoch FROM post_link WHERE user_id = ? ORDER BY platform').all(userId) as { post_id: number; platform: Platform; url: string; replies: number; epoch: number }[];
+	const map = new Map<number, Counted>();
+	for (const { post_id, epoch, ...link } of rows) {
+		const seen = map.get(post_id) ?? { replies: 0, at: 0, links: [] };
+		map.set(post_id, { replies: seen.replies + link.replies, at: Math.max(seen.at, epoch), links: [...seen.links, link] });
+	}
+	return map;
+}

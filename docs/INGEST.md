@@ -25,7 +25,7 @@ The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/
 | Weekly plan | `weekly` | Friday 16:00 America/Sao_Paulo |
 | Anything else | `ad_hoc` | Whenever |
 
-The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [] } }`. `kept` lists items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
+The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [] } }`. `kept` lists pieces that are going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
 
 ## Test a push
 
@@ -163,10 +163,10 @@ Read them at the start of every update, change what they ask for, and answer wit
 
 ## What posts brought
 
-`GET /api/v1/posts?since=2026-12-21` with `todos:read` lists everything posted from that day on (without `since`, the last 200), newest first. `brought` is `null` until Augusto logs it in the app, then `{ replies, convos, clients }` (`convos` is what the app calls chats: a real back and forth); it can change later, since clients come late. `source` is `piece:<id>` for a Roadmap piece, else the Learn quest id.
+`GET /api/v1/posts?since=2026-12-21` with `todos:read` lists everything posted from that day on (without `since`, the last 200), newest first. `brought` is `null` until Augusto logs it in the app, then `{ replies, convos, clients }` (`convos` is what the app calls chats: a real back and forth); it can change later, since clients come late. `counted` is what the app read by itself from the connected accounts (`{ replies, links: [{ platform, url, replies }] }`, or `null`), and it can be there before `brought` is. `source` is `piece:<id>` for a Roadmap piece, else the Learn quest id.
 
 ```json
-{ "posts": [{ "id": 41, "source": "piece:x-thread-1", "title": "…", "text": "…", "day": "2026-12-22", "brought": { "replies": 6, "convos": 2, "clients": 0 }, "note": "…", "logged_on": "2026-12-27" }] }
+{ "posts": [{ "id": 41, "source": "piece:x-thread-1", "title": "…", "text": "…", "day": "2026-12-22", "brought": { "replies": 6, "convos": 2, "clients": 0 }, "note": "…", "logged_on": "2026-12-27", "counted": { "replies": 6, "links": [{ "platform": "x", "url": "https://x.com/…", "replies": 6 }] } }] }
 ```
 
 The Sunday review (`/learn/review`) ends with a note to Claude that starts `Sunday review, next week:`. Answer it by reading the week's posts here, keeping the formats and topics that brought conversations and clients, and sending next week's pieces in the next ingest.
