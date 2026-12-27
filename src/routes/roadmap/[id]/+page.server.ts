@@ -11,6 +11,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	return {
 		// A file that was never uploaded is left out rather than shown broken.
 		piece: { ...piece, posts: piece.posts.map((post) => ({ ...post, media: post.media.filter((name) => mediaFile(name)) })) },
+		missing: piece.posts.flatMap((post) => post.media).filter((name) => !mediaFile(name)).length,
 		notes: listNotes(locals.user.id, { kind: 'piece', id: piece.id })
 	};
 };

@@ -12,6 +12,8 @@ export function pushTarget(payload: IngestPayload): { title: string; body: strin
 	else if (payload.week) url = '/week';
 	else if (payload.todos) url = '/you';
 	else if (payload.study || payload.reels_rules) url = '/study';
+	else if (payload.pieces) url = '/roadmap';
+	else if (payload.notes) url = '/talk';
 	return {
 		title: payload.push?.title ?? payload.title ?? 'Pokedex',
 		body: payload.push?.body ?? 'A new brief is ready',

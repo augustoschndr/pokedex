@@ -137,17 +137,17 @@ export type ScheduleMove = {
 	date: string;
 };
 
-/** Effective day the phone shows. The override wins, then the stored plan date, then a date prefix on the id. */
+/** Effective day the phone shows. The override wins, then the stored plan date, then a date prefix on the id. A base of '' is a day cleared by hand. */
 export function effectiveDate(base: string | null, override: string | null, id: string): string | null {
 	if (override && isIsoDate(override)) return override;
 	if (base && isIsoDate(base)) return base;
-	return dateFromId(id);
+	return base === '' ? null : dateFromId(id);
 }
 
 /** The day the plan gave this item, before any slide. */
 export function planDate(base: string | null, id: string): string | null {
 	if (base && isIsoDate(base)) return base;
-	return dateFromId(id);
+	return base === '' ? null : dateFromId(id);
 }
 
 /** True when a reschedule override moved the item off its plan day. */
@@ -167,7 +167,7 @@ export function keepSchedule(
 	id: string
 ): { base: string | null; scheduled: string | null } {
 	const derived = dateFromId(id);
-	const previousBase = prior ? (prior.base && isIsoDate(prior.base) ? prior.base : derived) : null;
+	const previousBase = prior ? (prior.base === '' || (prior.base && isIsoDate(prior.base)) ? prior.base : derived) : null;
 	const sent = explicit !== undefined && isIsoDate(explicit) ? explicit : undefined;
 	if (!prior) return { base: sent ?? derived, scheduled: null };
 	if (sent === undefined || sent === previousBase) {

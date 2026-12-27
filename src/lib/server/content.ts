@@ -1,3 +1,4 @@
+import { oneLine } from '$lib/one-line';
 import { formatDayNum, isSlipped, planDate } from '$lib/calendar';
 import { optionLabel } from '$lib/decisions';
 import { frameStage } from '$lib/frame';
@@ -1013,7 +1014,7 @@ export function saveTask(userId: string, id: string | null, edit: TaskEdit): str
 		const before = task?.guide?.steps ?? [];
 		const taken = new Set<number>();
 		const from = edit.steps.map((title) => {
-			const index = before.findIndex((step, i) => !taken.has(i) && step.title === title);
+			const index = before.findIndex((step, i) => !taken.has(i) && oneLine(step.title) === title);
 			if (index >= 0) taken.add(index);
 			return index;
 		});
@@ -1032,7 +1033,7 @@ export function saveTask(userId: string, id: string | null, edit: TaskEdit): str
 			}
 		}
 		const guide = task?.guide || steps.length ? JSON.stringify({ ...task?.guide, steps }) : null;
-		// The same day keeps the plan date, so a task that slid still says where it came from.
+		// '' is a day you cleared: without it a date at the start of the id would come back. The same day keeps the plan date, so a task that slid still says where it came from.
 		const moved = !task || task.edit?.date !== edit.date;
 		db()
 			.prepare(
@@ -1040,7 +1041,7 @@ export function saveTask(userId: string, id: string | null, edit: TaskEdit): str
            base_date = CASE WHEN ? THEN ? ELSE base_date END, scheduled_on = CASE WHEN ? THEN NULL ELSE scheduled_on END
          WHERE user_id = ? AND id = ?`
 			)
-			.run(edit.text, edit.meta, edit.area, edit.brand, edit.channel, guide, epoch, now, moved ? 1 : 0, edit.date, moved ? 1 : 0, userId, taskId);
+			.run(edit.text, edit.meta, edit.area, edit.brand, edit.channel, guide, epoch, now, moved ? 1 : 0, edit.date ?? '', moved ? 1 : 0, userId, taskId);
 		return taskId;
 	})();
 }
@@ -1057,7 +1058,7 @@ export function putAwayTask(userId: string, id: string, away: boolean): boolean 
 /** What you put away yourself, newest first. Tasks a brief archived are not listed. */
 export function awayTasks(userId: string): { id: string; text: string }[] {
 	return db()
-		.prepare('SELECT id, text FROM todo WHERE user_id = ? AND archived = 1 AND edited_epoch IS NOT NULL ORDER BY edited_epoch DESC LIMIT 50')
+		.prepare('SELECT id, text FROM todo WHERE user_id = ? AND archived = 1 AND (edited_epoch IS NOT NULL OR id LIKE \'own-%\') ORDER BY edited_epoch DESC LIMIT 50')
 		.all(userId) as { id: string; text: string }[];
 }
 

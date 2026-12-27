@@ -15,12 +15,12 @@ export function mediaType(name: string): string | null {
 	return MEDIA_NAME.test(name) ? (TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? null) : null;
 }
 
-export function mediaFile(name: string): { file: string; size: number; type: string } | null {
+export function mediaFile(name: string): { file: string; size: number; type: string; version: string } | null {
 	const type = mediaType(name);
 	if (!type) return null;
 	const file = path.join(mediaDir(), name);
 	const stat = fs.statSync(file, { throwIfNoEntry: false });
-	return stat?.isFile() ? { file, size: stat.size, type } : null;
+	return stat?.isFile() ? { file, size: stat.size, type, version: `${stat.size}-${stat.mtimeMs}` } : null;
 }
 
 /** Written aside and renamed, so a dropped upload never leaves half a picture. */

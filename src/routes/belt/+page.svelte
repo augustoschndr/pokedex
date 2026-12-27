@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import BeltArt from '$lib/components/BeltArt.svelte';
+	import { keepForm } from '$lib/keep-form';
 	import { beltAsk, BELTS, DAY_GOAL } from '$lib/learn/belt';
 	import { WEEKLY_JOURNAL, WEEKLY_POSTS } from '$lib/learn/course';
 
 	let { data } = $props();
 	const belt = $derived(data.belt);
 	let saved = $state<number | null>(null);
+	let failed = $state<number | null>(null);
 	const n = (value: number) => value.toLocaleString('en');
 </script>
 
@@ -63,11 +65,12 @@
 				{#each data.rewards as reward, tier (reward.at)}
 					<div class="tier" class:is-open={data.dragons >= reward.at}>
 						<p class="six" role="img" aria-label="{Math.max(0, Math.min(6, data.dragons - tier * 6))} of 6 dragons">{#each Array(6) as _, i}<span class:is-empty={data.dragons <= tier * 6 + i}>🐉</span>{/each}</p>
-						<form method="POST" action="?/reward" use:enhance={() => async ({ update, result }) => { await update({ reset: false }); saved = result.type === 'success' ? reward.at : null; }}>
+						<form method="POST" action="?/reward" use:enhance={keepForm((end) => { saved = end === 'saved' ? reward.at : null; failed = end === 'saved' ? null : reward.at; })}>
 							<input type="hidden" name="at" value={reward.at} />
 							<input class="field" name="text" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Reward at {reward.at} dragons" placeholder="At {reward.at}, I give myself…" value={reward.text} oninput={() => (saved = null)} />
 							<button class="chip">{saved === reward.at ? 'Saved' : 'Save'}</button>
 						</form>
+						{#if failed === reward.at}<p class="error" role="alert">Not saved. Your words are still here, so try again.</p>{/if}
 						{#if data.dragons >= reward.at && reward.text}<p class="won-it">Yours. Go get it.</p>{/if}
 					</div>
 				{/each}

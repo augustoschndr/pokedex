@@ -3,6 +3,7 @@
 	import { formatShort } from '$lib/calendar';
 	import Notes from '$lib/components/Notes.svelte';
 	import Won from '$lib/components/Won.svelte';
+	import { keepForm } from '$lib/keep-form';
 	import { POST_XP } from '$lib/learn/course';
 
 	let { data } = $props();
@@ -14,6 +15,7 @@
 	const X_LIMIT = 280;
 	const size = (text: string) => [...text].length;
 
+	const OFFLINE = 'No connection. Nothing is lost, so try again.';
 	let editing = $state(false);
 	let drafts = $state<string[]>([]);
 	let copied = $state<number | null>(null);
@@ -72,23 +74,23 @@
 	{#if piece.note && !piece.posted_day}
 		<div class="card check-first"><p class="guide-title">Check before you post</p><p class="meta">{piece.note}</p></div>
 	{/if}
+	{#if data.missing}<p class="error" role="alert">{data.missing === 1 ? 'A picture or video has' : `${data.missing} pictures or videos have`} not arrived yet. Tell Claude below before you post.</p>{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 	{#if editing}
 		<form
 			method="POST"
 			action="?/save"
-			use:enhance={() => async ({ update, result }) => {
-				await update({ reset: false });
-				if (result.type === 'success') editing = false;
-				else error = 'Not saved. Every post needs some text.';
-			}}
+			use:enhance={keepForm((end) => {
+				if (end === 'saved') editing = false;
+				error = end === 'saved' ? '' : end === 'offline' ? OFFLINE : 'Not saved. Every post needs some text.';
+			})}
 		>
 			{#each piece.posts as _, i}
 				<label class="edit-label" for="post-{i}">{many ? `Post ${i + 1} of ${piece.posts.length}` : 'Post'}
 					{#if piece.channel === 'X'}<span class:is-over={size(drafts[i]) > X_LIMIT}>{size(drafts[i])} / {X_LIMIT}</span>{/if}
 				</label>
-				<textarea id="post-{i}" class="field edit" name="text" maxlength="4000" required bind:value={drafts[i]}></textarea>
+				<textarea id="post-{i}" class="field edit" name="text" maxlength="4000" required bind:value={drafts[i]} {@attach (field) => { if (i === 0) field.focus(); }}></textarea>
 			{/each}
 			<div class="edit-end">
 				<button class="pill">Save changes</button>
@@ -118,16 +120,16 @@
 			{/each}
 		</ol>
 		{#if piece.posted_day}
-			<form method="POST" action="?/unpost" use:enhance><button class="text-btn">It did not go out after all</button></form>
+			<form method="POST" action="?/unpost" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : ''))}><button class="text-btn">It did not go out after all</button></form>
 		{:else}
 			<form
 				class="finish"
 				method="POST"
 				action="?/posted"
-				use:enhance={() => async ({ update, result }) => {
-					await update();
-					if (result.type === 'success') won = true;
-				}}
+				use:enhance={keepForm((end) => {
+					won = end === 'saved';
+					error = end === 'offline' ? OFFLINE : '';
+				})}
 			>
 				<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 				<button class="text-btn" type="button" onclick={() => { drafts = piece.posts.map((p) => p.text); editing = true; }}>Edit the text</button>

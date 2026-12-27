@@ -702,6 +702,8 @@ try {
 	check((await media('..%2Fcp-1.png', { method: 'PUT', body: png, headers: auth })).status !== 200, 'media refuses a path');
 	check((await media('cp-1.png', { method: 'PUT', body: png, headers: auth })).status === 200, 'media upload');
 	check((await media('cp-1.png')).status === 401, 'media needs a session');
+	const tag = (await media('cp-1.png', { headers: { cookie } })).headers.get('etag');
+	check((await media('cp-1.png', { headers: { cookie, 'if-none-match': tag } })).status === 304, 'an unchanged file is not sent again');
 	const part = await media('cp-1.png', { headers: { cookie, range: 'bytes=2-5' } });
 	check(part.status === 206 && part.headers.get('content-range') === `bytes 2-5/${png.length}` && Buffer.from(await part.arrayBuffer()).equals(png.subarray(2, 6)), 'media answers a range');
 	const pieces = (text, more = {}) => ({
@@ -746,6 +748,16 @@ try {
 	check(mine.text === 'Add 15 contacts' && mine.edited_at && mine.date === edit.date, 'a later brief keeps an edited task, and the readback shows it');
 	check(mine.steps.length === 1 && mine.steps[0].index === 1 && mine.steps[0].comment === 'opened', 'a comment moves with its step');
 	check(rows("SELECT text FROM note WHERE about_id = 'sort'")[0]?.text.includes('too slow'), 'a comment on a removed step becomes a note');
+	const partly = await api('/api/v1/ingest', { method: 'POST', bearer: token, body: task('Sort the old list', { done: true, force_status: true, date: zoneToday, guide: { why: 'New reason', steps: [{ title: 'Old step' }] } }) });
+	const half = rows("SELECT text, done, guide_json FROM todo WHERE id = 'sort'")[0];
+	check(partly.json.kept.todos.join() === 'sort', 'ingest says which edits it kept');
+	check(half.text === 'Add 15 contacts' && half.done === 1 && half.guide_json.includes('New reason') && half.guide_json.includes('Save the number') && !half.guide_json.includes('Old step'), 'the rest of a brief still reaches an edited task');
+	const dated = `${zoneToday}-shoot`;
+	await load({ id: 'dated', type: 'ad_hoc', todos: { items: [{ id: dated, text: 'x'.repeat(600), guide: { steps: [{ title: ' A\nB ', detail: 'kept' }] } }] } });
+	check((await form(`/you/${dated}?/save`, { ...edit, text: 'x'.repeat(600), date: '', steps: 'A B' })).type === 'success', 'a long title can be saved');
+	check((await api('/api/v1/todos', { bearer: token })).json.items.find((item) => item.id === dated).date === null, 'a cleared day stays cleared');
+	check(rows('SELECT guide_json FROM todo WHERE id = ?', dated)[0].guide_json.includes('kept'), 'a step keeps its detail');
+	await load({ id: 'dated', type: 'ad_hoc', todos: { items: [{ id: dated, text: 'x', archived: true }] } });
 	const made = await form('/you/new', { ...edit, text: 'My own task' });
 	check(made.type === 'redirect' && made.location.startsWith('/you/own-'), 'new task');
 	await form('/you/sort?/away', {});
@@ -757,11 +769,11 @@ try {
 	await load(task('Agreed task', { replace_edit: true }));
 	check((await api('/api/v1/todos', { cookie })).json.items.some((item) => item.text === 'Agreed task'), 'replace_edit writes over an edited task');
 
-	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'The list has 392 names', about: { kind: 'todo', id: 'sort' } } })).status === 200, 'note saved');
+	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'The list changed', about: { kind: 'todo', id: 'sort' } } })).status === 200, 'note saved');
 	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'x', about: { kind: 'todo', id: 'nope' } } })).status === 404, 'a note needs a real task');
 	check((await api('/api/v1/notes', { cookie })).status === 401, 'reading notes needs the token');
 	const heard = (await api('/api/v1/notes', { bearer: token })).json.notes.at(-1);
-	check(heard.text === 'The list has 392 names' && heard.about.title === 'Agreed task' && heard.read === false, 'Claude reads the note with its task');
+	check(heard.text === 'The list changed' && heard.about.title === 'Agreed task' && heard.read === false, 'Claude reads the note with its task');
 	check((await api('/api/v1/notes', { bearer: token })).json.notes.at(-1).read === true, 'a fetched note is marked read');
 	check((await api('/api/v1/notes', { method: 'DELETE', cookie, body: { id: heard.id } })).status === 409, 'a read note cannot be taken back');
 	check((await form('/belt?/reward', { at: '6', text: 'A good dinner' })).type === 'success', 'reward saved');

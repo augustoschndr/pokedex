@@ -28,7 +28,10 @@ export const GET: RequestHandler = ({ params, request, locals }) => {
 	if (!locals.user) return json({ ok: false, error: 'unauthorized' }, 401);
 	const media = mediaFile(params.name);
 	if (!media) return json({ ok: false, error: 'not_found' }, 404);
-	const headers: Record<string, string> = { 'content-type': media.type, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600' };
+	// The same name can be uploaded again, so the browser asks each time and gets a 304 when nothing changed.
+	const etag = `"${media.version}"`;
+	const headers: Record<string, string> = { 'content-type': media.type, 'accept-ranges': 'bytes', 'cache-control': 'private, no-cache', etag };
+	if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
 	const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
 	let start = 0;
 	let end = media.size - 1;

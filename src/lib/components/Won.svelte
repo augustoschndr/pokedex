@@ -18,7 +18,8 @@
 	});
 </script>
 
-<button class="won" onclick={onclose} aria-label="Close">
+<svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
+<button class="won" onclick={onclose} aria-label="Close" {@attach (el) => el.focus({ preventScroll: true })}>
 	<span class="won-card" role="status">
 		<span class="burst" aria-hidden="true">
 			{#each bits as bit}<i style:--x="{bit.x}px" style:--y="{bit.y}px" style:--r="{bit.r}deg" style:background={bit.c}></i>{/each}
@@ -44,6 +45,7 @@
 		display: grid;
 		place-items: center;
 		border: 0;
+		outline: 0;
 		background: var(--bg);
 		animation: fade 200ms var(--ease) both;
 	}

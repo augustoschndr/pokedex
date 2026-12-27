@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import { keepForm } from '$lib/keep-form';
 	import { TASK_XP } from '$lib/learn/course';
+	import { oneLine } from '$lib/one-line';
 	import type { TaskView } from '$lib/server/content';
 
 	let { task = null, action, oncancel, onsaved }: { task?: TaskView | null; action: string; oncancel: () => void; onsaved?: () => void } = $props();
@@ -20,25 +22,22 @@
 	class="task-form"
 	method="POST"
 	{action}
-	use:enhance={() => {
-		busy = true;
-		error = '';
-		return async ({ update, result }) => {
-			await update({ reset: false });
-			busy = false;
-			if (result.type === 'success') onsaved?.();
-			else if (result.type !== 'redirect') error = 'Not saved. Check the task has a name, then try again.';
-		};
-	}}
+	onsubmit={() => { busy = true; error = ''; }}
+	use:enhance={keepForm((end) => {
+		busy = false;
+		if (end === 'saved') onsaved?.();
+		else if (end === 'offline') error = 'No connection. Your words are still here, so try again.';
+		else if (end === 'refused') error = 'Not saved. Check the task has a name, then try again.';
+	})}
 >
 	<label for="tf-text">Task</label>
-	<textarea id="tf-text" class="field" name="text" rows="2" maxlength="500" required>{task?.title ?? ''}</textarea>
+	<textarea id="tf-text" class="field" name="text" rows="2" maxlength="20000" required {@attach (field) => field.focus()}>{task?.title ?? ''}</textarea>
 
 	<label for="tf-meta">Detail <span>optional</span></label>
-	<textarea id="tf-meta" class="field" name="meta" rows="2" maxlength="2000">{task?.meta ?? ''}</textarea>
+	<textarea id="tf-meta" class="field" name="meta" rows="2" maxlength="20000">{task?.meta ?? ''}</textarea>
 
 	<label for="tf-steps">Steps <span>one per line</span></label>
-	<textarea id="tf-steps" class="field" name="steps" rows={Math.max(3, (task?.guide?.steps?.length ?? 0) + 1)}>{(task?.guide?.steps ?? []).map((s) => s.title).join('\n')}</textarea>
+	<textarea id="tf-steps" class="field" name="steps" rows={Math.max(3, (task?.guide?.steps?.length ?? 0) + 1)}>{(task?.guide?.steps ?? []).map((s) => oneLine(s.title)).join('\n')}</textarea>
 
 	<fieldset>
 		<legend>Kind</legend>

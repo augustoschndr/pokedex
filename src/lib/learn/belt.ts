@@ -86,7 +86,7 @@ export function longestStreak(days: string[]): number {
 	return best;
 }
 
-/** Dragons that open a real-life reward, the three tiers of Baltha's old routine page. */
+/** Dragons that open a real-life reward, the three tiers of the old routine page. */
 export const REWARD_TIERS = [6, 12, 18] as const;
 
 export type Totals = { posts: number; letters: number; journal: number; crumbs: number; tasks: number; decisions: number; quests: number; best: number };

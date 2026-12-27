@@ -24,7 +24,7 @@ The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/
 | Weekly plan | `weekly` | Friday 16:00 America/Sao_Paulo |
 | Anything else | `ad_hoc` | Whenever |
 
-The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n> }`. `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
+The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [] } }`. `kept` lists items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
 
 ## Test a push
 
@@ -146,7 +146,7 @@ Upload each file before the post that names it: `PUT /api/v1/media/<name>` with 
 
 ## Edits win
 
-When Augusto edits a task or a post in the app, later posts of the same id leave its words alone. Read the row back first. `edited_at` is set and `text`, `meta` and the labels are the current ones. To write over an edit on purpose, because Augusto asked for it, send `replace_edit: true` on that one item. A task put away by hand also stays away until then.
+When Augusto edits a task in the app, later posts of the same id leave its text, meta, labels, day and guide steps alone. Everything else still lands: the tick (`force_status`), `archived: true`, `xp`, and the rest of `guide`. An edited piece is left alone as a whole. The ingest response names what it kept: `"kept": { "todos": ["cf-cal"], "pieces": [] }`. Read the row back first: `edited_at` is set and the words are the current ones. To write over an edit on purpose, because Augusto asked for it, send `replace_edit: true` on that one item. A task put away by hand also stays away until then.
 
 ## Notes to Claude
 
@@ -248,7 +248,7 @@ GET /api/v1/todos?since=2026-11-20T00:00:00-03:00
 Authorization: Bearer <INGEST_TOKEN>
 ```
 
-`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first.
+`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned, plus tasks Augusto put away, which carry `archived: true` and are not open work. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first.
 
 ```json
 {
@@ -293,7 +293,7 @@ Authorization: Bearer <INGEST_TOKEN>
 
 `kind` is `todo`, `week`, or `checklist`. `parent_id` and `parent_kind` are set for checklist rows and null otherwise. `parent_kind` is `todo` or `week`. `done_at` is an ISO-8601 timestamp in the server zone when the row is done, and null when it is not. Ticking sets it. Unticking clears it. A bad `since` is `400` with `invalid_since`. The token needs the `todos:read` scope, which the primary ingest token has.
 
-To-do and week rows always include `date` and `steps`. Checklist rows do not.
+To-do and week rows always include `date` and `steps`. Checklist rows do not. To-do rows also carry `text`, `meta`, `area`, `brand`, `channel`, `edited_at` (null until Augusto edits it) and `archived`.
 
 | Field | Meaning |
 | --- | --- |

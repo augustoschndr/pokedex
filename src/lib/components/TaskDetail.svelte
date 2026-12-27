@@ -5,6 +5,7 @@
 	import { createToggleQueue } from '$lib/toggle-queue';
 	import { safeHttpUrl } from '$lib/urls';
 	import { scriptReader } from '$lib/script-reader';
+	import { keepForm } from '$lib/keep-form';
 	import Notes from '$lib/components/Notes.svelte';
 	import Tags from '$lib/components/Tags.svelte';
 	import TaskForm from '$lib/components/TaskForm.svelte';
@@ -201,7 +202,7 @@
 	{#if task.edit}
 		<div class="task-tools">
 			<button class="pill secondary" type="button" onclick={() => (editing = true)}>Edit</button>
-			<form method="POST" action="?/away" use:enhance><button class="pill secondary">No longer true</button></form>
+			<form method="POST" action="?/away" use:enhance={keepForm((end) => { if (end === 'offline') error = 'No connection. Try again.'; })}><button class="pill secondary">No longer true</button></form>
 		</div>
 	{/if}
 
