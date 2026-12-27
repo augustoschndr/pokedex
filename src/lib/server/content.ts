@@ -1298,6 +1298,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 	// Without the sign-ins: an export is a plain file, and a key in it could post for you.
 	const socialAccounts = db().prepare('SELECT platform, account_id, handle FROM social_account WHERE user_id = ?').all(userId);
 	const postLinks = db().prepare('SELECT platform, remote_id, post_id, account_id, url, replies FROM post_link WHERE user_id = ?').all(userId);
+	const published = db().prepare('SELECT platform, remote_id, account_id, url, text, kind, replies, likes, views, at_epoch FROM remote_post WHERE user_id = ? ORDER BY at_epoch').all(userId);
 	return {
 		app: 'pokedex',
 		exported_at: nowIso(),
@@ -1324,7 +1325,8 @@ export function exportAll(userId: string): Record<string, unknown> {
 		notes,
 		coach_sent: coachSent,
 		social_accounts: socialAccounts,
-		post_links: postLinks
+		post_links: postLinks,
+		published
 	};
 }
 
@@ -1338,6 +1340,7 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'coach_sent',
 			'social_account',
 			'post_link',
+			'remote_post',
 			'publish',
 			'piece',
 			'note',

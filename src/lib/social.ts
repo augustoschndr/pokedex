@@ -2,6 +2,9 @@
 export type Platform = 'x' | 'instagram' | 'youtube';
 export const PLATFORM_NAME: Record<Platform, string> = { x: 'X', instagram: 'Instagram', youtube: 'YouTube' };
 
+/** What a published post shows first. */
+export type PostKind = 'text' | 'picture' | 'video' | 'carousel';
+
 type Part = { label?: string; text: string; media: string[] };
 
 /** X links a bare domain too, so `untitledfolderr.co` counts, and costs, as a link. */
@@ -104,4 +107,54 @@ export type OwnPost = { id: string; text: string; metrics: number; conversation:
 export function threadReplies(rootId: string, posts: OwnPost[]): number {
 	const mine = posts.filter((p) => p.conversation === rootId);
 	return Math.max(0, mine.reduce((sum, p) => sum + p.metrics, 0) - mine.filter((p) => p.id !== rootId && p.replyToMe).length);
+}
+
+export const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact' }).format(n);
+
+type Measured = { platform: Platform; account: string; kind: PostKind; text: string; at: number; views: number | null };
+
+const median = (list: number[]) => {
+	const sorted = [...list].sort((a, b) => a - b);
+	const mid = sorted.length >> 1;
+	return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+/** A post is still collecting views for its first two days, so it is not compared yet. */
+const settledBy = (now: number) => now - 2 * 86_400_000;
+
+/** Below this there is no "usual" to compare with. */
+const ENOUGH = 4;
+
+/** Each post against the middle one of its own account, so a small profile is not measured against a big one. Null when too few have views. */
+export function timesUsual<T extends Measured>(posts: T[], now: number): (T & { times: number | null })[] {
+	const usual = new Map<string, number>();
+	for (const [key, list] of Map.groupBy(posts.filter((p) => p.views !== null && p.at <= settledBy(now)), (p) => `${p.platform}:${p.account}`)) if (list.length >= ENOUGH) usual.set(key, median(list.map((p) => p.views!)));
+	return posts.map((p) => {
+		const base = usual.get(`${p.platform}:${p.account}`);
+		return { ...p, times: base && p.views !== null && p.at <= settledBy(now) ? p.views / base : null };
+	});
+}
+
+const WORDS: Record<PostKind, string> = { text: 'plain texts', picture: 'pictures', video: 'videos', carousel: 'carousels' };
+
+/** The plain facts across all posts, each a full sentence. Says nothing it has too few posts to say. `stale` accounts could not be read lately, so their silence means nothing. */
+export function reading(posts: (Measured & { times: number | null })[], now: number, stale: string[] = []): string[] {
+	const lines: string[] = [];
+	const month = posts.filter((p) => p.at > now - 30 * 86_400_000);
+	const best = month.filter((p) => p.times !== null).sort((a, b) => b.times! - a.times!)[0];
+	if (best && best.times! >= 1.5) {
+		const first = best.text.split('\n')[0];
+		const title = first.length > 60 ? `${first.slice(0, 57).trimEnd()}…` : first;
+		lines.push(`${title ? `“${title}”` : 'One post'} reached ${best.times!.toFixed(1)} times your usual on ${PLATFORM_NAME[best.platform]}.`);
+	}
+	for (const [, list] of Map.groupBy(posts.filter((p) => p.views !== null && p.at <= settledBy(now)), (p) => `${p.platform}:${p.account}`)) {
+		const kinds = [...Map.groupBy(list, (p) => p.kind)].filter(([, l]) => l.length >= 3).map(([kind, l]) => ({ kind, views: median(l.map((p) => p.views!)) })).sort((a, b) => b.views - a.views);
+		const [top, low] = [kinds[0], kinds.at(-1)];
+		if (kinds.length > 1 && low && low.views > 0 && top.views / low.views >= 1.3) lines.push(`On ${list[0].account} (${PLATFORM_NAME[list[0].platform]}), ${WORDS[top.kind]} reach ${(top.views / low.views).toFixed(1)} times what ${WORDS[low.kind]} do.`);
+	}
+	for (const [key, list] of Map.groupBy(posts, (p) => `${p.platform}:${p.account}`)) {
+		const days = Math.floor((now - Math.max(...list.map((p) => p.at))) / 86_400_000);
+		if (days >= 7 && !stale.includes(key)) lines.push(`Nothing new on ${list[0].account} (${PLATFORM_NAME[list[0].platform]}) for ${days} days.`);
+	}
+	return lines;
 }

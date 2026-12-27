@@ -5,7 +5,7 @@ import { db, owner } from './db';
 import { mediaFile, publicMediaUrl } from './media';
 import { getPiece, postPiece } from './pieces';
 import { pushToUser } from './push';
-import { bearer, call, countReplies, freshToken, getAccount, jsonBody, linkPost, noteProblem, ownXPosts, Refused, xUrl, type Account } from './social';
+import { bearer, call, countReplies, freshToken, getAccount, jsonBody, linkPost, noteProblem, ownXPosts, readAccount, Refused, xUrl, type Account } from './social';
 import { nowMs } from './time';
 
 /** `ids` are the X posts already public, `container` is what Instagram prepared, `media` the Instagram post, `seen` posts on your profile you were already shown. */
@@ -162,6 +162,8 @@ async function send(row: Row, account: Account, parts: Parts, look: boolean, tit
 			if (post) linkPost(row.user_id, post.id, account, { id: state.media ?? state.ids[0], url, replies: 0 });
 			write({ status: 'sent', url });
 		})();
+		// So it shows on your Posts page today, once the platform lists it, and not at the next daily read.
+		setTimeout(() => void readAccount(getAccount(row.user_id, account.platform, account.account_id) ?? account).catch(() => undefined), SETTLE).unref();
 	} catch (error) {
 		if (error instanceof Replaced) return;
 		const name = PLATFORM_NAME[row.platform];

@@ -378,6 +378,23 @@ CREATE TABLE IF NOT EXISTS post_link (
   PRIMARY KEY (user_id, platform, remote_id)
 );
 
+CREATE TABLE IF NOT EXISTS remote_post (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  platform TEXT NOT NULL,
+  remote_id TEXT NOT NULL,
+  account_id TEXT NOT NULL,
+  url TEXT NOT NULL,
+  text TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  picture TEXT,
+  replies INTEGER NOT NULL,
+  likes INTEGER,
+  views INTEGER,
+  at_epoch INTEGER NOT NULL,
+  epoch INTEGER NOT NULL,
+  PRIMARY KEY (user_id, platform, remote_id)
+);
+
 CREATE TABLE IF NOT EXISTS publish (
   user_id TEXT NOT NULL REFERENCES user(id),
   piece_id TEXT NOT NULL,

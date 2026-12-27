@@ -1,6 +1,7 @@
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { postLog } from '$lib/server/learn';
+import { publishedPosts } from '$lib/server/published';
 import type { RequestHandler } from './$types';
 
 /** Claude's side of the Sunday review: what went out and what each post brought. */
@@ -26,7 +27,10 @@ export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
 		brought,
 		note: result_note,
 		logged_on: result_day,
-		counted: counted && { replies: counted.replies, links: counted.links }
+		counted: counted && { replies: counted.replies, links: counted.links.map(({ platform, id, url, replies, likes, views }) => ({ platform, id, url, replies, likes, views })) }
 	}));
-	return json({ posts });
+	const published = publishedPosts(principal.id)
+		.filter((p) => !since || p.day >= since)
+		.map(({ platform, id, account, url, text, kind, day, replies, likes, views, times, postId }) => ({ platform, id, account, url, text, kind, day, replies, likes, views, times_usual: times && Math.round(times * 10) / 10, post: postId }));
+	return json({ posts, published });
 };

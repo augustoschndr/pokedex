@@ -27,6 +27,7 @@ const vapid = generateVAPIDKeys();
 const seen = [];
 const x = { posts: [], uploads: new Map(), breakAt: null, tokens: 0 };
 const ig = { containers: new Map(), posts: [], breakPublish: null };
+const pic = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#c33' } }).png().toBuffer();
 const yt = { comments: '4' };
 
 const server = http.createServer(async (req, res) => {
@@ -78,7 +79,8 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (at === 'GET api.x.com/2/users/77/tweets')
 		return send({
-			data: x.posts.map((p) => ({ id: p.id, text: `${(p.shown ?? p.text).replace(/\S+\.(co|app)\b/, 'https://t.co/l').replace(/&(?!amp;)/g, '&amp;')} https://t.co/x`, created_at: new Date().toISOString(), conversation_id: p.root, public_metrics: { reply_count: p.replies }, ...(p.parent ? { in_reply_to_user_id: '77' } : {}) }))
+			data: x.posts.map((p) => ({ id: p.id, text: `${(p.shown ?? p.text).replace(/\S+\.(co|app)\b/, 'https://t.co/l').replace(/&(?!amp;)/g, '&amp;')} https://t.co/x`, created_at: new Date().toISOString(), conversation_id: p.root, public_metrics: { reply_count: p.replies, like_count: 3, impression_count: 100 }, ...(p.media ? { attachments: { media_keys: ['k1'] } } : {}), entities: { urls: [{ url: 'https://t.co/x', display_url: 'pic.x.com/a', media_key: 'k1' }, { url: 'https://t.co/l', display_url: 'reate.app' }] }, ...(p.parent ? { in_reply_to_user_id: '77' } : {}) })),
+			includes: { media: [{ media_key: 'k1', type: 'photo', url: 'https://cdn.test/pic.png' }] }
 		});
 
 	if (at === 'POST api.instagram.com/oauth/access_token') return send({ data: [{ access_token: 'short', user_id: '9' }] });
@@ -101,11 +103,14 @@ const server = http.createServer(async (req, res) => {
 	if (at === 'POST graph.instagram.com/v25.0/9/media_publish') {
 		const made = ig.containers.get(body.creation_id);
 		made.status = 'PUBLISHED';
-		ig.posts.push({ id: `p${ig.posts.length + 1}`, caption: made.caption, permalink: `https://www.instagram.com/reel/R${ig.posts.length + 1}/`, timestamp: new Date().toISOString(), comments_count: 2 });
+		ig.posts.push({ id: `p${ig.posts.length + 1}`, caption: made.caption, permalink: `https://www.instagram.com/reel/R${ig.posts.length + 1}/`, timestamp: new Date().toISOString(), comments_count: 2, like_count: 9, media_type: 'VIDEO', thumbnail_url: 'https://cdn.test/pic.png' });
 		if (ig.breakPublish) return (ig.breakPublish = false), req.socket.destroy();
 		return send({ id: ig.posts.at(-1).id });
 	}
 	if (at === 'GET graph.instagram.com/v25.0/9/media') return send({ data: [...ig.posts].reverse() });
+	const views = /^GET graph\.instagram\.com\/v25\.0\/(p\d+)\/insights$/.exec(at);
+	if (views) return views[1] === 'p1' ? send({ data: [{ name: 'views', values: [{ value: 420 }] }] }) : send({ error: { message: 'No insights for this one' } }, 400);
+	if (at === 'GET cdn.test/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(pic);
 	const post = /^GET graph\.instagram\.com\/v25\.0\/(p\d+)$/.exec(at);
 	if (post) return send({ permalink: ig.posts.find((p) => p.id === post[1]).permalink });
 
@@ -352,6 +357,29 @@ try {
 	assert.equal((await act('/learn/review?/link', { id: film, link: 'https://www.youtube.com/watch?v=vid12345678' })).type, 'success');
 	assert.equal((await posts()).find((p) => p.source === 'q-two').counted.replies, 4);
 
+	// The Posts page: the real posts, with their picture and numbers
+	const published = (await (await fetch(`${origin}/api/v1/posts`, { headers: { authorization: `Bearer ${token}` } })).json()).published;
+	const first = published.find((p) => p.platform === 'x' && p.id === '100');
+	assert.deepEqual([first.text, first.kind, first.likes, first.views, first.post, first.times_usual], ['The first post of t1 & more', 'picture', 3, 100, t1.id, null]);
+	assert.equal(published.find((p) => p.id === '112').text, 'New: reate.app & more', 'its links as X shows them');
+	const reelSeen = published.find((p) => p.id === 'p1');
+	assert.deepEqual([reelSeen.kind, reelSeen.likes, reelSeen.views], ['video', 9, 420]);
+	assert.equal(published.find((p) => p.id === 'p2').views, null, 'no views is not zero views');
+	assert.ok(published.some((p) => p.platform === 'youtube') && !published.some((p) => p.id === '101'), 'a thread is one post');
+	const picture = store.prepare("SELECT picture FROM remote_post WHERE remote_id = 'p1'").get().picture;
+	assert.equal((await sharp(Buffer.from(await (await get(`/api/v1/media/${picture}`)).arrayBuffer())).metadata()).width, 720);
+	assert.equal((await fetch(`${origin}/api/v1/media/${picture}`)).status, 401);
+	await fetch(`${origin}/api/v1/ingest`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'b2', type: 'ad_hoc', notes: [{ id: 'reading-1', text: 'The motorcycle posts carry the week.' }] }) });
+	assert.ok((await (await get('/published')).text()).includes('The motorcycle posts carry the week.'));
+	assert.equal((await act('/published/x/100?/result', { id: t1.id, replies: 20, convos: 2, clients: 0 })).type, 'success');
+	assert.equal((await get('/published/x/nope')).status, 404);
+	// A read that began before a newer one saved a post must not take that post away
+	store.prepare("INSERT INTO remote_post (user_id, platform, remote_id, account_id, url, text, kind, replies, at_epoch, epoch) VALUES (?, 'instagram', 'newer', '9', '', 'n', 'video', 0, ?, ?)").run(user, Date.now(), Date.now() + 60_000);
+	ig.posts = ig.posts.filter((p) => p.id !== 'p2');
+	await act('/settings/accounts?/count', {});
+	assert.equal((await get('/published/instagram/p2')).status, 404, 'deleted there, gone here');
+	assert.equal((await get('/published/instagram/newer')).status, 200);
+
 	// A restart in the middle of sending
 	store.prepare("INSERT INTO publish (user_id, piece_id, platform, account_id, status, run, parts_json, state_json, epoch, started_epoch) VALUES (?, 'long', 'x', '77', 'sending', 'gone', '[]', '{\"ids\":[]}', 1, 1)").run(user);
 	await stop();
@@ -359,11 +387,12 @@ try {
 	await get('/roadmap/long');
 	assert.equal(row('long').status, 'unsure');
 
-	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review']) assert.equal((await get(page)).status, 200, page);
+	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review', '/published', '/published?on=x%3A%40baltha', '/published/x/100', '/published/instagram/p1']) assert.equal((await get(page)).status, 200, page);
 	const exported = await (await get('/api/v1/me/export')).text();
 	assert.ok(exported.includes('"@baltha"') && !/refresh"|"token"/.test(exported), 'the export has no sign-ins');
 	assert.equal((await act('/settings/accounts?/forget', { platform: 'x', id: '77' })).type, 'success');
 	assert.equal(store.prepare("SELECT COUNT(*) AS n FROM social_account WHERE platform = 'x'").get().n, 0);
+	assert.equal(store.prepare("SELECT COUNT(*) AS n FROM remote_post WHERE platform = 'x'").get().n, 0);
 	assert.ok(!/Bearer|x\d+ |access_token=/.test(logs), 'nothing secret in the logs');
 	console.log('social flow ok');
 } catch (error) {

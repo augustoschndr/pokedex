@@ -2,11 +2,11 @@
 
 Pokedex talks to X, Instagram and YouTube directly. No other service sits in between.
 
-| | Posts from the Roadmap | Counts replies | Cost |
+| | Posts from the Roadmap | Reads your posts and their numbers | Cost |
 | --- | --- | --- | --- |
-| X | text, pictures, video, threads | once a day, posts of the last 8 days | US$0.015 a post, US$0.20 with a link in it, US$0.001 per post read ([prices](https://docs.x.com/x-api/getting-started/pricing), December 2026) |
-| Instagram | Reels, pictures, carousels | every 3 hours, last 35 days | free |
-| YouTube | no, by hand | every 3 hours, last 35 days | free |
+| X | text, pictures, video, threads | once a day, posts of the last 8 days (90 the first time) | US$0.015 a post, US$0.20 with a link in it, US$0.001 per post read ([prices](https://docs.x.com/x-api/getting-started/pricing), December 2026) |
+| Instagram | Reels, pictures, carousels | every 3 hours, last 50 posts (views for 35 days) | free |
+| YouTube | no, by hand | every 3 hours, last 50 videos | free |
 
 YouTube uploads stay by hand because Google keeps every upload from an app it has not audited private.
 
@@ -31,9 +31,10 @@ A bare name such as `untitledfolderr.co` counts as a link, for the price and for
 1. Each profile must be public and a **Business** or **Creator** account (Instagram app, Settings, Account type and tools).
 2. At [developers.facebook.com](https://developers.facebook.com/apps) create a **Business** app and add the **Instagram** product, "API setup with Instagram login".
 3. Add each profile there as an account, and accept the invite on that profile. Your own accounts need no App Review.
-4. Under **Set up Instagram business login**, add the redirect `https://pokedex.folderr.co/api/v1/social/instagram/callback`.
-5. Copy the **Instagram app ID** and **Instagram app secret** (not the Meta app's) into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
-6. In Pokedex: **Connect Instagram**, once per profile.
+4. In the app's permissions, make sure `instagram_business_basic`, `instagram_business_content_publish` and `instagram_business_manage_insights` are added. The last one is only for views.
+5. Under **Set up Instagram business login**, add the redirect `https://pokedex.folderr.co/api/v1/social/instagram/callback`.
+6. Copy the **Instagram app ID** and **Instagram app secret** (not the Meta app's) into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
+7. In Pokedex: **Connect Instagram**, once per profile.
 
 <a id="youtube"></a>
 ## YouTube
@@ -56,6 +57,12 @@ A bare name such as `untitledfolderr.co` counts as a link, for the price and for
 - A post is found by its text (the title, on YouTube), or by its link if you paste it in Posted.
 - On X, the posts you hung under your own post do not count. On Instagram and YouTube, your own answers do, as the platforms do not tell them apart.
 - Counting never logs a post for you, as logging pays XP. It fills in Replies and keeps it up to date after you logged. A higher number you typed stays.
+
+## Your posts
+
+**Library, Posts** shows every post on your connected accounts the way a profile does: picture, views, likes and replies. Posts made outside Pokedex are there too. On top is Claude's reading, and what the numbers say by themselves. "2.1× usual" compares a post's views with the middle post of the same account, from four posts on, once a post is two days old.
+
+Pictures are copied to Pokedex in a small size, as the platforms' addresses expire. A post you delete there disappears here at the next read (on X only when it is from the last 8 days), and disconnecting an account removes its posts from this page.
 
 ## Keys
 

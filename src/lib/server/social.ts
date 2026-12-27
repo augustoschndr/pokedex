@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { addDays, isoDateInZone } from '$lib/calendar';
-import { PLATFORM_NAME, readPostLink, sameText, threadReplies, type OwnPost, type Platform } from '$lib/social';
+import { PLATFORM_NAME, readPostLink, sameText, threadReplies, type OwnPost, type Platform, type PostKind } from '$lib/social';
 import { randomId } from './crypto';
+import { copyPictures, dropPosts, keepPosts, seenLinks, type SeenLink } from './published';
 import { db } from './db';
 import { origin, sessionSecret, timeZone } from './env';
 import { pushToUser } from './push';
@@ -128,6 +129,7 @@ function firstCount(userId: string, platform: Platform, id: string): void {
 }
 
 export function forgetAccount(userId: string, platform: string, accountId: string): boolean {
+	dropPosts(userId, platform, accountId);
 	return db().prepare('DELETE FROM social_account WHERE user_id = ? AND platform = ? AND account_id = ?').run(userId, platform, accountId).changes > 0;
 }
 
@@ -150,7 +152,7 @@ export function signInUrl(userId: string, platform: 'x' | 'instagram'): string {
 		return `https://x.com/i/oauth2/authorize?${new URLSearchParams({ ...common, client_id: env('X_CLIENT_ID'), scope: X_SCOPES, code_challenge: challenge, code_challenge_method: 'S256' })}`;
 	}
 	// force_reauth asks which account, so a second and third profile can be added.
-	return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ ...common, client_id: env('INSTAGRAM_APP_ID'), scope: 'instagram_business_basic,instagram_business_content_publish', force_reauth: 'true' })}`;
+	return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ ...common, client_id: env('INSTAGRAM_APP_ID'), scope: 'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights', force_reauth: 'true' })}`;
 }
 
 /** Trades the code for a sign-in and saves the account. Throws when the state is not one of ours. */
@@ -234,42 +236,96 @@ async function renew({ user_id, platform, account_id }: Account): Promise<string
 /* Reading replies */
 
 /** One of your published posts, as its platform shows it. `keys` are the ids a pasted link can hold. */
-type Remote = { id: string; keys: string[]; url: string; text: string; at: number; replies: number };
+export type Remote = {
+	id: string;
+	keys: string[];
+	url: string;
+	text: string;
+	/** The text as the platform shows it, when it hands out something else. */
+	shown?: string;
+	at: number;
+	replies: number;
+	/** Null when the platform does not say. */
+	likes: number | null;
+	views: number | null;
+	kind: PostKind;
+	/** Where its picture is now. These addresses expire, so the picture is copied. */
+	picture: string | null;
+};
 
-const COUNT_DAYS: Record<Platform, number> = { x: 8, instagram: 35, youtube: 35 };
+/** X is paid per post read: the first read goes back far, later ones only as far as numbers still move. */
+const X_DAYS = { first: 90, later: 8 };
 
-export async function ownXPosts(account: Account, since: number): Promise<(OwnPost & { at: number })[]> {
+/** `alone` leaves your replies out: they fill the page when you answer people a lot. */
+export async function ownXPosts(account: Account, since: number, alone = false): Promise<(OwnPost & Pick<Remote, 'shown' | 'at' | 'likes' | 'views' | 'kind' | 'picture'>)[]> {
 	const query = new URLSearchParams({
-		// shortcut: one page of 100 posts (US$0.10 at most); follow next_token if a week ever holds more.
+		// shortcut: one page of 100 posts (US$0.10, or US$0.50 on an account that does not own the app); follow next_token if a week ever holds more.
 		max_results: '100',
 		start_time: `${new Date(since).toISOString().slice(0, 19)}Z`,
-		exclude: 'retweets',
-		'tweet.fields': 'created_at,public_metrics,conversation_id,in_reply_to_user_id,note_tweet'
+		exclude: alone ? 'retweets,replies' : 'retweets',
+		'tweet.fields': 'created_at,public_metrics,conversation_id,in_reply_to_user_id,note_tweet,entities',
+		expansions: 'attachments.media_keys',
+		'media.fields': 'type,url,preview_image_url'
 	});
 	const body = await call(`https://api.x.com/2/users/${account.account_id}/tweets?${query}`, { headers: bearer(await freshToken(account)) });
-	return ((body.data ?? []) as Answer[]).map((t) => ({
+	const media = new Map(((body.includes?.media ?? []) as Answer[]).map((m) => [m.media_key, m]));
+	return ((body.data ?? []) as Answer[]).map((t) => {
+		const first = media.get(t.attachments?.media_keys?.[0]);
+		return {
 		id: t.id,
 		text: t.note_tweet?.text ?? t.text,
+		shown: xShown(t.note_tweet?.text ?? t.text, t.note_tweet?.entities?.urls ?? t.entities?.urls ?? []),
 		metrics: t.public_metrics?.reply_count ?? 0,
 		conversation: t.conversation_id ?? t.id,
 		replyToMe: t.in_reply_to_user_id === account.account_id,
 		isReply: Boolean(t.in_reply_to_user_id),
-		at: Date.parse(t.created_at)
-	}));
+		at: Date.parse(t.created_at),
+		likes: t.public_metrics?.like_count ?? null,
+		views: t.public_metrics?.impression_count ?? null,
+		kind: !first ? 'text' : first.type === 'photo' ? 'picture' : 'video',
+		picture: first?.url ?? first?.preview_image_url ?? null
+		};
+	});
 }
+
+/** X hands out escaped text with its own short links, and one more link for a picture. */
+const xShown = (text: string, urls: Answer[]) =>
+	urls
+		.reduce<string>((all, u) => all.replaceAll(u.url, u.media_key || /^pic\./.test(u.display_url ?? '') ? '' : (u.display_url ?? u.url)), text)
+		.replaceAll('&lt;', '<')
+		.replaceAll('&gt;', '>')
+		.replaceAll('&amp;', '&')
+		.trim();
 
 export const xUrl = (account: Account, id: string) => `https://x.com/${account.handle.slice(1)}/status/${id}`;
 
 async function readPosts(account: Account, since: number): Promise<Remote[]> {
 	if (account.platform === 'x') {
-		const posts = await ownXPosts(account, since);
-		return posts.filter((p) => !p.isReply).map((p) => ({ id: p.id, keys: [p.id], url: xUrl(account, p.id), text: p.text, at: p.at, replies: threadReplies(p.id, posts) }));
+		const recent = nowMs() - X_DAYS.later * DAY;
+		const posts = await ownXPosts(account, Math.max(since, recent));
+		// Older ones come without your replies, so a thread's count there can include its own second post. They are only shown, never logged.
+		if (since < recent) posts.push(...(await ownXPosts(account, since, true)).filter((p) => p.at < recent));
+		return posts.filter((p) => !p.isReply).map((p) => ({ id: p.id, keys: [p.id], url: xUrl(account, p.id), text: p.text, shown: p.shown, at: p.at, replies: threadReplies(p.id, posts), likes: p.likes, views: p.views, kind: p.kind, picture: p.picture }));
 	}
 	if (account.platform === 'instagram') {
-		const query = new URLSearchParams({ fields: 'id,caption,permalink,timestamp,comments_count', limit: '50' });
+		const query = new URLSearchParams({ fields: 'id,caption,permalink,timestamp,comments_count,like_count,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}', limit: '50' });
 		const body = await call(`https://graph.instagram.com/v25.0/${account.account_id}/media?${query}`, { headers: bearer(await freshToken(account)) });
 		return ((body.data ?? []) as Answer[])
-			.map((m) => ({ id: m.id, keys: [readPostLink(m.permalink ?? '')?.key ?? m.id], url: m.permalink ?? '', text: m.caption ?? '', at: Date.parse(m.timestamp), replies: m.comments_count ?? 0 }))
+			.map((m) => {
+				const child = m.children?.data?.[0];
+				return {
+					id: m.id,
+					keys: [readPostLink(m.permalink ?? '')?.key ?? m.id],
+					url: m.permalink ?? '',
+					text: m.caption ?? '',
+					at: Date.parse(m.timestamp),
+					replies: m.comments_count ?? 0,
+					likes: m.like_count ?? null,
+					views: null,
+					kind: (m.media_type === 'VIDEO' ? 'video' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : 'picture') as PostKind,
+					picture: m.thumbnail_url ?? (m.media_type === 'IMAGE' ? m.media_url : (child?.thumbnail_url ?? (child?.media_type === 'IMAGE' ? child.media_url : null))) ?? null
+				};
+			})
 			.filter((m) => m.at >= since);
 	}
 	const key = { 'x-goog-api-key': env('YOUTUBE_API_KEY') };
@@ -279,8 +335,22 @@ async function readPosts(account: Account, since: number): Promise<Remote[]> {
 	if (!ids.length) return [];
 	const videos = await call(`https://www.googleapis.com/youtube/v3/videos?${new URLSearchParams({ part: 'snippet,statistics', id: ids.join(',') })}`, { headers: key });
 	return ((videos.items ?? []) as Answer[])
-		.map((v) => ({ id: v.id, keys: [v.id], url: `https://youtu.be/${v.id}`, text: v.snippet.title, at: Date.parse(v.snippet.publishedAt), replies: Number(v.statistics?.commentCount ?? 0) }))
+		.map((v) => ({ id: v.id, keys: [v.id], url: `https://youtu.be/${v.id}`, text: v.snippet.title, at: Date.parse(v.snippet.publishedAt), replies: Number(v.statistics?.commentCount ?? 0), likes: v.statistics?.likeCount ? Number(v.statistics.likeCount) : null, views: v.statistics?.viewCount ? Number(v.statistics.viewCount) : null, kind: 'video' as PostKind, picture: (v.snippet.thumbnails?.maxres ?? v.snippet.thumbnails?.medium ?? v.snippet.thumbnails?.high)?.url ?? null }))
 		.filter((v) => v.at >= since);
+}
+
+/** Instagram gives views one post at a time. A post it has no views for, or an account that did not allow it, just stays without. */
+async function addInstagramViews(account: Account, posts: Remote[]): Promise<void> {
+	const headers = bearer(await freshToken(account));
+	await Promise.all(
+		posts
+			.filter((p) => p.at > nowMs() - 35 * DAY)
+			.map(async (post) => {
+				const body = await call(`https://graph.instagram.com/v25.0/${post.id}/insights?metric=views`, { headers }).catch(() => null);
+				const views = body?.data?.[0]?.values?.[0]?.value ?? body?.data?.[0]?.total_value?.value;
+				if (Number.isInteger(views)) post.views = views;
+			})
+	);
 }
 
 /** YouTube needs no sign-in: comment counts are public, so a key and the channel's name are enough. */
@@ -322,22 +392,25 @@ function loggedSince(userId: string, day: string): Logged[] {
 
 const dayOf = (epoch: number) => isoDateInZone(epoch, timeZone());
 
-async function readAccount(account: Account): Promise<void> {
-	const since = nowMs() - COUNT_DAYS[account.platform] * DAY;
+export async function readAccount(account: Account): Promise<void> {
+	const start = nowMs();
+	const since = account.platform === 'x' ? nowMs() - (account.synced_epoch ? X_DAYS.later : X_DAYS.first) * DAY : 0;
 	const logged = loggedSince(account.user_id, dayOf(since));
-	// Reading X costs money, so only when there is something of yours to count.
-	if (logged.length) {
-		const known = new Map(
-			(db().prepare('SELECT remote_id, post_id FROM post_link WHERE user_id = ? AND platform = ?').all(account.user_id, account.platform) as { remote_id: string; post_id: number }[]).map((l) => [l.remote_id, l.post_id])
-		);
-		for (const post of await readPosts(account, since)) {
-			const same = logged.filter((l) => l.day >= addDays(dayOf(post.at), -3) && l.day <= addDays(dayOf(post.at), 3) && sameText(`${l.title ?? ''}\n${l.text}`, post.text));
-			// The same words on two platforms are two pieces: each takes its own. A Reel that also went to Shorts has only the one.
-			const home = known.get(post.id) ?? (same.find((l) => l.channel?.trim().toLowerCase() === account.platform) ?? same[0])?.id;
-			if (home) linkPost(account.user_id, home, account, post);
-		}
-	} else if (account.platform !== 'youtube') await freshToken(account);
+	const known = new Map(
+		(db().prepare('SELECT remote_id, post_id FROM post_link WHERE user_id = ? AND platform = ?').all(account.user_id, account.platform) as { remote_id: string; post_id: number }[]).map((l) => [l.remote_id, l.post_id])
+	);
+	const posts = await readPosts(account, since);
+	for (const post of posts) {
+		if (account.platform === 'x' && post.at < start - X_DAYS.later * DAY) continue;
+		const same = logged.filter((l) => l.day >= addDays(dayOf(post.at), -3) && l.day <= addDays(dayOf(post.at), 3) && sameText(`${l.title ?? ''}\n${l.text}`, post.text));
+		// The same words on two platforms are two pieces: each takes its own. A Reel that also went to Shorts has only the one.
+		const home = known.get(post.id) ?? (same.find((l) => l.channel?.trim().toLowerCase() === account.platform) ?? same[0])?.id;
+		if (home) linkPost(account.user_id, home, account, post);
+	}
+	if (account.platform === 'instagram') await addInstagramViews(account, posts);
 	db().prepare('UPDATE social_account SET synced_epoch = ?, problem = NULL WHERE user_id = ? AND platform = ? AND account_id = ?').run(nowMs(), account.user_id, account.platform, account.account_id);
+	keepPosts(account, posts, start);
+	await copyPictures(account, posts);
 }
 
 /** Keeps what a platform refused where you can see it, and says so once on the phone. */
@@ -396,11 +469,11 @@ export async function linkByUrl(userId: string, postId: number, link: string): P
 	return 'That post is not on an account you connected, or it is older than the day you logged.';
 }
 
-export type Counted = { replies: number; at: number; links: { platform: Platform; url: string; replies: number }[] };
+export type Counted = { replies: number; at: number; links: SeenLink[] };
 
 /** What was counted by itself, for every post in Posted. */
 export function countedFor(userId: string): Map<number, Counted> {
-	const rows = db().prepare('SELECT post_id, platform, url, replies, epoch FROM post_link WHERE user_id = ? ORDER BY platform').all(userId) as { post_id: number; platform: Platform; url: string; replies: number; epoch: number }[];
+	const rows = seenLinks(userId);
 	const map = new Map<number, Counted>();
 	for (const { post_id, epoch, ...link } of rows) {
 		const seen = map.get(post_id) ?? { replies: 0, at: 0, links: [] };

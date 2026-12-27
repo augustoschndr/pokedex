@@ -6,9 +6,9 @@
 
 	const GUIDE = 'https://github.com/augustoschndr/pokedex/blob/main/docs/SOCIAL.md';
 	const PLATFORMS: { id: Platform; does: string; keys: string[] }[] = [
-		{ id: 'x', does: 'Posts from the Roadmap and counts replies once a day. X charges per use, usually less than US$5 a month.', keys: ['X_CLIENT_ID', 'X_CLIENT_SECRET'] },
-		{ id: 'instagram', does: 'Posts Reels, pictures and carousels, and counts comments. Free. Needs a Business or Creator profile.', keys: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'] },
-		{ id: 'youtube', does: 'Counts comments. Free, no sign-in. Uploads stay by hand.', keys: ['YOUTUBE_API_KEY', 'YOUTUBE_CHANNEL'] }
+		{ id: 'x', does: 'Posts from the Roadmap and reads your posts once a day. X charges per use, usually less than US$5 a month.', keys: ['X_CLIENT_ID', 'X_CLIENT_SECRET'] },
+		{ id: 'instagram', does: 'Posts Reels, pictures and carousels, and reads views, likes and comments. Free. Needs a Business or Creator profile.', keys: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'] },
+		{ id: 'youtube', does: 'Reads views, likes and comments. Free, no sign-in. Uploads stay by hand.', keys: ['YOUTUBE_API_KEY', 'YOUTUBE_CHANNEL'] }
 	];
 
 	let busy = $state(false);
@@ -79,8 +79,8 @@
 
 	{#if data.accounts.length || data.ready.youtube}
 		<section class="section">
-			<h2>Replies</h2>
-			<p class="meta does">Pokedex finds each post in Posted by its text and keeps its replies up to date. Chats and clients stay yours to log.</p>
+			<h2>Your posts</h2>
+			<p class="meta does">Pokedex reads your posts with their numbers, and fills in the replies of the ones you logged. Chats and clients stay yours to log. <a href="/published">See your posts</a></p>
 			<form
 				method="POST"
 				action="?/count"

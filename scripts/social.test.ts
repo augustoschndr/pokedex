@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hasLink, planPost, readPostLink, samePost, sameText, threadReplies, xCost, xLength } from '../src/lib/social.ts';
+import { hasLink, planPost, reading, readPostLink, samePost, sameText, threadReplies, timesUsual, xCost, xLength } from '../src/lib/social.ts';
 
 test('X length: links are 23, emoji 2, plain letters 1', () => {
 	assert.equal(xLength('hello'), 5);
@@ -70,4 +70,19 @@ test('help pictures on a script never go out, and your own files win', () => {
 	assert.deepEqual(planPost('Instagram', posts)?.parts[0].media, ['cover.png']);
 	assert.deepEqual(planPost('Instagram', [posts[0], { ...posts[1], media: ['cover.png', 'own-1.mov'] }])?.parts[0].media, ['own-1.mov']);
 	assert.equal(planPost('Instagram', [posts[0], { ...posts[1], media: [] }])?.needsMedia, true);
+});
+
+test('a post is measured against its own account, and only once there is a usual', () => {
+	const now = Date.UTC(2026, 11, 27);
+	const post = (account: string, kind: 'video' | 'picture', views: number | null, days: number, text = 'A post') => ({ platform: 'instagram' as const, account, kind, text, views, at: now - days * 86_400_000 });
+	const big = [post('@big', 'video', 900, 3, 'The road\nmore'), post('@big', 'video', 300, 3), post('@big', 'video', 320, 3), post('@big', 'picture', 100, 4), post('@big', 'picture', 100, 5), post('@big', 'picture', 200, 6), post('@big', 'picture', null, 6), post('@big', 'video', 12, 0)];
+	const small = [post('@small', 'picture', 5000, 12)];
+	const all = timesUsual([...big, ...small], now);
+	assert.equal(all[0].times, 3.6);
+	assert.equal(all[6].times, null);
+	assert.equal(all[7].times, null, 'too new to call');
+	assert.equal(all[8].times, null, 'one post has no usual');
+	assert.deepEqual(reading(all, now), ['“The road” reached 3.6 times your usual on Instagram.', 'On @big (Instagram), videos reach 3.2 times what pictures do.', 'Nothing new on @small (Instagram) for 12 days.']);
+	assert.equal(reading(all, now, ['instagram:@small']).length, 2, 'an account that can not be read is not called silent');
+	assert.deepEqual(reading([], now), []);
 });

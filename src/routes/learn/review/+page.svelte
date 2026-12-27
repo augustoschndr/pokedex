@@ -30,6 +30,8 @@
 		<div class="lstat" class:is-hot={t.clients > 0}><b>{t.clients}</b><span>{t.clients === 1 ? 'client' : 'clients'}</span></div>
 	</div>
 
+	{#if data.connected}<a class="row posts-link" href="/published"><div class="row-main"><p class="row-title">Your posts</p><p class="row-sub">As people see them, with views, likes and replies</p></div><span class="row-end">Open</span></a>{/if}
+
 	{#if data.week.length === 0}
 		<p class="lede" style="margin-top: 32px">No posts in the last 7 days. Open the Bank or the Roadmap and send one out first.</p>
 		<a class="pill-btn" style="margin-top: 16px" href="/learn/bank"><span>Open the Bank</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
@@ -126,6 +128,7 @@
 
 <style>
 	.lstats { margin-top: 24px; }
+	.posts-link { margin-top: 16px; border-top: 1px solid var(--line); }
 	.lstat.is-hot b { color: var(--accent); }
 	ol.rows, ul.log { list-style: none; padding: 0; }
 	.log li { border-bottom: 1px solid var(--line); }

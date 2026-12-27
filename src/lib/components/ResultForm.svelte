@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Won from '$lib/components/Won.svelte';
-	import { PLATFORM_NAME } from '$lib/social';
+	import SeenPost from '$lib/components/SeenPost.svelte';
 	import type { Counted } from '$lib/server/social';
 	import { CLIENT_XP, LIMITS, LOG_XP, resultXp, type Brought } from '$lib/learn/results';
 
-	let { post, connected = false }: { post: { id: number; brought: Brought | null; result_note: string | null; counted: Counted | null }; /** An account is connected, so replies can be counted. */ connected?: boolean } = $props();
+	let { post, connected = false, preview = true }: { post: { id: number; brought: Brought | null; result_note: string | null; counted: Counted | null }; /** An account is connected, so replies can be counted. */ connected?: boolean; /** Show the post as it looks out there, beside its numbers. */ preview?: boolean } = $props();
 
 	const FIELDS: { key: keyof Brought; label: string; hint: string }[] = [
 		{ key: 'replies', label: 'Replies', hint: 'Comments and DMs' },
@@ -35,6 +35,9 @@
 	};
 </script>
 
+{#if preview && post.counted}
+	<div class="seen">{#each post.counted.links as link (link.url)}<SeenPost {link} />{/each}</div>
+{/if}
 <form
 	class="result"
 	method="POST"
@@ -85,12 +88,7 @@
 		</span>
 	</div>
 </form>
-{#if post.counted}
-	<p class="small muted counted">
-		Counted by itself:
-		{#each post.counted.links as link, i (link.url)}{i ? ', ' : ''}<a href={link.url} target="_blank" rel="noreferrer">{link.replies} on {PLATFORM_NAME[link.platform]}</a>{/each}
-	</p>
-{:else if connected}
+{#if !post.counted && connected}
 	<form
 		class="link-row"
 		method="POST"
@@ -133,8 +131,7 @@
 	.stepper input:focus { outline: none; }
 	.note { margin-top: 12px; min-height: 44px; }
 	.save-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
-	.counted { margin-top: 12px; }
-	.counted a { color: inherit; font-variant-numeric: tabular-nums; }
+	.seen { display: grid; gap: 8px; margin-top: 16px; }
 	.link-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 	.link-row .field { flex: 1; min-width: 0; min-height: 44px; }
 	.link-row .error { flex-basis: 100%; margin: 0; }
