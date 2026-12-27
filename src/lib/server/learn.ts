@@ -1,5 +1,6 @@
 import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
 import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
+import { LIMITS, resultXp, type Brought } from '$lib/learn/results';
 import { badgesFor, beltFor, dragonsOf, longestStreak, treesOf, type BeltView } from '$lib/learn/belt';
 import { db } from './db';
 import { timeZone } from './env';
@@ -59,6 +60,9 @@ export function learnProgress(userId: string): LearnProgress {
 	const answers = db()
 		.prepare("SELECT COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
 		.all(userId) as { answered_epoch: number }[];
+	const results = db()
+		.prepare('SELECT replies, convos, clients, result_day FROM post_log WHERE user_id = ? AND result_day IS NOT NULL')
+		.all(userId) as (Brought & { result_day: string })[];
 	const reached = checkpointXp(userId);
 	const now = today();
 	const monday = startOfWeek(now);
@@ -68,6 +72,7 @@ export function learnProgress(userId: string): LearnProgress {
 		...done,
 		...posts,
 		...reached,
+		...results.map((r) => ({ xp: resultXp(r), day: r.result_day })),
 		...tasks.map((t) => ({ xp: taskXp(t.area, t.xp), day: dayOf(t.status_epoch) })),
 		...answers.map((a) => ({ xp: DECISION_XP, day: dayOf(a.answered_epoch) })),
 		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
@@ -151,16 +156,54 @@ export function contentBank(userId: string) {
 	}));
 }
 
-/** Everything you published, newest first. */
-export function postLog(userId: string) {
-	const rows = db()
-		.prepare(
-			`SELECT l.id, l.lesson_id, l.text, l.day, p.title AS piece FROM post_log l
-			 LEFT JOIN piece p ON p.user_id = l.user_id AND l.lesson_id = 'piece:' || p.id
-			 WHERE l.user_id = ? ORDER BY l.id DESC LIMIT 200`
-		)
-		.all(userId) as { id: number; lesson_id: string; text: string; day: string; piece: string | null }[];
-	return rows.map((r) => ({ ...r, title: r.piece ?? findLesson(r.lesson_id)?.lesson.title ?? 'Post' }));
+type LogRow = { id: number; lesson_id: string; text: string; day: string; piece: string | null; result_note: string | null; result_day: string | null } & { [K in keyof Brought]: number | null };
+
+const LOG_SELECT = `SELECT l.id, l.lesson_id, l.text, l.day, l.replies, l.convos, l.clients, l.result_note, l.result_day, p.title AS piece FROM post_log l
+	LEFT JOIN piece p ON p.user_id = l.user_id AND l.lesson_id = 'piece:' || p.id`;
+
+const logView = ({ piece, replies, convos, clients, ...r }: LogRow) => ({
+	...r,
+	title: piece ?? findLesson(r.lesson_id)?.lesson.title ?? 'Post',
+	brought: r.result_day ? { replies: replies ?? 0, convos: convos ?? 0, clients: clients ?? 0 } : null
+});
+
+export type LoggedPost = ReturnType<typeof logView>;
+
+/** Everything you published, newest first, with what it brought once you logged it. */
+export function postLog(userId: string, since?: string): LoggedPost[] {
+	const rows = since
+		? db().prepare(`${LOG_SELECT} WHERE l.user_id = ? AND l.day >= ? ORDER BY l.id DESC`).all(userId, since)
+		: db().prepare(`${LOG_SELECT} WHERE l.user_id = ? ORDER BY l.id DESC LIMIT 200`).all(userId);
+	return (rows as LogRow[]).map(logView);
+}
+
+/** Posts of the last 7 days for the Sunday review, and older ones from the month still waiting for their numbers. */
+export function reviewPosts(userId: string) {
+	const now = today();
+	const week = postLog(userId, addDays(now, -6));
+	const older = postLog(userId, addDays(now, -30)).filter((p) => p.day < addDays(now, -6) && !p.brought);
+	return { week, older, today: now };
+}
+
+/** What a post brought. Editable later, as clients often come weeks after; the XP stays on the day you first logged it. */
+export function logResult(userId: string, id: number, brought: Brought, note: string): boolean {
+	const valid = (Object.keys(LIMITS) as (keyof Brought)[]).every((k) => Number.isInteger(brought[k]) && brought[k] >= 0 && brought[k] <= LIMITS[k]);
+	if (!valid) return false;
+	return (
+		db()
+			.prepare(
+				`UPDATE post_log SET replies = ?, convos = ?, clients = ?, result_note = ?, result_day = COALESCE(result_day, ?)
+				 WHERE user_id = ? AND id = ?`
+			)
+			.run(brought.replies, brought.convos, brought.clients, note.trim().slice(0, MAX_TEXT) || null, today(), userId, id).changes > 0
+	);
+}
+
+/** The "What it brought" form, shared by the Bank and the Sunday review. */
+export function logResultForm(userId: string, form: FormData): boolean {
+	const num = (key: string) => Number(form.get(key) || 0);
+	const note = form.get('note');
+	return logResult(userId, Number(form.get('id')), { replies: num('replies'), convos: num('convos'), clients: num('clients') }, typeof note === 'string' ? note : '');
 }
 
 /** Saves one written part as soon as you tap Save, so closing a quest midway keeps it. */

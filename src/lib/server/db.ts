@@ -398,6 +398,10 @@ export function db(): Database.Database {
 		ensureColumn(database, 'plan_milestone', 'due', 'due TEXT');
 		ensureColumn(database, 'checkpoint', 'paid_on', 'paid_on TEXT');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
+		// What a post brought, logged later. result_day is the day it was first logged: its XP belongs there.
+		for (const column of ['replies', 'convos', 'clients']) ensureColumn(database, 'post_log', column, `${column} INTEGER`);
+		ensureColumn(database, 'post_log', 'result_note', 'result_note TEXT');
+		ensureColumn(database, 'post_log', 'result_day', 'result_day TEXT');
 	}
 	return database;
 }

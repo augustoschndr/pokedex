@@ -33,6 +33,8 @@ export type CoachInput = {
 	hour: number;
 	journaledToday: boolean;
 	streak: number;
+	/** Set on Sundays when the week had posts: how many, and how many still need their numbers. */
+	review?: { posts: number; open: number } | null;
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -64,6 +66,16 @@ export function morningNote(input: CoachInput): CoachNote {
 			body: [`${input.due.where}. It is written, so copy it and send it.`, after, tail(input)].filter(Boolean).join(' '),
 			url: input.due.href,
 			cta: 'Open the post'
+		};
+	}
+	if (input.review) {
+		const { posts, open } = input.review;
+		return {
+			lead: 'Sunday review',
+			title: open ? `Log what ${plural(open, 'post')} brought` : 'Pick next week from what worked',
+			body: `${plural(posts, 'post')} went out this week. Count the replies, chats and clients, then tell Claude what to post next. ${tail(input)}`,
+			url: '/learn/review',
+			cta: 'Open the review'
 		};
 	}
 	if (input.focus) {

@@ -1,0 +1,31 @@
+import { allow, principalForToken } from '$lib/server/db';
+import { clientKey, json, readBearer } from '$lib/server/http';
+import { postLog } from '$lib/server/learn';
+import type { RequestHandler } from './$types';
+
+/** Claude's side of the Sunday review: what went out and what each post brought. */
+export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
+	let address = 'unknown';
+	try {
+		address = getClientAddress();
+	} catch {
+		address = 'unknown';
+	}
+	if (!allow(clientKey(address, 'posts-read'))) return json({ ok: false, error: 'rate_limited' }, 429);
+	const token = readBearer(request);
+	const principal = token ? principalForToken(token) : null;
+	if (!principal?.scopes.includes('todos:read')) return json({ ok: false, error: 'unauthorized' }, 401);
+	const since = url.searchParams.get('since');
+	if (since !== null && !/^\d{4}-\d{2}-\d{2}$/.test(since)) return json({ ok: false, error: 'invalid_since' }, 400);
+	const posts = postLog(principal.id, since ?? undefined).map(({ id, lesson_id, title, text, day, brought, result_note, result_day }) => ({
+		id,
+		source: lesson_id,
+		title,
+		text,
+		day,
+		brought,
+		note: result_note,
+		logged_on: result_day
+	}));
+	return json({ posts });
+};
