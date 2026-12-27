@@ -48,3 +48,10 @@ test('the note reads the week, the phase and the hour', () => {
 	assert.equal(noteAt({ ...base, hour: 21 }).lead, 'Journal');
 	assert.equal(noteAt({ ...base, hour: 21, journaledToday: true }).lead, "Today's quest");
 });
+
+test('a deadline speaks up in its last week and when it is late', () => {
+	const body = (due: string) => morningNote({ ...base, checkpoint: { title: 'First client', due } }).body;
+	assert.doesNotMatch(body('2027-01-20'), /First client/);
+	assert.match(body('2027-01-08'), /First client: 2 days left\./);
+	assert.match(body('2027-01-05'), /First client: 1 day late\./);
+});

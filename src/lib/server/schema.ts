@@ -144,6 +144,7 @@ export const guideSchema = z.object({
 const milestoneSchema = z.object({
 	id: id,
 	title: text,
+	due: daySchema.optional(),
 	detail: text.optional()
 });
 

@@ -208,6 +208,16 @@ CREATE TABLE IF NOT EXISTS plan_milestone (
   PRIMARY KEY (user_id, id)
 );
 
+CREATE TABLE IF NOT EXISTS checkpoint (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  due TEXT,
+  reached_on TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id)
+);
+
 CREATE TABLE IF NOT EXISTS study_block (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES user(id),
@@ -384,6 +394,7 @@ export function db(): Database.Database {
 		ensureColumn(database, 'todo', 'xp', 'xp INTEGER');
 		// When you last changed the task in the app. Set, it keeps later briefs from writing over your words.
 		ensureColumn(database, 'todo', 'edited_epoch', 'edited_epoch INTEGER');
+		ensureColumn(database, 'plan_milestone', 'due', 'due TEXT');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
 	}
 	return database;
@@ -824,8 +835,8 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
          VALUES (?, ?, ?, ?, ?, ?)`
 			);
 			const insertMilestone = db().prepare(
-				`INSERT INTO plan_milestone (user_id, id, phase_id, title, detail, sort_order, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+				`INSERT INTO plan_milestone (user_id, id, phase_id, title, detail, due, sort_order, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 			);
 			const phases = [...payload.plan.phases].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
 			for (const phase of phases) {
@@ -837,6 +848,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 						phase.id,
 						milestone.title,
 						milestone.detail ?? null,
+						milestone.due ?? null,
 						index,
 						now
 					);

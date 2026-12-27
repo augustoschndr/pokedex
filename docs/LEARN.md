@@ -68,7 +68,13 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 
 - **Belts**: a belt needs XP *and* posts out, so study alone never earns one. White to black, then a dan every 4,000 XP and 50 posts. A new belt gets one full-screen moment, once (`belt_seen`).
 - **Trees**: one for each day with 30 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
-- **Achievements**: eight, three levels each, like GitHub's. They count things done, never time in the app.
+- **Achievements**: nine, three levels each, like GitHub's. They count things done, never time in the app.
+
+## The week's goal and checkpoints
+
+- **Week goal**: 250 XP, Monday to Sunday (`WEEK_GOAL`). That is the rhythm itself: 3 posts, the Letter, 5 journal days. Tasks can fill in.
+- **Checkpoints**: every milestone of the plan is a result with a deadline, such as a client signed. A deadline never slides by itself, unlike a task's day. Baltha sets or changes it, and "We did it" pays 100 XP, the most in the app. Table `checkpoint` holds only what Baltha did, so a new plan cannot undo it.
+- The next one shows on Today with the days left, and in the morning push during its last week.
 
 ## Roadmap, Claude and tasks
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { daysTo } from '$lib/calendar';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
@@ -104,15 +105,19 @@
 		<section class="section">
 			<h2>Missions</h2>
 			<div class="rows">
-				{#each data.missions as mission (mission.id)}
+				{#each data.missions.slice(0, 5) as mission (mission.id)}
 					<a class="row mission" href={mission.href}>
 						<div class="row-main">
 							<p class="row-title">{mission.title}</p>
-							<span class="mission-bar" aria-hidden="true"><i style:width="{(mission.done / mission.total) * 100}%"></i></span>
+							{#if mission.total}
+								<p class="row-sub">{mission.done} of {mission.total} {mission.total === 1 ? 'task' : 'tasks'} done</p>
+								<span class="mission-bar" aria-hidden="true"><i style:width="{(mission.done / mission.total) * 100}%"></i></span>
+							{/if}
 						</div>
-						<span class="row-end">{mission.done} / {mission.total}</span>
+						<span class="row-end" class:is-late={mission.due && mission.due < data.date}>{mission.due ? daysTo(data.date, mission.due) : 'No date'}</span>
 					</a>
 				{/each}
+				{#if data.missions.length > 5}<a class="row" href="/plan"><div class="row-main"><p class="row-title">All missions</p></div><span class="row-end">{data.missions.length}</span></a>{/if}
 			</div>
 		</section>
 	{/if}
@@ -189,6 +194,7 @@
 	.list { margin-top: 8px; }
 	.new-task { margin-top: 16px; column-span: all; }
 	@media (min-width: 1024px) { .new-task { margin: -8px 0 24px; } }
+	.is-late { color: var(--danger); }
 	.mission-bar { display: block; height: 4px; margin-top: 8px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 	.mission-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 	.back { min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }

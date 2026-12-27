@@ -3,6 +3,7 @@ import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSON
 import { badgesFor, beltFor, dragonsOf, longestStreak, treesOf, type BeltView } from '$lib/learn/belt';
 import { db } from './db';
 import { timeZone } from './env';
+import { checkpointXp } from './checkpoints';
 import { duePiece } from './pieces';
 import { nowIso, nowMs } from './time';
 
@@ -13,6 +14,8 @@ export type LearnProgress = {
 	xp: number;
 	streak: number;
 	todayXp: number;
+	/** XP since Monday. */
+	weekXp: number;
 	/** XP earned on each of the last 14 days, oldest first, today last. */
 	days: { day: string; xp: number }[];
 	today: string;
@@ -56,6 +59,7 @@ export function learnProgress(userId: string): LearnProgress {
 	const answers = db()
 		.prepare("SELECT COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
 		.all(userId) as { answered_epoch: number }[];
+	const reached = checkpointXp(userId);
 	const now = today();
 	const monday = startOfWeek(now);
 	// One journal reward a day, however many entries. A Mindcrumb pays on the day it went out.
@@ -63,6 +67,7 @@ export function learnProgress(userId: string): LearnProgress {
 	const rows = [
 		...done,
 		...posts,
+		...reached,
 		...tasks.map((t) => ({ xp: taskXp(t.area, t.xp), day: dayOf(t.status_epoch) })),
 		...answers.map((a) => ({ xp: DECISION_XP, day: dayOf(a.answered_epoch) })),
 		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
@@ -88,12 +93,14 @@ export function learnProgress(userId: string): LearnProgress {
 			tasks: tasks.length,
 			decisions: answers.length,
 			quests: ids.length,
+			checkpoints: reached.length,
 			best: longestStreak(rows.map((r) => r.day))
 		}),
 		streak: streak(
 			rows.map((r) => r.day),
 			now
 		),
+		weekXp: rows.filter((r) => r.day >= monday).reduce((sum, r) => sum + r.xp, 0),
 		todayXp: rows.filter((r) => r.day === now).reduce((sum, r) => sum + r.xp, 0),
 		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: rows.filter((r) => r.day === d).reduce((sum, r) => sum + r.xp, 0) })),
 		today: now,

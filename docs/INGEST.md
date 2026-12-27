@@ -116,7 +116,7 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
       "title": "Phase",
       "detail": "Optional",
       "order": 1,
-      "milestones": [{ "id": "ms-origin-film", "title": "Milestone", "detail": "Optional" }]
+      "milestones": [{ "id": "ms-origin-film", "title": "Milestone", "detail": "Optional", "due": "2027-01-25" }]
     }]
   },
   "study": { "intro": "Optional", "blocks": [] },
@@ -191,7 +191,7 @@ Omit `date` on routine posts. That is the safe choice. The plan date and the ove
 | `checklist[]` | `{ id, text, done, force_status }`. Sub-steps he can tick. Ticks survive a later post unless `force_status` |
 | `plan_ref` | A phase id or a milestone id from `plan` |
 
-`plan.phases[]` is `{ id, title, detail, order, milestones }`. Each milestone is `{ id, title, detail }`. `order` is an integer. The phone counts a task toward a milestone when `plan_ref` is that milestone, and also toward the milestone's phase. A `plan_ref` that is a phase id counts toward the phase only. Done means the task's own tick, not its checklist.
+`plan.phases[]` is `{ id, title, detail, order, milestones }`. Each milestone is `{ id, title, detail, due }`. `due` is its deadline, `YYYY-MM-DD`. A deadline Augusto set in the app wins, and a reached checkpoint stays reached, as long as the milestone keeps its id. `GET /api/v1/todos` returns them all as `checkpoints[]`: `{ id, phase_id, title, due, due_by_you, reached_on }`. `order` is an integer. The phone counts a task toward a milestone when `plan_ref` is that milestone, and also toward the milestone's phase. A `plan_ref` that is a phase id counts toward the phase only. Done means the task's own tick, not its checklist.
 
 Study blocks:
 

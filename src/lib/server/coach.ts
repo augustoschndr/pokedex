@@ -2,6 +2,7 @@ import { eveningNote, morningNote, noteAt, slotAt, type CoachInput, type CoachNo
 import { db } from './db';
 import { timeZone } from './env';
 import { contentBank, journalEntries, learnProgress } from './learn';
+import { nextCheckpoint } from './checkpoints';
 import { duePiece } from './pieces';
 import { pushToUser } from './push';
 import { todayPage } from './screens';
@@ -16,6 +17,7 @@ export function coachInput(userId: string): CoachInput {
 	const progress = learnProgress(userId);
 	const focus = todayPage(userId).focus;
 	const due = duePiece(userId);
+	const checkpoint = nextCheckpoint(userId);
 	return {
 		today: progress.today,
 		focus:
@@ -26,6 +28,7 @@ export function coachInput(userId: string): CoachInput {
 		ready: contentBank(userId).map((p) => ({ id: p.id, title: p.title, where: p.where })),
 		next: progress.next,
 		week: progress.week,
+		checkpoint: checkpoint?.due ? { title: checkpoint.title, due: checkpoint.due } : null,
 		decided: progress.decided,
 		hour: hourNow(),
 		journaledToday: journalEntries(userId, 1)[0]?.day === progress.today,

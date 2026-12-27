@@ -1,7 +1,14 @@
 <script lang="ts">
+	import { daysTo, formatShort } from '$lib/calendar';
 	import { frameStage, phaseLabel } from '$lib/frame';
 
 	let { data } = $props();
+	const points = $derived(
+		(data.plan?.phases ?? [])
+			.flatMap((p) => p.milestones.map((m) => ({ ...m, phase: p.id })))
+			.sort((a, b) => Number(Boolean(a.reached_on)) - Number(Boolean(b.reached_on)) || (a.due ?? '9').localeCompare(b.due ?? '9'))
+	);
+	const reached = $derived(points.filter((p) => p.reached_on).length);
 
 	function nextTask(phase: {
 		tasks: { title: string; done: boolean }[];
@@ -25,7 +32,21 @@
 	{#if !data.plan}
 		<p class="lede">No missions yet.</p>
 	{:else}
-		<div class="stack" style="margin-top: 16px">
+		<section class="section" style="margin-top: 24px">
+			<h2>Checkpoints · {reached} of {points.length} reached</h2>
+			<div class="rows">
+				{#each points as point (point.id)}
+					<a class="row" class:done={point.reached_on} href="/plan/{encodeURIComponent(point.phase)}#plan-{point.id}">
+						<div class="row-main">
+							<p class="row-title">{point.title}</p>
+							<p class="row-sub">{point.reached_on ? `Reached ${formatShort(point.reached_on)}` : point.due ? formatShort(point.due) : 'No date yet'}</p>
+						</div>
+						{#if !point.reached_on && point.due}<span class="row-end" class:is-late={point.due < data.today}>{daysTo(data.today, point.due)}</span>{/if}
+					</a>
+				{/each}
+			</div>
+		</section>
+		<div class="stack" style="margin-top: 32px">
 			{#each data.plan.phases as phase (phase.id)}
 				{@const next = nextTask(phase)}
 				{@const frame = frameStage(phase.title)}
@@ -44,3 +65,7 @@
 		</div>
 	{/if}
 </main>
+
+<style>
+	.is-late { color: var(--danger); }
+</style>

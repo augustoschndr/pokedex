@@ -1,3 +1,4 @@
+import { daysTo, diffDays, weekLeft } from '../calendar.ts';
 import { findLesson, kindOf, LETTER_ID, phaseOn, START_DAY, WEEKLY_POSTS, type Kind } from './course.ts';
 
 /** What to have at hand before you start, per format. */
@@ -24,6 +25,8 @@ export type CoachInput = {
 	ready: { id: string; title: string; where: string }[];
 	next: string | null;
 	week: { posts: number; letters: number };
+	/** The next real deadline of the plan. */
+	checkpoint?: { title: string; due: string } | null;
 	/** Journal lines that settle a phase decision. */
 	decided: string[];
 	/** Hour of the day, 0 to 23, in the app's time zone. */
@@ -34,22 +37,17 @@ export type CoachInput = {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** Days left in the week, today included. Weeks run Monday to Sunday. */
-function weekLeft(today: string): number {
-	const day = new Date(`${today}T12:00:00Z`).getUTCDay();
-	return day === 0 ? 1 : 8 - day;
-}
-
 /** Where the week and the phase stand, said only as loudly as the situation needs. */
 function tail(input: CoachInput): string {
 	const toGo = WEEKLY_POSTS - input.week.posts;
 	const left = weekLeft(input.today);
+	const near = input.checkpoint && diffDays(input.today, input.checkpoint.due) <= 7 ? ` ${input.checkpoint.title}: ${daysTo(input.today, input.checkpoint.due).toLowerCase()}.` : '';
 	const posts =
-		toGo <= 0
+		(toGo <= 0
 			? `${WEEKLY_POSTS} of ${WEEKLY_POSTS} posts done this week.`
 			: toGo >= left
 				? `${plural(toGo, 'post')} to go and ${plural(left, 'day')} left this week.`
-				: `${input.week.posts} of ${WEEKLY_POSTS} posts this week.`;
+				: `${input.week.posts} of ${WEEKLY_POSTS} posts this week.`) + near;
 	const { section, daysLeft } = phaseOn(input.today);
 	if (!section || daysLeft > 7) return posts;
 	const open = (section.decisions ?? []).find((q) => !input.decided.some((line) => line.includes(q)));

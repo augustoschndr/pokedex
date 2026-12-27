@@ -920,6 +920,10 @@ export const WEEKLY_POSTS = 3;
 export const WEEKLY_LETTERS = 1;
 export const WEEKLY_JOURNAL = 5;
 export const JOURNAL_XP = 10;
+/** The week's XP goal is the rhythm itself: 3 posts, the Letter and 5 journal days. Tasks can fill in for any of it. */
+export const WEEK_GOAL = (WEEKLY_POSTS + WEEKLY_LETTERS) * POST_XP + WEEKLY_JOURNAL * JOURNAL_XP;
+/** A checkpoint is a result, such as a client signed, so it pays the most. */
+export const CHECKPOINT_XP = 100;
 /** A finished task pays by what it asks of you. A brief can set its own number. */
 export const TASK_XP = { decide: 15, create: 20, do: 10 } as const;
 export type TaskArea = keyof typeof TASK_XP;

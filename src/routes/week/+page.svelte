@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
+	import { WEEK_GOAL, WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
 
 	let { data } = $props();
 	const width = $derived(data.total ? Math.round((data.done / data.total) * 100) : 0);
@@ -18,7 +18,8 @@
 	</h1>
 
 	<section class="section">
-		<h2>Rhythm</h2>
+		<h2>Rhythm · {data.xp} of {WEEK_GOAL} XP</h2>
+		<div class="meter" role="img" aria-label="{data.xp} of {WEEK_GOAL} XP this week"><span style:width="{Math.min(100, (data.xp / WEEK_GOAL) * 100)}%"></span></div>
 		<div class="rows">
 			{#each rhythm as [name, have, want, href] (name)}
 				<a class="row" {href}>

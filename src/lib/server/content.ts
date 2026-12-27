@@ -1,3 +1,4 @@
+import { listCheckpoints } from './checkpoints';
 import { oneLine } from '$lib/one-line';
 import { formatDayNum, isSlipped, planDate } from '$lib/calendar';
 import { optionLabel } from '$lib/decisions';
@@ -296,6 +297,8 @@ export type PlanMilestoneView = {
 	done: number;
 	total: number;
 	tasks: PlanTask[];
+	due: string | null;
+	reached_on: string | null;
 };
 
 export type PlanPhaseView = {
@@ -327,6 +330,7 @@ export function currentPlan(userId: string): PlanView | null {
        WHERE user_id = ? ORDER BY sort_order ASC, id ASC`
 		)
 		.all(userId) as { id: string; phase_id: string; title: string; detail: string | null }[];
+	const marks = new Map(listCheckpoints(userId).map((c) => [c.id, c]));
 	const directory = phaseDirectory(userId);
 	const tasks = linkedTasks(userId);
 	const byRef = new Map<string, PlanTask[]>();
@@ -353,6 +357,8 @@ export function currentPlan(userId: string): PlanView | null {
 					id: milestone.id,
 					title: milestone.title,
 					detail: milestone.detail,
+					due: marks.get(milestone.id)?.due ?? null,
+					reached_on: marks.get(milestone.id)?.reached_on ?? null,
 					done: linked.filter((task) => task.done).length,
 					total: linked.length,
 					tasks: linked
@@ -1263,6 +1269,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 	const planMilestones = db()
 		.prepare('SELECT * FROM plan_milestone WHERE user_id = ? ORDER BY phase_id, sort_order')
 		.all(userId);
+	const checkpoints = db().prepare('SELECT * FROM checkpoint WHERE user_id = ? ORDER BY due').all(userId);
 	const study = db().prepare('SELECT * FROM study_block WHERE user_id = ? ORDER BY updated_at').all(userId);
 	const decisions = db().prepare('SELECT * FROM decision WHERE user_id = ?').all(userId);
 	const events = db().prepare('SELECT * FROM decision_event WHERE user_id = ? ORDER BY at').all(userId);
@@ -1287,6 +1294,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 		step_comments: stepComments,
 		plan_phases: planPhases,
 		plan_milestones: planMilestones,
+		checkpoints,
 		study,
 		decisions,
 		decision_events: events,
@@ -1318,6 +1326,7 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'checklist',
 			'todo',
 			'week_item',
+			'checkpoint',
 			'plan_milestone',
 			'plan_phase',
 			'today_item',

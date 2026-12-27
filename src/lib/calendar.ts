@@ -46,6 +46,19 @@ export function diffDays(from: string, to: string): number {
 	return Math.round(ms / 86_400_000);
 }
 
+/** Days left in the week, today included. Weeks run Monday to Sunday. */
+export function weekLeft(today: string): number {
+	return 7 - ((weekdayIndex(today) + 6) % 7);
+}
+
+/** How far a deadline is, in words. */
+export function daysTo(today: string, due: string): string {
+	const days = diffDays(today, due);
+	if (days === 0) return 'Today';
+	if (days < 0) return `${-days} ${days === -1 ? 'day' : 'days'} late`;
+	return `${days} ${days === 1 ? 'day' : 'days'} left`;
+}
+
 export function weekdayIndex(iso: string): number {
 	const { y, m, d } = parseIso(iso);
 	return new Date(Date.UTC(y, m - 1, d)).getUTCDay();

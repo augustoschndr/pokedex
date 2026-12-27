@@ -1,5 +1,6 @@
 import { phaseOn } from '$lib/learn/course';
 import { coachNote } from './coach';
+import { nextCheckpoint } from './checkpoints';
 import { awayTasks, currentDecisions, currentPlan, currentTodos } from './content';
 import { db, getMeta } from './db';
 import { learnProgress } from './learn';
@@ -35,11 +36,12 @@ export function tabsData(userId: string) {
 	const pieces = listPieces(userId);
 	const roadmap = { posted: pieces.filter((p) => p.posted_day).length, total: pieces.length };
 	const { belt, trees, dragons } = progress;
-	// Missions: the parts of the plan that still have a task open.
+	// Missions: the parts of the plan with a deadline or an open task, nearest deadline first.
 	const missions = (currentPlan(userId)?.phases ?? [])
-		.flatMap((p) => (p.milestones.length ? p.milestones.map((m) => ({ ...m, href: `/plan/${p.id}#plan-${m.id}` })) : [{ ...p, href: `/plan/${p.id}` }]))
-		.filter((m) => m.total > 0 && m.done < m.total)
-		.map(({ id, title, done, total, href }) => ({ id, title, done, total, href }));
+		.flatMap((p) => (p.milestones.length ? p.milestones.map((m) => ({ ...m, href: `/plan/${p.id}#plan-${m.id}` })) : [{ ...p, due: null, reached_on: null, href: `/plan/${p.id}` }]))
+		.filter((m) => !m.reached_on && (m.due || (m.total > 0 && m.done < m.total)))
+		.sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'))
+		.map(({ id, title, done, total, due, href }) => ({ id, title, done, total, due, href }));
 	const open = openTodos.length + pending.length;
 	return {
 		side: { open, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak, belt, beltSeen: Number(getMeta(userId, 'belt_seen') || 0) },
@@ -51,6 +53,9 @@ export function tabsData(userId: string) {
 			ready: progress.ready,
 			xp: progress.xp,
 			todayXp: progress.todayXp,
+			weekXp: progress.weekXp,
+			date: progress.today,
+			checkpoint: nextCheckpoint(userId),
 			days: progress.days,
 			belt,
 			trees,
@@ -61,8 +66,8 @@ export function tabsData(userId: string) {
 			open
 		},
 		learn: { progress },
-		week: { ...weekPage(userId), rhythm: progress.week, phase },
-		you: { ...todos, decisions: pending, missions, away: awayTasks(userId) },
+		week: { ...weekPage(userId), rhythm: progress.week, xp: progress.weekXp, phase },
+		you: { ...todos, decisions: pending, missions, date: progress.today, away: awayTasks(userId) },
 		more: {
 			...morePage(userId),
 			unread,

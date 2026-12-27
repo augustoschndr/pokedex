@@ -89,10 +89,11 @@ export function longestStreak(days: string[]): number {
 /** Dragons that open a real-life reward, the three tiers of the old routine page. */
 export const REWARD_TIERS = [6, 12, 18] as const;
 
-export type Totals = { posts: number; letters: number; journal: number; crumbs: number; tasks: number; decisions: number; quests: number; best: number };
+export type Totals = { posts: number; letters: number; journal: number; crumbs: number; tasks: number; decisions: number; quests: number; best: number; checkpoints: number };
 
 const BADGES: { key: keyof Totals; emoji: string; name: string; unit: string; tiers: [number, number, number] }[] = [
 	{ key: 'posts', emoji: '📣', name: 'Out loud', unit: 'posts out', tiers: [1, 25, 100] },
+	{ key: 'checkpoints', emoji: '🚩', name: 'Made it real', unit: 'checkpoints reached', tiers: [1, 5, 12] },
 	{ key: 'letters', emoji: '✉️', name: 'Letter writer', unit: 'Letters sent', tiers: [1, 4, 12] },
 	{ key: 'best', emoji: '🔥', name: 'Kept the fire', unit: 'days in a row', tiers: [3, 7, 30] },
 	{ key: 'decisions', emoji: '⚖️', name: 'Made the call', unit: 'decisions made', tiers: [1, 10, 25] },

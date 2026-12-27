@@ -769,6 +769,21 @@ try {
 	await load(task('Agreed task', { replace_edit: true }));
 	check((await api('/api/v1/todos', { cookie })).json.items.some((item) => item.text === 'Agreed task'), 'replace_edit writes over an edited task');
 
+	const plan = (due) => ({ id: 'plan-due', type: 'ad_hoc', plan: { phases: [{ id: 'ph', title: 'Year', order: 1, milestones: [{ id: 'ms-late', title: 'Later one', due: addIso(zoneToday, 30) }, { id: 'ms-first', title: 'First client', due }] }] } });
+	await load(plan(addIso(zoneToday, 5)));
+	const mark = () => rows("SELECT * FROM checkpoint WHERE id = 'ms-first'")[0];
+	check((await form('/plan/ph?/due', { id: 'ms-first', due: '2027-02-31' })).type === 'failure', 'a deadline is a real day');
+	await form('/plan/ph?/due', { id: 'ms-first', due: addIso(zoneToday, 9) });
+	check((await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' })).type === 'success' && (await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' })).type === 'failure', 'a checkpoint pays once');
+	await load(plan(addIso(zoneToday, 2)));
+	check(mark().due === addIso(zoneToday, 9) && mark().reached_on === zoneToday, 'a new plan keeps your deadline and what you reached');
+	const phasePage = await (await fetch(`${origin}/plan/ph`, { headers: { cookie } })).text();
+	check(phasePage.includes('Not yet after all') && phasePage.includes('30 days left'), 'the mission page shows the reached one and the days left');
+	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
+	check(mark().reached_on === null, 'a checkpoint can be taken back');
+	const missions = await (await fetch(`${origin}/plan`, { headers: { cookie } })).text();
+	check(missions.indexOf('First client') < missions.indexOf('Later one') && missions.includes('9 days left'), 'nearest deadline first, and yours wins');
+
 	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'The list changed', about: { kind: 'todo', id: 'sort' } } })).status === 200, 'note saved');
 	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'x', about: { kind: 'todo', id: 'nope' } } })).status === 404, 'a note needs a real task');
 	check((await api('/api/v1/notes', { cookie })).status === 401, 'reading notes needs the token');

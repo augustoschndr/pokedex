@@ -2,6 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import BeltStrip from '$lib/components/BeltStrip.svelte';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
+	import WeekGoal from '$lib/components/WeekGoal.svelte';
 	import Tags from '$lib/components/Tags.svelte';
 	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
 	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
@@ -56,10 +57,12 @@
 				{/each}
 			</ol>
 		</div>
+		<div class="xp-belt"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
 		<div class="xp-belt"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	</section>
 	</div>
 
+	<div class="belt-row narrow-only"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
 	<div class="belt-row narrow-only"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 
 	<a class="lstats week-strip narrow-only" href="/week">
