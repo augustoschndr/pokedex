@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS checkpoint (
   title TEXT NOT NULL,
   due TEXT,
   reached_on TEXT,
+  paid_on TEXT,
   updated_at TEXT NOT NULL,
   PRIMARY KEY (user_id, id)
 );
@@ -828,6 +829,10 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 		}
 
 		if (payload.plan) {
+			// A plan sent again without its dates keeps them.
+			const dues = new Map(
+				(db().prepare('SELECT id, due FROM plan_milestone WHERE user_id = ?').all(userId) as { id: string; due: string | null }[]).map((row) => [row.id, row.due])
+			);
 			db().prepare('DELETE FROM plan_milestone WHERE user_id = ?').run(userId);
 			db().prepare('DELETE FROM plan_phase WHERE user_id = ?').run(userId);
 			const insertPhase = db().prepare(
@@ -848,7 +853,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 						phase.id,
 						milestone.title,
 						milestone.detail ?? null,
-						milestone.due ?? null,
+						milestone.due ?? dues.get(milestone.id) ?? null,
 						index,
 						now
 					);

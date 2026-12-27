@@ -32,7 +32,7 @@
 	{#if !data.plan}
 		<p class="lede">No missions yet.</p>
 	{:else}
-		<section class="section" style="margin-top: 24px">
+		{#if points.length}<section class="section" style="margin-top: 24px">
 			<h2>Checkpoints · {reached} of {points.length} reached</h2>
 			<div class="rows">
 				{#each points as point (point.id)}
@@ -45,7 +45,7 @@
 					</a>
 				{/each}
 			</div>
-		</section>
+		</section>{/if}
 		<div class="stack" style="margin-top: 32px">
 			{#each data.plan.phases as phase (phase.id)}
 				{@const next = nextTask(phase)}

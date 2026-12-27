@@ -45,7 +45,7 @@ export function setDue(userId: string, id: string, due: string): boolean {
 	return true;
 }
 
-/** Pays once, on the day it happened. Taking it back takes the XP back. */
+/** Pays once, on the first day it was marked. Taking it back takes the XP back; marking it again does not move it to a new week. */
 export function setReached(userId: string, id: string, reached: boolean): boolean {
 	const title = titleOf(userId, id);
 	if (!title) return false;
@@ -53,11 +53,13 @@ export function setReached(userId: string, id: string, reached: boolean): boolea
 	return (
 		db()
 			.prepare(
-				`INSERT INTO checkpoint (user_id, id, title, reached_on, updated_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (user_id, id) DO UPDATE SET title = excluded.title, reached_on = excluded.reached_on, updated_at = excluded.updated_at
+				`INSERT INTO checkpoint (user_id, id, title, reached_on, paid_on, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (user_id, id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at,
+           paid_on = COALESCE(checkpoint.paid_on, excluded.paid_on),
+           reached_on = CASE WHEN excluded.reached_on IS NULL THEN NULL ELSE COALESCE(checkpoint.paid_on, excluded.reached_on) END
          WHERE (checkpoint.reached_on IS NULL) != (excluded.reached_on IS NULL)`
 			)
-			.run(userId, id, title, day, nowIso()).changes > 0
+			.run(userId, id, title, day, day, nowIso()).changes > 0
 	);
 }
 

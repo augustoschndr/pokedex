@@ -130,11 +130,13 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
     "part": "The ground",
     "post_on": "2026-12-28",
     "note": "Optional. What to check before posting",
-    "posts": [{ "text": "The post", "media": ["checkpoint-08.png"] }, { "text": "The reply" }]
+    "posts": [{ "label": "Optional", "text": "The post", "media": ["checkpoint-08.png"] }, { "text": "The reply" }]
   }],
   "notes": [{ "id": "note-2026-12-28", "text": "What changed and why", "about": { "kind": "todo", "id": "cf-cal" } }]
 }
 ```
+
+A piece with several `posts` is a thread. When the parts belong to one post, give each a `label`, such as `Script`, `Caption` or `Slides`. A part whose label starts with `Script` opens in the Teleprompter; give a long film one per chapter, `Script 1: The road`.
 
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 
@@ -191,7 +193,7 @@ Omit `date` on routine posts. That is the safe choice. The plan date and the ove
 | `checklist[]` | `{ id, text, done, force_status }`. Sub-steps he can tick. Ticks survive a later post unless `force_status` |
 | `plan_ref` | A phase id or a milestone id from `plan` |
 
-`plan.phases[]` is `{ id, title, detail, order, milestones }`. Each milestone is `{ id, title, detail, due }`. `due` is its deadline, `YYYY-MM-DD`. A deadline Augusto set in the app wins, and a reached checkpoint stays reached, as long as the milestone keeps its id. `GET /api/v1/todos` returns them all as `checkpoints[]`: `{ id, phase_id, title, due, due_by_you, reached_on }`. `order` is an integer. The phone counts a task toward a milestone when `plan_ref` is that milestone, and also toward the milestone's phase. A `plan_ref` that is a phase id counts toward the phase only. Done means the task's own tick, not its checklist.
+`plan.phases[]` is `{ id, title, detail, order, milestones }`. Each milestone is `{ id, title, detail, due }`. `due` is its deadline, `YYYY-MM-DD`; leave it out and the milestone keeps the one it had. A deadline Augusto set in the app wins, and a reached checkpoint stays reached, as long as the milestone keeps its id. `GET /api/v1/todos` returns them all as `checkpoints[]`: `{ id, phase_id, title, due, due_by_you, reached_on }`. `order` is an integer. The phone counts a task toward a milestone when `plan_ref` is that milestone, and also toward the milestone's phase. A `plan_ref` that is a phase id counts toward the phase only. Done means the task's own tick, not its checklist.
 
 Study blocks:
 
@@ -248,7 +250,7 @@ GET /api/v1/todos?since=2026-11-20T00:00:00-03:00
 Authorization: Bearer <INGEST_TOKEN>
 ```
 
-`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned, plus tasks Augusto put away, which carry `archived: true` and are not open work. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first.
+`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned, plus tasks Augusto put away, which carry `archived: true` and are not open work. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first. Add `put_away=1` to also get `put_away[]`, the last 200 tasks and shots no longer on screen: `{ id, kind, text, meta, guide, updated_at }`.
 
 ```json
 {

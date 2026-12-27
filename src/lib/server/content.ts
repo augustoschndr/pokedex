@@ -507,6 +507,19 @@ function todoTick(row: TodoTickRow): TickRecord {
 	};
 }
 
+/** Tasks and shots no longer on screen, words included, so an old idea can be picked up again. */
+export function listPutAway(userId: string) {
+	const rows = db()
+		.prepare(
+			`SELECT id, 'todo' AS kind, text, meta, guide_json, updated_at FROM todo WHERE user_id = ? AND archived = 1
+       UNION ALL
+       SELECT ingest_id, 'week', title, detail, guide_json, updated_at FROM week_item WHERE user_id = ? AND is_current = 0
+       ORDER BY updated_at DESC, id LIMIT 200`
+		)
+		.all(userId, userId) as { id: string; kind: 'todo' | 'week'; text: string; meta: string | null; guide_json: string | null; updated_at: string }[];
+	return rows.map(({ guide_json, ...row }) => ({ ...row, guide: guide_json ? (JSON.parse(guide_json) as Guide) : null }));
+}
+
 export function listTicks(userId: string, sinceMs: number | null): TickRecord[] {
 	const todos = db()
 		.prepare(

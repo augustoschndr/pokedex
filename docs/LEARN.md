@@ -73,12 +73,12 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 ## The week's goal and checkpoints
 
 - **Week goal**: 250 XP, Monday to Sunday (`WEEK_GOAL`). That is the rhythm itself: 3 posts, the Letter, 5 journal days. Tasks can fill in.
-- **Checkpoints**: every milestone of the plan is a result with a deadline, such as a client signed. A deadline never slides by itself, unlike a task's day. Baltha sets or changes it, and "We did it" pays 100 XP, the most in the app. Table `checkpoint` holds only what Baltha did, so a new plan cannot undo it.
+- **Checkpoints**: every milestone of the plan is a result with a deadline, such as a client signed. A deadline never slides by itself, unlike a task's day: it moves only when Baltha or a new plan changes it, and Baltha's date wins. Baltha sets it, and "We did it" pays 100 XP, the most in the app. Table `checkpoint` holds only what Baltha did, so a new plan cannot undo it.
 - The next one shows on Today with the days left, and in the morning push during its last week.
 
 ## Roadmap, Claude and tasks
 
-- **Roadmap** (`/roadmap`, table `piece`): posts Claude wrote from finished work, with picture or video, copy and save buttons. "I posted it" pays +50 XP, counts in the week and lands in Posted.
+- **Roadmap** (`/roadmap`, table `piece`): posts Claude wrote from finished work, with picture or video, copy and save buttons. "I posted it" pays +50 XP, counts in the week and lands in Posted. A video piece carries its parts by name (script, what to film, caption), and a script opens in the Teleprompter.
 - **Claude** (`/talk`, table `note`): notes both ways, on their own or attached to a task or a post. Not a live chat: Claude reads on its next update.
 - **Tasks** can be edited, added and put away ("No longer true"). Milestones in the plan show as **Missions** with their progress.
 

@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { formatShort } from '$lib/calendar';
 	import Notes from '$lib/components/Notes.svelte';
+	import { scriptReader } from '$lib/script-reader';
 	import Won from '$lib/components/Won.svelte';
 	import { keepForm } from '$lib/keep-form';
 	import { POST_XP } from '$lib/learn/course';
@@ -9,6 +10,9 @@
 	let { data } = $props();
 	const piece = $derived(data.piece);
 	const many = $derived(piece.posts.length > 1);
+	/** Parts with a name, such as Script and Caption, belong to one post; without names they are a thread. */
+	const heading = (i: number) => piece.posts[i].label ?? (many ? `${i + 1} of ${piece.posts.length}` : '');
+	const thread = $derived(many && !piece.posts.some((post) => post.label));
 	const src = (name: string) => `/api/v1/media/${name}`;
 	const isVideo = (name: string) => name.endsWith('.mp4');
 	// shortcut: counts characters; X also counts an emoji as 2 and a link as 23, copy its rule if posts start to sit on the edge.
@@ -69,7 +73,7 @@
 		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
 		{#if piece.brand}<span class="chip">{piece.brand}</span>{/if}
 		{#if piece.channel}<span class="chip">{piece.channel}</span>{/if}
-		{#if many}<span class="chip">Thread of {piece.posts.length}</span>{/if}
+		{#if thread}<span class="chip">Thread of {piece.posts.length}</span>{/if}
 	</div>
 	{#if piece.note && !piece.posted_day}
 		<div class="card check-first"><p class="guide-title">Check before you post</p><p class="meta">{piece.note}</p></div>
@@ -87,7 +91,7 @@
 			})}
 		>
 			{#each piece.posts as _, i}
-				<label class="edit-label" for="post-{i}">{many ? `Post ${i + 1} of ${piece.posts.length}` : 'Post'}
+				<label class="edit-label" for="post-{i}">{heading(i) || 'Post'}
 					{#if piece.channel === 'X'}<span class:is-over={size(drafts[i]) > X_LIMIT}>{size(drafts[i])} / {X_LIMIT}</span>{/if}
 				</label>
 				<textarea id="post-{i}" class="field edit" name="text" maxlength="4000" required bind:value={drafts[i]} {@attach (field) => { if (i === 0) field.focus(); }}></textarea>
@@ -101,16 +105,17 @@
 		<ol class="posts">
 			{#each piece.posts as post, i}
 				<li class="card">
-					{#if many}<p class="post-n">{i + 1} of {piece.posts.length}</p>{/if}
+					{#if heading(i)}<p class="post-n">{heading(i)}</p>{/if}
 					<p class="post-text">{post.text}</p>
 					{#each post.media as name (name)}
 						{#if isVideo(name)}
 							<video src={src(name)} controls playsinline muted loop preload="metadata"></video>
 						{:else}
-							<img src={src(name)} alt="Goes with post {i + 1}" loading="lazy" decoding="async" />
+							<img src={src(name)} alt="Goes with {post.label ?? `post ${i + 1}`}" loading="lazy" decoding="async" />
 						{/if}
 					{/each}
 					<div class="post-actions">
+						{#if post.label?.startsWith('Script')}<button class="pill" type="button" onclick={() => scriptReader.set({ title: piece.title, text: post.text })}>Read the script</button>{/if}
 						<button class="pill secondary" type="button" onclick={() => copy(i, post.text)}>{copied === i ? 'Copied' : 'Copy text'}</button>
 						{#each post.media as name (name)}
 							<button class="pill secondary" type="button" onclick={() => save(name)}>{saved === name ? 'Saved' : isVideo(name) ? 'Save video' : 'Save picture'}</button>

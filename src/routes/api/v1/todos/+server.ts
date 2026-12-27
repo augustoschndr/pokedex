@@ -1,5 +1,5 @@
 import { listCheckpoints } from '$lib/server/checkpoints';
-import { currentTodos, listTicks } from '$lib/server/content';
+import { currentTodos, listPutAway, listTicks } from '$lib/server/content';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import type { RequestHandler } from './$types';
@@ -28,7 +28,7 @@ export const GET: RequestHandler = ({ request, url, locals, getClientAddress }) 
 			sinceMs = parsed;
 		}
 		const items = listTicks(principal.id, sinceMs).map(({ epoch: _epoch, ...item }) => item);
-		return json({ items, checkpoints: listCheckpoints(principal.id) });
+		return json({ items, checkpoints: listCheckpoints(principal.id), ...(url.searchParams.has('put_away') && { put_away: listPutAway(principal.id) }) });
 	}
 	if (!locals.user) return json({ ok: false, error: 'unauthorized' }, 401);
 	return json(currentTodos(locals.user.id));

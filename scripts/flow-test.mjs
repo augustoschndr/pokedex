@@ -711,7 +711,7 @@ try {
 		type: 'ad_hoc',
 		pieces: [
 			{ id: 'cp-1', title: 'First checkpoint', channel: 'X', part: 'Ground', post_on: addIso(zoneToday, -1), posts: [{ text, media: ['cp-1.png'] }, { text: 'Reply' }], ...more },
-			{ id: 'cp-2', title: 'Second checkpoint', part: 'Ground', post_on: zoneToday, posts: [{ text: 'Two' }] }
+			{ id: 'cp-2', title: 'Second checkpoint', part: 'Ground', post_on: zoneToday, posts: [{ label: 'Script 1: Start', text: 'Two' }, { label: 'Caption', text: 'Three' }] }
 		],
 		notes: [{ id: 'note-1', text: 'Your first checkpoint is ready', about: { kind: 'piece', id: 'cp-1' } }]
 	});
@@ -781,6 +781,19 @@ try {
 	check(phasePage.includes('Not yet after all') && phasePage.includes('30 days left'), 'the mission page shows the reached one and the days left');
 	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
 	check(mark().reached_on === null, 'a checkpoint can be taken back');
+	const early = new Database(dbPath);
+	early.prepare("UPDATE checkpoint SET paid_on = '2026-01-05' WHERE id = 'ms-first'").run();
+	early.close();
+	await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' });
+	check(mark().reached_on === '2026-01-05', 'marking it again keeps the first day');
+	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
+	const kept = rows("SELECT due FROM plan_milestone WHERE id = 'ms-first'")[0].due;
+	await load(plan(undefined));
+	check(rows("SELECT due FROM plan_milestone WHERE id = 'ms-first'")[0].due === kept, 'a plan without dates keeps the ones it had');
+	const script = await (await fetch(`${origin}/roadmap/cp-2`, { headers: { cookie } })).text();
+	check(script.includes('Read the script') && script.includes('Caption') && !script.includes('Thread of'), 'a script opens in the Teleprompter and is not a thread');
+	const away = (await api('/api/v1/todos?put_away=1', { bearer: token })).json.put_away;
+	check(Array.isArray(away) && away.every((item) => item.text), 'put away items keep their words');
 	const missions = await (await fetch(`${origin}/plan`, { headers: { cookie } })).text();
 	check(missions.indexOf('First client') < missions.indexOf('Later one') && missions.includes('9 days left'), 'nearest deadline first, and yours wins');
 

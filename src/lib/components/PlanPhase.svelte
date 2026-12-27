@@ -10,7 +10,7 @@
 
 	let { phase, today }: { phase: PlanPhaseView; today: string } = $props();
 	// Saved by a button, because a date typed on a keyboard passes through other real dates on the way.
-	let changed = $state<string | null>(null);
+	let changed = $state<Record<string, string>>({});
 	let won = $state<string | null>(null);
 	let failed = $state<string | null>(null);
 	const frame = $derived(frameStage(phase.title));
@@ -64,11 +64,11 @@
 				</form>
 			{:else}
 				<div class="checkpoint">
-					<form method="POST" action="?/due" use:enhance={keepForm((end) => { if (end === 'saved') changed = null; failed = end === 'saved' ? null : milestone.id; })}>
+					<form method="POST" action="?/due" use:enhance={keepForm((end) => { if (end === 'saved') delete changed[milestone.id]; failed = end === 'saved' ? null : milestone.id; })}>
 						<input type="hidden" name="id" value={milestone.id} />
 						<div class="due"><label><span>Deadline{#if milestone.due}{' '}<b class:is-late={milestone.due < today}>· {daysTo(today, milestone.due)}</b>{/if}</span>
-							<input class="field" type="date" name="due" value={milestone.due ?? ''} oninput={() => (changed = milestone.id)} />
-						</label>{#if changed === milestone.id}<button class="pill secondary">Save</button>{/if}</div>
+							<input class="field" type="date" name="due" value={changed[milestone.id] ?? milestone.due ?? ''} oninput={(event) => (changed[milestone.id] = event.currentTarget.value)} />
+						</label>{#if milestone.id in changed}<button class="pill secondary">Save</button>{/if}</div>
 					</form>
 					<form method="POST" action="?/reached" use:enhance={keepForm((end) => { won = end === 'saved' ? milestone.title : null; failed = end === 'saved' ? null : milestone.id; })}>
 						<input type="hidden" name="id" value={milestone.id} />

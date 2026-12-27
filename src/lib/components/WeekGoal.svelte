@@ -19,14 +19,14 @@
 </div>
 
 <style>
-	.week-goal { display: grid; gap: 16px; }
+	.week-goal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 	a { display: block; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
 	a:active { opacity: 0.55; }
 	.line { display: flex; align-items: end; justify-content: space-between; gap: 16px; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 	.line > :last-child { flex: none; color: var(--muted); }
 	.line > .is-late { color: var(--danger); }
 	b { font-weight: 500; }
-	.next { min-width: 0; }
+	.next { min-width: 0; overflow-wrap: anywhere; }
 	small { display: block; font-size: 13px; color: var(--muted); }
 	.goal-bar { display: block; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 	.goal-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }

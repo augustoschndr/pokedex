@@ -5,7 +5,7 @@ import { timeZone } from './env';
 import { nowIso, nowMs } from './time';
 
 /** One post of a thread, with the files that go on it. */
-export type PiecePost = { text: string; media: string[] };
+export type PiecePost = { label?: string; text: string; media: string[] };
 
 export type PieceView = {
 	id: string;

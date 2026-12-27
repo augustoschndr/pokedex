@@ -1009,7 +1009,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 .hero-card { padding: 24px; border-radius: 24px; background: var(--ink); color: var(--bg); }
 .hero-card .hero-lead { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
 .hero-card h1 { margin-top: 16px; font-size: 30px; line-height: 1.06; color: inherit; }
-.hero-card .hero-body { margin-top: 12px; font-size: 16px; line-height: 1.4; opacity: 0.78; }
+.hero-card .hero-body { margin-top: 12px; font-size: 16px; overflow-wrap: anywhere; line-height: 1.4; opacity: 0.78; }
 .hero-card .pill-btn { --edge: #6f8fd0; margin-top: 24px; background: #a9c5f0; color: #0f1b46; }
 .hero-card .pill-btn .arr { background: #0f1b46; color: #fff; }
 
