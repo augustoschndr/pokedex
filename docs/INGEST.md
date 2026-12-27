@@ -250,7 +250,7 @@ GET /api/v1/todos?since=2026-11-20T00:00:00-03:00
 Authorization: Bearer <INGEST_TOKEN>
 ```
 
-`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned, plus tasks Augusto put away, which carry `archived: true` and are not open work. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first. Add `put_away=1` to also get `put_away[]`, the last 200 tasks and shots no longer on screen: `{ id, kind, text, meta, guide, updated_at }`.
+`since` is optional. Without it, every current to-do, current week shot, and active checklist sub-step is returned, plus tasks Augusto put away, which carry `archived: true` and are not open work. With it, only rows whose tick last changed at or after that instant. A text-only re-post does not count as a change. Results are oldest change first. Add `put_away=1` to also get `put_away[]`, the last 200 tasks and shots no longer on screen: `{ id, kind, text, meta, done, guide, updated_at }`.
 
 ```json
 {

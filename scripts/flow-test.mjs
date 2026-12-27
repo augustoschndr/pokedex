@@ -782,10 +782,10 @@ try {
 	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
 	check(mark().reached_on === null, 'a checkpoint can be taken back');
 	const early = new Database(dbPath);
-	early.prepare("UPDATE checkpoint SET paid_on = '2026-01-05' WHERE id = 'ms-first'").run();
+	early.prepare("UPDATE checkpoint SET paid_on = ? WHERE id = 'ms-first'").run(addIso(zoneToday, -3));
 	early.close();
 	await form('/plan/ph?/reached', { id: 'ms-first', reached: '1' });
-	check(mark().reached_on === '2026-01-05', 'marking it again keeps the first day');
+	check(mark().reached_on === addIso(zoneToday, -3), 'marking it again keeps the first day');
 	await form('/plan/ph?/reached', { id: 'ms-first', reached: '0' });
 	const kept = rows("SELECT due FROM plan_milestone WHERE id = 'ms-first'")[0].due;
 	await load(plan(undefined));
@@ -794,6 +794,7 @@ try {
 	check(script.includes('Read the script') && script.includes('Caption') && !script.includes('Thread of'), 'a script opens in the Teleprompter and is not a thread');
 	const away = (await api('/api/v1/todos?put_away=1', { bearer: token })).json.put_away;
 	check(Array.isArray(away) && away.every((item) => item.text), 'put away items keep their words');
+	check(new Set(away.map((item) => item.kind + item.id)).size === away.length, 'each put away item is listed once');
 	const missions = await (await fetch(`${origin}/plan`, { headers: { cookie } })).text();
 	check(missions.indexOf('First client') < missions.indexOf('Later one') && missions.includes('9 days left'), 'nearest deadline first, and yours wins');
 

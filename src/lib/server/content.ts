@@ -511,13 +511,14 @@ function todoTick(row: TodoTickRow): TickRecord {
 export function listPutAway(userId: string) {
 	const rows = db()
 		.prepare(
-			`SELECT id, 'todo' AS kind, text, meta, guide_json, updated_at FROM todo WHERE user_id = ? AND archived = 1
+			`SELECT id, 'todo' AS kind, text, meta, done, guide_json, updated_at FROM todo WHERE user_id = ? AND archived = 1
        UNION ALL
-       SELECT ingest_id, 'week', title, detail, guide_json, updated_at FROM week_item WHERE user_id = ? AND is_current = 0
+       SELECT ingest_id, 'week', title, detail, done, guide_json, MAX(updated_at) FROM week_item
+       WHERE user_id = ? GROUP BY ingest_id HAVING MAX(is_current) = 0
        ORDER BY updated_at DESC, id LIMIT 200`
 		)
-		.all(userId, userId) as { id: string; kind: 'todo' | 'week'; text: string; meta: string | null; guide_json: string | null; updated_at: string }[];
-	return rows.map(({ guide_json, ...row }) => ({ ...row, guide: guide_json ? (JSON.parse(guide_json) as Guide) : null }));
+		.all(userId, userId) as { id: string; kind: 'todo' | 'week'; text: string; meta: string | null; done: number; guide_json: string | null; updated_at: string }[];
+	return rows.map(({ guide_json, ...row }) => ({ ...row, done: row.done === 1, guide: readGuide(guide_json) }));
 }
 
 export function listTicks(userId: string, sinceMs: number | null): TickRecord[] {

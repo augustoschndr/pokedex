@@ -396,6 +396,7 @@ export function db(): Database.Database {
 		// When you last changed the task in the app. Set, it keeps later briefs from writing over your words.
 		ensureColumn(database, 'todo', 'edited_epoch', 'edited_epoch INTEGER');
 		ensureColumn(database, 'plan_milestone', 'due', 'due TEXT');
+		ensureColumn(database, 'checkpoint', 'paid_on', 'paid_on TEXT');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
 	}
 	return database;

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { formatShort } from '$lib/calendar';
 	import Notes from '$lib/components/Notes.svelte';
@@ -18,6 +19,8 @@
 	// shortcut: counts characters; X also counts an emoji as 2 and a link as 23, copy its rule if posts start to sit on the edge.
 	const X_LIMIT = 280;
 	const size = (text: string) => [...text].length;
+
+	onDestroy(() => scriptReader.set(null));
 
 	const OFFLINE = 'No connection. Nothing is lost, so try again.';
 	let editing = $state(false);
@@ -154,7 +157,7 @@
 	.piece { max-width: 640px !important; }
 	.check-first { margin-top: 16px; }
 	.posts { list-style: none; display: grid; gap: 12px; margin-top: 24px; }
-	.post-n { margin-bottom: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.post-n { margin-bottom: 8px; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 	.post-text { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 	img, video { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 12px; background: var(--fill); }
 	.post-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

@@ -45,7 +45,7 @@ export function setDue(userId: string, id: string, due: string): boolean {
 	return true;
 }
 
-/** Pays once, on the first day it was marked. Taking it back takes the XP back; marking it again does not move it to a new week. */
+/** Pays once, on the first day it was marked. Taking it back takes the XP back; marking it again within a week keeps the first day, so a slip cannot move it. */
 export function setReached(userId: string, id: string, reached: boolean): boolean {
 	const title = titleOf(userId, id);
 	if (!title) return false;
@@ -55,8 +55,8 @@ export function setReached(userId: string, id: string, reached: boolean): boolea
 			.prepare(
 				`INSERT INTO checkpoint (user_id, id, title, reached_on, paid_on, updated_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, id) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at,
-           paid_on = COALESCE(checkpoint.paid_on, excluded.paid_on),
-           reached_on = CASE WHEN excluded.reached_on IS NULL THEN NULL ELSE COALESCE(checkpoint.paid_on, excluded.reached_on) END
+           paid_on = CASE WHEN julianday(excluded.paid_on) - julianday(checkpoint.paid_on) <= 7 THEN checkpoint.paid_on ELSE COALESCE(excluded.paid_on, checkpoint.paid_on) END,
+           reached_on = CASE WHEN julianday(excluded.paid_on) - julianday(checkpoint.paid_on) <= 7 THEN checkpoint.paid_on ELSE excluded.reached_on END
          WHERE (checkpoint.reached_on IS NULL) != (excluded.reached_on IS NULL)`
 			)
 			.run(userId, id, title, day, day, nowIso()).changes > 0
