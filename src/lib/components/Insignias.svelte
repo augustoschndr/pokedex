@@ -38,10 +38,10 @@
 </div>
 
 <style>
-	.pair { position: relative; display: grid; grid-template-columns: 1fr 1fr; place-items: center; height: clamp(180px, 52vw, 260px); margin-top: 8px; }
-	.pair img { height: clamp(180px, 52vw, 260px); }
+	.pair { position: relative; display: grid; grid-template-columns: 1fr 1fr; place-items: center; height: clamp(112px, 30vw, 140px); margin-top: 8px; }
+	.pair img { height: clamp(112px, 30vw, 140px); }
 	canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; cursor: grab; touch-action: pan-y; }
 	canvas.is-on { opacity: 1; }
 	.counts { display: grid; grid-template-columns: 1fr 1fr; text-align: center; font-size: 14px; color: var(--muted); }
-	.counts b { display: block; font-size: 40px; font-weight: 400; line-height: 1; letter-spacing: -0.04em; color: var(--ink); font-variant-numeric: tabular-nums; }
+	.counts b { display: block; font-size: 28px; font-weight: 400; line-height: 1; letter-spacing: -0.04em; color: var(--ink); font-variant-numeric: tabular-nums; }
 </style>
