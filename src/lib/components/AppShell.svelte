@@ -17,8 +17,8 @@
 		tabRoot,
 		type TabHref
 	} from '$lib/tabs';
-	import { ARTS, beltAsk, beltOf, BLACK } from '$lib/learn/belt';
-	import BeltArt from './BeltArt.svelte';
+	import { ARTS, beltAsk, beltOf, BLACK, cardId } from '$lib/learn/belt';
+	import CardArt from './CardArt.svelte';
 	import TabBar from './TabBar.svelte';
 	import Won from './Won.svelte';
 
@@ -398,8 +398,12 @@
 	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>
 {#if onTab && belt.now.rank > seen}
-	<Won tag={won.black ? 'New badge' : 'New belt'} sub={won.black ? `${art.emoji} ${art.name}, ${art.from}. ${art.lesson}` : beltAsk(belt)} stay={0} onclose={bow}>
-		{#snippet seal()}<BeltArt color={won.color} dan={won.black ? 1 : 0} width={240} />{/snippet}
+	<Won tag={won.black ? 'New card' : 'New belt'} sub={won.black ? `${art.name}, ${art.from}. ${art.lesson}` : beltAsk(belt)} stay={0} onclose={bow}>
+		{#snippet seal()}<div class="won-badge"><CardArt id={cardId(won)} from={cardId(beltOf(won.rank - 1))} /></div>{/snippet}
 		{won.name}{#if !won.black}, {art.name}{/if}
 	</Won>
 {/if}
+
+<style>
+	.won-badge { width: min(100vw, 460px); height: min(62vh, 520px); margin: -10px -24px; }
+</style>

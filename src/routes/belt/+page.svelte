@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import BeltArt from '$lib/components/BeltArt.svelte';
+	import CardArt from '$lib/components/CardArt.svelte';
+	import Insignias from '$lib/components/Insignias.svelte';
 	import { formatShort } from '$lib/calendar';
 	import { keepForm } from '$lib/keep-form';
-	import { ARTS, beltAsk, beltOf, BELTS, BLACK, DAY_GOAL } from '$lib/learn/belt';
+	import { ARTS, beltAsk, beltOf, BELTS, BLACK, cardId, DAY_GOAL } from '$lib/learn/belt';
 	import { WEEKLY_JOURNAL, WEEKLY_POSTS } from '$lib/learn/course';
+	import STAGES from '$lib/learn/stages.json';
 
 	let { data } = $props();
 	const belt = $derived(data.belt);
@@ -21,6 +23,15 @@
 		{ label: 'Posts out', have: data.posts, want: belt.next.posts, part: belt.postsPart },
 		...(belt.next.followers ? [{ label: 'Followers', have: best, want: belt.next.followers, part: Math.min(1, best / belt.next.followers) }] : [])
 	]);
+	/** A card you own that you tapped to look at. Otherwise the one you wear. */
+	let picked = $state<{ art: number; step: number } | null>(null);
+	const card = $derived(picked ?? belt.now);
+	const stage = $derived(STAGES[card.art][card.step]);
+	let hero = $state<HTMLElement>();
+	function look(art: number, step: number) {
+		picked = { art, step };
+		hero?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+	}
 	const n = (value: number) => value.toLocaleString('en');
 </script>
 
@@ -35,8 +46,9 @@
 
 	<div class="dash">
 		<div class="belt-lead">
-			<div class="hero-card belt-card">
-				<BeltArt color={belt.now.color} dan={belt.now.black ? 1 : 0} width={280} />
+			<div class="hero-card belt-card" bind:this={hero}>
+				<div class="card-spot"><CardArt id={cardId(card)} hold label="{BELTS[card.step].name} belt card, {ARTS[card.art].name}: {stage[0]}" /></div>
+				<p class="card-line" aria-live="polite"><b>{stage[0]}</b>{stage[1]}</p>
 				{#each bars as { label, have, want, part } (label)}
 					<div class="ask">
 						<p><span>{label}</span><b>{n(Math.min(have, want))} / {n(want)}</b></p>
@@ -46,15 +58,22 @@
 			</div>
 
 			<section class="section">
+				<h2>Insignias</h2>
+				<Insignias trees={data.trees} dragons={data.dragons} />
+				<p class="meta" style="margin-top: 16px">A tree for every day you reach {DAY_GOAL} XP. A dragon for every week with the whole rhythm: {WEEKLY_POSTS} posts, the Letter and {WEEKLY_JOURNAL} journal days.</p>
+			</section>
+
+			<section class="section">
 				<h2>Seven martial arts</h2>
-				<p class="meta" style="margin-top: 8px">Trees are for days, dragons for weeks, belts for months, and an art is the whole climb. You can't earn the same black belt twice, so each big goal is a new art, from white to black. The black belt wins its badge.</p>
+				<p class="meta" style="margin-top: 8px">Trees are for days, dragons for weeks, belts for months, and an art is the whole climb. You can't earn the same black belt twice, so each big goal is a new art, from white to black. The black belt wins its card. Tap one you own to look at it.</p>
 				<ol class="goals">
 					{#each ARTS as art, i (art.name)}
 						{@const now = i === climb}
 						<li class:is-now={now} class:is-ahead={i > climb}>
 							<div><p><b>{art.name}</b><span>{art.from}</span></p><p><span>{n(art.goal)} followers{now && best ? `, ${n(Math.max(0, art.goal - best))} to go` : ''}</span></p>
 							{#if now}<span class="goal-bar" aria-hidden="true"><i style:width="{Math.min(1, best / art.goal) * 100}%"></i></span><p class="lesson">{art.lesson}</p>{/if}</div>
-							<span class="disc small-disc" class:is-won={won(i)} aria-hidden="true">{art.emoji}</span><span class="visually-hidden">{won(i) ? 'Badge won' : 'Badge not won yet'}</span>
+							{#if won(i)}<button class="face is-won" style:background-image="url(/cards/arts.webp)" style:--at={i} style:--of={ARTS.length} style:--ring={BELTS[BLACK].color} onclick={() => look(i, BLACK)}><span class="visually-hidden">Look at the {art.name} black belt card</span></button>
+							{:else}<span class="face" style:--at={i} style:--of={ARTS.length} style:background-image="url(/cards/arts.webp)" aria-hidden="true"></span><span class="visually-hidden">Card not won yet</span>{/if}
 						</li>
 					{/each}
 				</ol>
@@ -76,9 +95,11 @@
 					{#each BELTS as step, i (step.name)}
 						{@const need = beltOf(climb * BLACK + i)}
 						{@const here = need.rank === belt.now.rank}
-						<li class="row" class:is-ahead={i > 0 && need.rank > belt.now.rank} aria-current={here ? 'step' : undefined}>
-							<BeltArt color={step.color} dan={i === BLACK ? 1 : 0} width={56} />
-							<div class="row-main"><p class="row-title">{step.name}</p><p class="row-sub">{i ? `${n(need.xp)} XP and ${need.posts} posts${need.followers ? `, and ${n(need.followers)} followers` : ''}` : 'Where every climb starts'}</p></div>
+						{@const own = i === 0 || need.rank <= belt.now.rank}
+						<li class="row" class:is-ahead={!own} aria-current={here ? 'step' : undefined}>
+							{#if own}<button class="face is-won" style:background-image="url(/cards/{climb + 1}-row.webp)" style:--at={i} style:--of={BELTS.length} style:--ring={step.color} onclick={() => look(climb, i)}><span class="visually-hidden">Look at the {step.name} belt card</span></button>
+							{:else}<span class="face" style:background-image="url(/cards/{climb + 1}-row.webp)" style:--at={i} style:--of={BELTS.length} aria-hidden="true"></span>{/if}
+							<div class="row-main"><p class="row-title">{step.name}{#if own}<span class="stage-name">{STAGES[climb][i][0]}</span>{/if}</p><p class="row-sub">{i ? `${n(need.xp)} XP and ${need.posts} posts${need.followers ? `, and ${n(need.followers)} followers` : ''}` : 'Where every climb starts'}</p></div>
 							<span class="row-end" class:is-hot={here}>{here ? 'You are here' : i === 0 || need.rank < belt.now.rank ? 'Earned' : ''}</span>
 						</li>
 					{/each}
@@ -89,21 +110,11 @@
 
 		<div class="dash-rest">
 			<section class="section">
-				<h2>Trees · {data.trees}</h2>
-				<p class="meta" style="margin-top: 8px">One for every day you reach {DAY_GOAL} XP.</p>
-				{#if data.trees}
-					<p class="grove" role="img" aria-label="{data.trees} trees">{'🌳'.repeat(Math.min(data.trees, 120))}</p>
-				{:else}
-					<p class="grove is-empty" aria-hidden="true">🌳</p>
-				{/if}
-			</section>
-
-			<section class="section">
 				<h2>Dragons · {data.dragons}</h2>
-				<p class="meta" style="margin-top: 8px">One for every week with the whole rhythm: {WEEKLY_POSTS} posts, the Letter and {WEEKLY_JOURNAL} journal days. Every nine open something real.</p>
+				<p class="meta" style="margin-top: 8px">Every nine open something real.</p>
 				{#each data.rewards as reward, tier (reward.at)}
 					<div class="tier" class:is-open={data.dragons >= reward.at}>
-						<p class="nine" role="img" aria-label="{Math.max(0, Math.min(9, data.dragons - tier * 9))} of 9 dragons">{#each Array(9) as _, i}<span class:is-empty={data.dragons <= tier * 9 + i}>🐉</span>{/each}</p>
+						<p class="nine" role="img" aria-label="{Math.max(0, Math.min(9, data.dragons - tier * 9))} of 9 dragons">{#each Array(9) as _, i}<img src="/cards/dragon.webp" alt="" width="32" height="32" class:is-empty={data.dragons <= tier * 9 + i} />{/each}</p>
 						<form method="POST" action="?/reward" use:enhance={keepForm((end) => { saved = end === 'saved' ? reward.at : null; failed = end === 'saved' ? null : reward.at; })}>
 							<input type="hidden" name="at" value={reward.at} />
 							<input class="field" name="text" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Reward at {reward.at} dragons" placeholder="At {reward.at}, I give myself…" value={reward.text} oninput={() => (saved = null)} />
@@ -132,8 +143,16 @@
 </main>
 
 <style>
-	.belt-card { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 24px; }
-	.belt-card :global(.belt-art) { margin: 8px 0 16px; }
+	.belt-card { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 24px; scroll-margin-top: 16px; }
+	.card-spot { width: calc(100% + 48px); height: clamp(440px, 124vw, 560px); margin: -24px -24px -8px; border-radius: 24px 24px 0 0; overflow: hidden; }
+	.card-line { align-self: flex-start; margin-bottom: 8px; font-size: 14px; }
+	.card-line b { display: block; font-size: 24px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.2; }
+	.stage-name { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--muted); }
+	/* One picture in a strip of them. Until it is won only the shape shows. */
+	.face { position: relative; flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background-color: transparent; background-size: calc(var(--of) * 100%) 100%; background-position: calc(var(--at) / (var(--of) - 1) * 100%) 0; background-repeat: no-repeat; filter: brightness(0); opacity: 0.16; }
+	.face.is-won { background-color: var(--fill); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ring), 0 0 0 5px var(--line); filter: none; opacity: 1; cursor: pointer; touch-action: manipulation; transition: transform 160ms var(--ease); }
+	.face.is-won:active { transform: scale(0.94); }
+	:global([data-theme="dark"]) .face:not(.is-won) { filter: brightness(0) invert(1); }
 	.ask { width: 100%; }
 	.ask p { display: flex; justify-content: space-between; font-size: 14px; }
 	.ask p span { opacity: 0.7; }
@@ -159,10 +178,10 @@
 	.followers .field { flex: 1; min-width: 0; min-height: 44px; padding: 8px 14px; background: var(--card); }
 	.followers .chip { flex: none; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }
 	.slip { display: flex; align-items: center; gap: 12px; }
-	.grove { margin-top: 16px; font-size: 24px; line-height: 1.35; overflow-wrap: anywhere; }
 	.is-empty { filter: grayscale(1); opacity: 0.28; }
 	.tier { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-	.nine { display: flex; gap: clamp(2px, 1vw, 6px); font-size: 22px; line-height: 1.2; }
+	.nine { display: flex; gap: clamp(0px, 1vw, 6px); }
+	.nine img { flex: 0 1 32px; min-width: 0; height: auto; }
 	.tier form { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 	.tier .field { flex: 1; min-width: 0; min-height: 44px; padding: 8px 14px; background: var(--card); }
 	.tier .chip { flex: none; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }
@@ -171,8 +190,6 @@
 	.badges { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; margin-top: 16px; }
 	.disc { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; background: var(--fill); font-size: 30px; line-height: 1; }
 	.disc b { position: absolute; right: -10px; bottom: 0; padding: 2px 8px; border: 2px solid var(--bg); border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; }
-	.small-disc { flex: none; width: 48px; height: 48px; margin: 0; font-size: 22px; filter: grayscale(1); opacity: 0.45; }
-	.small-disc.is-won { box-shadow: inset 0 0 0 2px var(--ink); filter: none; opacity: 1; }
 	.is-locked .disc { background: none; box-shadow: inset 0 0 0 1px var(--line); font-size: 30px; }
 	.is-locked .disc { filter: grayscale(1); opacity: 0.45; }
 	@media (min-width: 744px) and (max-width: 1023px) { .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

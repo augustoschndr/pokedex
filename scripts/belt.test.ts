@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, DAY_GOAL, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
+import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, cardId, DAY_GOAL, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
 import { WEEK_GOAL } from '../src/lib/learn/course.ts';
 
 test('a belt needs the XP and the posts, and each one is a step longer', () => {
@@ -47,4 +48,13 @@ test('achievements climb three levels and the best streak is kept', () => {
 	const zero = { posts: 0, letters: 0, journal: 0, crumbs: 0, tasks: 0, decisions: 0, quests: 0, best: 0, checkpoints: 0 };
 	const posts = (n: number) => badgesFor({ ...zero, posts: n }).find((b) => b.key === 'posts')!;
 	assert.deepEqual([posts(0).level, posts(0).next, posts(25).level, posts(100).level, posts(100).next], [0, 1, 2, 3, null]);
+});
+
+test('every belt has a card with its three pictures and a stage name', () => {
+	const stages = JSON.parse(readFileSync('src/lib/learn/stages.json', 'utf8'));
+	assert.deepEqual([cardId(beltOf(0)), cardId(beltOf(7)), cardId(beltOf(8)), cardId(beltOf(49))], ['11', '18', '22', '78']);
+	for (let art = 0; art < ARTS.length; art++) for (let step = 0; step < 8; step++) {
+		assert.equal(stages[art][step].length, 2);
+		for (const part of ['bg', 'char', 'frame']) assert.ok(existsSync(`static/cards/${cardId({ art, step })}-${part}.webp`), `${art} ${step} ${part}`);
+	}
 });

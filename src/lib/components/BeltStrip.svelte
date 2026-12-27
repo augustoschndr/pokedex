@@ -14,7 +14,7 @@
 		<span class="belt-bars" aria-hidden="true"><i><b style:width="{belt.xpPart * 100}%"></b></i><i><b style:width="{belt.postsPart * 100}%"></b></i></span>
 		<span class="belt-ask big">{art.name} black belt at {art.goal.toLocaleString('en')} followers{belt.have ? `, you have ${belt.have.toLocaleString('en')}` : ''}</span>
 	</span>
-	<span class="belt-won"><span aria-hidden="true">🌳</span> {trees}<span class="visually-hidden"> trees</span><br /><span aria-hidden="true">🐉</span> {dragons}<span class="visually-hidden"> dragons</span></span>
+	<span class="belt-won"><span><img src="/cards/tree.webp" alt="" width="28" height="28" />{trees}<span class="visually-hidden"> trees</span></span><span><img src="/cards/dragon.webp" alt="" width="28" height="28" />{dragons}<span class="visually-hidden"> dragons</span></span></span>
 </a>
 
 <style>
@@ -27,5 +27,6 @@
 	.belt-bars { display: flex; gap: 4px; margin-top: 8px; }
 	.belt-bars i { flex: 1; height: 4px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 	.belt-bars b { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
-	.belt-won { flex: none; font-size: 14px; line-height: 1.6; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.belt-won { flex: none; display: grid; gap: 4px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.belt-won > span { display: flex; align-items: center; gap: 6px; }
 </style>

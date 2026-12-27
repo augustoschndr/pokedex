@@ -29,16 +29,19 @@ export const BLACK = BELTS.length - 1;
  * for it: you can't control followers, only the work. The black belt wins the art's badge.
  */
 export const ARTS = [
-	{ name: 'Oil wrestling', from: 'Turkey', emoji: '🤼', goal: 9_000, lesson: 'Nothing is easy to hold. Grip it again.' },
-	{ name: 'Tahtib', from: 'Egypt', emoji: '🥁', goal: 18_000, lesson: 'It is done to music, with people watching.' },
-	{ name: 'Backhold', from: 'Scotland', emoji: '🫂', goal: 45_000, lesson: 'Let go first and you lose. Keep the rhythm.' },
-	{ name: 'Vovinam', from: 'Vietnam', emoji: '🦵', goal: 99_000, lesson: 'Known for flying scissor takedowns. Take the leap.' },
-	{ name: 'Muay Thai', from: 'Thailand', emoji: '🥊', goal: 198_000, lesson: 'Eight ways to strike. Use every channel.' },
-	{ name: 'Silat', from: 'Malaysia', emoji: '🐅', goal: 450_000, lesson: 'Work up close. Talk to people one by one.' },
-	{ name: 'Capoeira', from: 'Brazil', emoji: '🤸', goal: 999_000, lesson: 'Fight, dance and music at once. Your own style.' }
+	{ name: 'Oil wrestling', from: 'Turkey', goal: 9_000, lesson: 'Nothing is easy to hold. Grip it again.' },
+	{ name: 'Tahtib', from: 'Egypt', goal: 18_000, lesson: 'It is done to music, with people watching.' },
+	{ name: 'Backhold', from: 'Scotland', goal: 45_000, lesson: 'Let go first and you lose. Keep the rhythm.' },
+	{ name: 'Vovinam', from: 'Vietnam', goal: 99_000, lesson: 'Known for flying scissor takedowns. Take the leap.' },
+	{ name: 'Muay Thai', from: 'Thailand', goal: 198_000, lesson: 'Eight ways to strike. Use every channel.' },
+	{ name: 'Silat', from: 'Malaysia', goal: 450_000, lesson: 'Work up close. Talk to people one by one.' },
+	{ name: 'Capoeira', from: 'Brazil', goal: 999_000, lesson: 'Fight, dance and music at once. Your own style.' }
 ] as const;
 
-export type Belt = { rank: number; name: string; /** Place in ARTS. */ art: number; black: boolean; xp: number; posts: number; followers: number; color: string };
+/** The card for a belt: art and belt, both counted from 1. Its pictures are static/cards/<id>-*.webp. */
+export const cardId = (b: { art: number; step: number }) => `${b.art + 1}${b.step + 1}`;
+
+export type Belt = { rank: number; name: string; /** Place in ARTS. */ art: number; /** Place in BELTS. */ step: number; black: boolean; xp: number; posts: number; followers: number; color: string };
 
 /** Rank 0 is white in the first art, 7 its black belt, 8 yellow in the second art, and so on. */
 export function beltOf(rank: number): Belt {
@@ -51,6 +54,7 @@ export function beltOf(rank: number): Belt {
 		rank,
 		name: `${BELTS[step].name} belt`,
 		art,
+		step,
 		black: step === BLACK,
 		xp: steps * STEP.xp,
 		posts: steps * STEP.posts,
