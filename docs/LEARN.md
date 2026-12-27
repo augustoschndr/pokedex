@@ -83,6 +83,12 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 - **Claude** (`/talk`, table `note`): notes both ways, on their own or attached to a task or a post. Not a live chat: Claude reads on its next update.
 - **Tasks** can be edited, added and put away ("No longer true"). Milestones in the plan show as **Missions** with their progress.
 
+## What posts brought and the Sunday review
+
+- Every post in Posted (`/learn/bank`) can log what it brought: replies, chats (real conversations), clients and a note (columns on `post_log`). It stays editable, as clients come late.
+- XP rewards value, not activity (`src/lib/learn/results.ts`): logging pays 10 even for an honest zero, each chat 10, each client 50. Replies pay nothing. The XP lands on the day the post was first logged.
+- `/learn/review` ranks the last 7 days: top 3 "Do more of this", bottom 3 "Change or drop", and older posts still waiting for numbers. It ends with a note to Claude about next week; Claude reads `GET /api/v1/posts` and writes the Roadmap. On Sundays with posts, the morning note opens the review.
+
 ## Default UI
 
 Every page uses the same furniture, defined at the end of `src/app.css`: labels in the system mono (`.kicker`, `.tag`, `.back-btn`, section `h2`), a `.page-head` index row on tabs, a two-tone `h1` whose grey `.soft` line carries the count or deadline, `.rows` with optional blue `.row-n` numbers, and `.hero-card` for the one action on Today. New pages start from these, not from new styles.

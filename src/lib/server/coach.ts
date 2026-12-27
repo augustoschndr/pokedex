@@ -1,7 +1,7 @@
 import { eveningNote, morningNote, noteAt, slotAt, type CoachInput, type CoachNote } from '$lib/learn/coach';
 import { db } from './db';
 import { timeZone } from './env';
-import { contentBank, journalEntries, learnProgress } from './learn';
+import { contentBank, journalEntries, learnProgress, reviewPosts } from './learn';
 import { nextCheckpoint } from './checkpoints';
 import { duePiece } from './pieces';
 import { pushToUser } from './push';
@@ -11,6 +11,15 @@ import { formatInZone, nowMs } from './time';
 
 function hourNow(now = nowMs()): number {
 	return Number(new Intl.DateTimeFormat('en-US', { timeZone: timeZone(), hour: 'numeric', hourCycle: 'h23' }).format(now));
+}
+
+function sundayReview(userId: string, today: string): CoachInput['review'] {
+	if (new Date(`${today}T12:00:00Z`).getUTCDay() !== 0) return null;
+	const { week } = reviewPosts(userId);
+	const open = week.filter((p) => !p.brought).length;
+	// Done for the week once every post is logged and next week went to Claude: Today goes back to the day's task.
+	const planned = db().prepare("SELECT 1 FROM note WHERE user_id = ? AND sender = 'you' AND text LIKE 'Sunday review, next week:%' AND epoch > ?").get(userId, nowMs() - 86_400_000);
+	return week.length && (open > 0 || !planned) ? { posts: week.length, open } : null;
 }
 
 export function coachInput(userId: string): CoachInput {
@@ -32,7 +41,8 @@ export function coachInput(userId: string): CoachInput {
 		decided: progress.decided,
 		hour: hourNow(),
 		journaledToday: journalEntries(userId, 1)[0]?.day === progress.today,
-		streak: progress.streak
+		streak: progress.streak,
+		review: sundayReview(userId, progress.today)
 	};
 }
 
