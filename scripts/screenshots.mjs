@@ -112,6 +112,31 @@ async function learnShots(page) {
 	// Posting moves the piece to the log and frees the format for the next one.
 	await page.getByText('Posted · 1').waitFor();
 	await page.getByText('Nothing waiting').waitFor();
+	// What the post brought: logged in the Sunday review, a client gets the full-screen moment and the post moves to the top.
+	await page.goto(origin + '/learn/review', { waitUntil: 'networkidle' });
+	await page.getByText('Log what they brought · 1').waitFor();
+	await shot(page, 'learn-review');
+	await page.getByRole('button', { name: 'Add one to Chats' }).click();
+	await page.getByRole('button', { name: 'Add one to Clients' }).click();
+	await page.getByText('+70 XP').waitFor();
+	await page.getByRole('button', { name: 'Log it' }).click();
+	await page.getByText('A post brought a client').waitFor();
+	await page.waitForTimeout(700);
+	await shot(page, 'learn-review-won');
+	await page.getByRole('button', { name: 'Close' }).click();
+	await page.getByText('1 client · 1 chat').waitFor();
+	await shot(page, 'learn-review-logged');
+	await page.getByLabel('What to post next week').fill('More like the top post.');
+	await page.getByRole('button', { name: 'Send to Claude' }).click();
+	await page.getByText('Sent to Claude.').waitFor();
+	// A client that comes weeks later, updated from the Bank, still gets its moment.
+	await page.goto(origin + '/learn/bank', { waitUntil: 'networkidle' });
+	await page.getByText(/1 client · 1 chat · /).click();
+	await page.getByRole('button', { name: 'Add one to Clients' }).click();
+	await page.getByRole('button', { name: 'Update' }).click();
+	await page.getByText('A post brought a client').waitFor();
+	await page.getByRole('button', { name: 'Close' }).click();
+	await page.getByText(/2 clients · 1 chat · /).waitFor();
 	// A replay left halfway is not a piece: one saved draft must not put it back in the bank.
 	const half = await page.request.post(origin + '/learn/q-models?/draft', {
 		form: { slot: 'promise', text: 'half a thought' },
@@ -420,7 +445,7 @@ try {
 		const [vw, vh] = (process.env.SHOTS_VIEW ?? `${size.width}x1900`).split('x').map(Number);
 		await page.setViewportSize({ width: vw, height: vh });
 		const first = await page.evaluate(() => fetch('/api/v1/todos').then((r) => r.json()).then((d) => (d.todos ?? d.items ?? [])[0]?.id ?? ''));
-		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/journal', '/roadmap', '/talk', '/belt', '/you/new', `/you/${first}`];
+		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/review', '/learn/journal', '/roadmap', '/talk', '/belt', '/you/new', `/you/${first}`];
 		// With motion on, the bar marks a tab on the tap, not after the slide, and the window bar matches the page behind it.
 		await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
 		await page.goto(origin + '/today', { waitUntil: 'networkidle' });

@@ -15,7 +15,8 @@
 			rows: [
 				{ href: '/learn/journal', title: 'Journal', sub: 'Every entry, newest first', end: `${data.journalCount}` },
 				{ href: '/learn/bank', title: 'Bank', sub: 'Written and waiting to go out', end: `${data.ready} ready`, hot: data.ready > 0 },
-				{ href: '/learn/bank#posted', title: 'Posted', sub: 'Everything you published', end: `${data.posted}` }
+				{ href: '/learn/bank#posted', title: 'Posted', sub: 'Everything you published', end: `${data.posted}` },
+				{ href: '/learn/review', title: 'Sunday review', sub: 'What each post brought', end: '' }
 			]
 		},
 		{

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import ResultForm from '$lib/components/ResultForm.svelte';
 	import Won from '$lib/components/Won.svelte';
+	import { broughtLine } from '$lib/learn/results';
 	import { NEXT_STEPS, POST_XP, SPOKEN } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
@@ -32,6 +34,7 @@
 		Back
 	</a>
 	<h1 style="margin-top: 16px">Bank <span class="soft">written and waiting to go out</span></h1>
+	<a class="row review-link" href="/learn/review"><div class="row-main"><p class="row-title">Sunday review</p><p class="row-sub">What each post brought</p></div><span class="row-end" class:is-hot={data.open > 0}>{data.open ? `${data.open} to log` : 'Open'}</span></a>
 	{#if data.due}
 		<a class="row due" href="/roadmap/{data.due.id}"><div class="row-main"><p class="row-title">{data.due.title}</p><p class="row-sub">From the Roadmap, ready to post today</p></div><span class="row-end is-hot">Open</span></a>
 	{/if}
@@ -79,8 +82,12 @@
 			{#each data.log as post (post.id)}
 				<li>
 					<details>
-						<summary><span class="guide-title">{post.title}</span><span class="small muted">{day(post.day)}</span></summary>
+						<summary>
+							<span class="guide-title">{post.title}</span>
+							<span class="small" class:muted={post.brought} class:is-hot={!post.brought}>{post.brought ? broughtLine(post.brought) : 'Log results'} · {day(post.day)}</span>
+						</summary>
 						<pre class="bank-text">{post.text}</pre>
+						<ResultForm {post} />
 					</details>
 				</li>
 			{/each}
@@ -112,5 +119,8 @@
 	.log summary::-webkit-details-marker { display: none; }
 	.log .bank-text { margin: 0 0 16px; max-height: none; }
 	.posted-btn { margin-top: 16px; }
+	.review-link { margin-top: 16px; border-top: 1px solid var(--line); }
+	.log details[open] { padding-bottom: 16px; }
+	.is-hot { color: var(--accent); font-weight: 600; }
 	.bank-actions .chip { text-decoration: none; border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; }
 </style>

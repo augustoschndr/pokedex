@@ -12,6 +12,7 @@ Canonical paths are versioned so a later MCP server can wrap them without a seco
 - `GET /api/v1/decisions/answers?since=<ISO-8601>`
 - `GET /api/v1/todos?since=<ISO-8601>`
 - `GET /api/v1/notes`
+- `GET /api/v1/posts?since=<YYYY-MM-DD>`
 - `PUT /api/v1/media/<name>`
 
 The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/todos`.
@@ -159,6 +160,16 @@ When Augusto edits a task in the app, later posts of the same id leave its text,
 ```
 
 Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
+
+## What posts brought
+
+`GET /api/v1/posts?since=2026-12-21` with `todos:read` lists everything posted from that day on (without `since`, the last 200), newest first. `brought` is `null` until Augusto logs it in the app, then `{ replies, convos, clients }` (`convos` is what the app calls chats: a real back and forth); it can change later, since clients come late. `source` is `piece:<id>` for a Roadmap piece, else the Learn quest id.
+
+```json
+{ "posts": [{ "id": 41, "source": "piece:x-thread-1", "title": "…", "text": "…", "day": "2026-12-22", "brought": { "replies": 6, "convos": 2, "clients": 0 }, "note": "…", "logged_on": "2026-12-27" }] }
+```
+
+The Sunday review (`/learn/review`) ends with a note to Claude that starts `Sunday review, next week:`. Answer it by reading the week's posts here, keeping the formats and topics that brought conversations and clients, and sending next week's pieces in the next ingest.
 
 ## Dates and lost days
 
