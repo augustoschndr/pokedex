@@ -4,10 +4,13 @@ import { getMeta, setMeta } from '$lib/server/db';
 import { dropHigherCounts, learnProgress, MAX_FOLLOWERS, saveFollowers } from '$lib/server/learn';
 import type { Actions, PageServerLoad } from './$types';
 
+/** The tiers were 6, 12 and 18. The keys stay, so a reward written before still shows. */
+const rewardKey = (at: number) => `reward_${(at / 9) * 6}`;
+
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
-	const { belt, bigGoal, followers, xp, trees, dragons, badges } = learnProgress(locals.user.id);
-	return { belt, bigGoal, followers, xp, posts: badges.find((b) => b.key === 'posts')?.have ?? 0, trees, dragons, badges, rewards: REWARD_TIERS.map((at) => ({ at, text: getMeta(locals.user!.id, `reward_${at}`) })) };
+	const { belt, followers, xp, trees, dragons, badges } = learnProgress(locals.user.id);
+	return { belt, followers, xp, posts: badges.find((b) => b.key === 'posts')?.have ?? 0, trees, dragons, badges, rewards: REWARD_TIERS.map((at) => ({ at, text: getMeta(locals.user!.id, rewardKey(at)) })) };
 };
 
 export const actions: Actions = {
@@ -30,7 +33,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const at = REWARD_TIERS.find((tier) => String(tier) === form.get('at'));
 		if (!at) return fail(400, { message: 'Unknown reward' });
-		setMeta(locals.user.id, `reward_${at}`, String(form.get('text') ?? '').trim().slice(0, 120), '');
+		setMeta(locals.user.id, rewardKey(at), String(form.get('text') ?? '').trim().slice(0, 120), '');
 		return { saved: at };
 	}
 };

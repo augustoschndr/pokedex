@@ -66,9 +66,9 @@ Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, 
 
 XP leads somewhere now. All of it is counted from what is already stored (`src/lib/learn/belt.ts`), so nothing can drift, and none of it is ever taken back.
 
-- **Belts**: the long loop (trees are days, dragons weeks). A belt needs XP *and* posts out, so study alone never earns one. One step is 9 posts and 540 XP (`STEP`); belt 1 is one step, belt 2 two more, and so on through black (28 steps) and the dans. The highest belt shown (`belt_seen`) is a floor, so changing the ladder never takes one back. Black and each dan also ask for the next of the big goals (`BIG_GOALS`: 9k, 27k, 90k, 297k, 999k followers over all accounts), typed in by hand on `/belt`, one count a day; the best one stands, unless "That was a slip" drops it. The coloured belts never ask for followers, because only the work is in your hands. A new belt gets one full-screen moment, once (`belt_seen`).
-- **Badges**: each belt after white teaches one martial art, worn as its badge (`BELTS[].art`).
-- **Trees**: one for each day with 27 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 6, 12 and 18 dragons Baltha writes a real reward for themselves.
+- **Belts**: the long loop (trees are days, dragons weeks). A belt needs XP *and* posts out, so study alone never earns one. One step is 9 posts and 540 XP (`STEP`); belt 1 is one step, belt 2 two more, and so on to black (28 steps). A new belt gets one full-screen moment, once (`belt_seen`), and the highest one shown is a floor, so changing the ladder never takes one back.
+- **Martial arts and badges**: nobody earns the same black belt twice, so each big goal is a new art climbed from white to black (`ARTS`: 9k, 18k, 45k, 99k, 198k, 450k, 999k followers over all accounts). Only the black belt asks for followers, because only the work is in your hands, and it wins the art's badge. The count is typed by hand on `/belt`, one a day; the best one stands, unless "That was a slip" drops it.
+- **Trees**: one for each day with 27 XP. **Dragons**: one for each week with the whole rhythm (3 posts, the Letter, 5 journal days). At 9, 18 and 27 dragons Baltha writes a real reward for themselves.
 - **Achievements**: nine, three levels each, like GitHub's. They count things done, never time in the app.
 
 ## The week's goal and checkpoints

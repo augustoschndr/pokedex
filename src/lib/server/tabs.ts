@@ -1,3 +1,4 @@
+import { ARTS } from '$lib/learn/belt';
 import { phaseOn } from '$lib/learn/course';
 import { coachNote } from './coach';
 import { nextCheckpoint } from './checkpoints';
@@ -35,7 +36,7 @@ export function tabsData(userId: string) {
 	const unread = unreadNotes(userId);
 	const pieces = listPieces(userId);
 	const roadmap = { posted: pieces.filter((p) => p.posted_day).length, total: pieces.length };
-	const { belt, bigGoal, trees, dragons } = progress;
+	const { belt, trees, dragons } = progress;
 	// Missions: the parts of the plan with a deadline or an open task, nearest deadline first.
 	const missions = (currentPlan(userId)?.phases ?? [])
 		.flatMap((p) => (p.milestones.length ? p.milestones.map((m) => ({ ...m, href: `/plan/${p.id}#plan-${m.id}` })) : [{ ...p, due: null, reached_on: null, href: `/plan/${p.id}` }]))
@@ -58,7 +59,6 @@ export function tabsData(userId: string) {
 			checkpoint: nextCheckpoint(userId),
 			days: progress.days,
 			belt,
-			bigGoal,
 			trees,
 			dragons,
 			unread,
@@ -73,7 +73,7 @@ export function tabsData(userId: string) {
 			...morePage(userId),
 			unread,
 			roadmap,
-			belt: belt.now.name,
+			belt: `${belt.now.name}, ${ARTS[belt.now.art].name}`,
 			journalCount: count('journal', userId),
 			ready: progress.ready,
 			posted: count('post_log', userId)

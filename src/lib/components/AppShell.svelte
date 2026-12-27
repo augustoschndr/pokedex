@@ -17,7 +17,7 @@
 		tabRoot,
 		type TabHref
 	} from '$lib/tabs';
-	import { beltAsk, BELTS } from '$lib/learn/belt';
+	import { ARTS, beltAsk, beltOf, BLACK } from '$lib/learn/belt';
 	import BeltArt from './BeltArt.svelte';
 	import TabBar from './TabBar.svelte';
 	import Won from './Won.svelte';
@@ -60,7 +60,11 @@
 	// A new belt is announced once, on the first tab you open after earning it.
 	let bowed = $state(0);
 	const belt = $derived(tabs.side.belt);
-	const art = $derived(BELTS[belt.now.rank]?.art);
+	const seen = $derived(Math.max(tabs.side.beltSeen, bowed));
+	/** Work saved up while waiting for followers can carry you past a black belt in one go. The black belt still gets the moment. */
+	const lastBlack = $derived(Math.floor(belt.now.rank / BLACK) * BLACK);
+	const won = $derived(lastBlack > seen ? beltOf(lastBlack) : belt.now);
+	const art = $derived(ARTS[won.art]);
 	async function bow() {
 		bowed = belt.now.rank;
 		await fetch('/api/v1/me/belt', { method: 'POST' }).catch(() => undefined);
@@ -393,9 +397,9 @@
 	</div>
 	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>
-{#if onTab && belt.now.rank > Math.max(tabs.side.beltSeen, bowed)}
-	<Won tag="New belt" sub={belt.now.dan > 1 || !art ? `${beltAsk(belt)} to ${belt.next.name}` : `${art.emoji} New badge: ${art.name}, ${art.from}. ${art.lesson}`} stay={0} onclose={bow}>
-		{#snippet seal()}<BeltArt color={belt.now.color} dan={belt.now.dan} width={240} />{/snippet}
-		{belt.now.name}
+{#if onTab && belt.now.rank > seen}
+	<Won tag={won.black ? 'New badge' : 'New belt'} sub={won.black ? `${art.emoji} ${art.name}, ${art.from}. ${art.lesson}` : beltAsk(belt)} stay={0} onclose={bow}>
+		{#snippet seal()}<BeltArt color={won.color} dan={won.black ? 1 : 0} width={240} />{/snippet}
+		{won.name}{#if !won.black}, {art.name}{/if}
 	</Won>
 {/if}

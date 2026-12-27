@@ -6,50 +6,60 @@ export const DAY_GOAL = 27;
 
 /**
  * One step of the ladder: 9 posts and the XP that comes with them. Belt 1 asks for one step, belt 2 for two more,
- * belt 3 for three more, so every belt is longer than the last by the same amount.
+ * belt 3 for three more, so every belt is longer than the last by the same amount. Each art climbs the same 28 steps.
  */
 export const STEP = { posts: 9, xp: 540 } as const;
 
-/** Each belt also teaches one martial art, worn as its badge. */
-export type Art = { name: string; from: string; emoji: string; lesson: string };
-
 /** Karate's order. A belt asks for XP and for posts that really went out, so studying alone never earns one. */
-export const BELTS: { name: string; color: string; art?: Art }[] = [
+export const BELTS = [
 	{ name: 'White', color: '#f4f1ea' },
-	{ name: 'Yellow', color: '#e9bd3a', art: { name: 'Oil wrestling', from: 'Turkey', emoji: '🤼', lesson: 'Nothing is easy to hold. Grip it again.' } },
-	{ name: 'Orange', color: '#dd7a2e', art: { name: 'Tahtib', from: 'Egypt', emoji: '🥁', lesson: 'It is done to music, with people watching.' } },
-	{ name: 'Green', color: '#3f8a5a', art: { name: 'Backhold', from: 'Scotland', emoji: '🫂', lesson: 'Let go first and you lose. Keep the rhythm.' } },
-	{ name: 'Blue', color: '#2443c9', art: { name: 'Vovinam', from: 'Vietnam', emoji: '🦵', lesson: 'Known for flying scissor takedowns. Take the leap.' } },
-	{ name: 'Purple', color: '#6b45a8', art: { name: 'Muay Thai', from: 'Thailand', emoji: '🥊', lesson: 'Eight ways to strike. Use every channel.' } },
-	{ name: 'Brown', color: '#7a4a2b', art: { name: 'Silat', from: 'Malaysia', emoji: '🐅', lesson: 'Work up close. Talk to people one by one.' } },
-	{ name: 'Black', color: '#1b1917', art: { name: 'Capoeira', from: 'Brazil', emoji: '🤸', lesson: 'Fight, dance and music at once. Your own style.' } }
-];
+	{ name: 'Yellow', color: '#e9bd3a' },
+	{ name: 'Orange', color: '#dd7a2e' },
+	{ name: 'Green', color: '#3f8a5a' },
+	{ name: 'Blue', color: '#2443c9' },
+	{ name: 'Purple', color: '#6b45a8' },
+	{ name: 'Brown', color: '#7a4a2b' },
+	{ name: 'Black', color: '#1b1917' }
+] as const;
 export const BLACK = BELTS.length - 1;
 
-/** The big goals, in followers over all accounts: multiples of 9, each about three times the last. Black asks for the first, each dan for the next. The coloured belts never ask: you can't control followers, only the work. */
-export const BIG_GOALS = [9_000, 27_000, 90_000, 297_000, 999_000];
+/**
+ * Nobody earns the same black belt twice, so each big goal is another martial art, climbed from white to black.
+ * `goal` is in followers over all accounts, a multiple of 9, about twice the one before. Only the black belt asks
+ * for it: you can't control followers, only the work. The black belt wins the art's badge.
+ */
+export const ARTS = [
+	{ name: 'Oil wrestling', from: 'Turkey', emoji: '🤼', goal: 9_000, lesson: 'Nothing is easy to hold. Grip it again.' },
+	{ name: 'Tahtib', from: 'Egypt', emoji: '🥁', goal: 18_000, lesson: 'It is done to music, with people watching.' },
+	{ name: 'Backhold', from: 'Scotland', emoji: '🫂', goal: 45_000, lesson: 'Let go first and you lose. Keep the rhythm.' },
+	{ name: 'Vovinam', from: 'Vietnam', emoji: '🦵', goal: 99_000, lesson: 'Known for flying scissor takedowns. Take the leap.' },
+	{ name: 'Muay Thai', from: 'Thailand', emoji: '🥊', goal: 198_000, lesson: 'Eight ways to strike. Use every channel.' },
+	{ name: 'Silat', from: 'Malaysia', emoji: '🐅', goal: 450_000, lesson: 'Work up close. Talk to people one by one.' },
+	{ name: 'Capoeira', from: 'Brazil', emoji: '🤸', goal: 999_000, lesson: 'Fight, dance and music at once. Your own style.' }
+] as const;
 
-export type Belt = { rank: number; name: string; xp: number; posts: number; followers: number; color: string; /** Gold bars on the black belt. */ dan: number };
+export type Belt = { rank: number; name: string; /** Place in ARTS. */ art: number; black: boolean; xp: number; posts: number; followers: number; color: string };
 
-const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
-
-/** After black the ladder goes on the same way: each dan is a step longer and asks for the next big goal. */
+/** Rank 0 is white in the first art, 7 its black belt, 8 yellow in the second art, and so on. */
 export function beltOf(rank: number): Belt {
-	const base = BELTS[Math.min(rank, BLACK)];
-	const over = Math.max(0, rank - BLACK);
-	const steps = (rank * (rank + 1)) / 2;
+	const climb = Math.max(0, Math.ceil(rank / BLACK) - 1);
+	const step = rank - climb * BLACK;
+	const steps = (climb * BLACK * (BLACK + 1) + step * (step + 1)) / 2;
+	// shortcut: after the last art the ladder repeats it, add an art before anyone gets near 999,000 followers.
+	const art = Math.min(climb, ARTS.length - 1);
 	return {
 		rank,
-		name: over ? `Black belt, ${nth(over + 1)} dan` : `${base.name} belt`,
+		name: `${BELTS[step].name} belt`,
+		art,
+		black: step === BLACK,
 		xp: steps * STEP.xp,
 		posts: steps * STEP.posts,
-		followers: rank < BLACK ? 0 : BIG_GOALS[Math.min(over, BIG_GOALS.length - 1)],
-		color: base.color,
-		dan: rank < BLACK ? 0 : over + 1
+		followers: step === BLACK ? ARTS[art].goal : 0,
+		color: BELTS[step].color
 	};
 }
 
-export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; followersLeft: number; xpPart: number; postsPart: number };
+export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; followersLeft: number; xpPart: number; postsPart: number; /** The best follower count. */ have: number };
 
 /** `kept` is the highest belt already shown, so a change to the ladder never takes one back. */
 export function beltFor(xp: number, posts: number, followers = 0, kept = 0): BeltView {
@@ -66,16 +76,9 @@ export function beltFor(xp: number, posts: number, followers = 0, kept = 0): Bel
 		postsLeft: Math.max(0, next.posts - posts),
 		followersLeft: Math.max(0, next.followers - followers),
 		xpPart: part(xp, now.xp, next.xp),
-		postsPart: part(posts, now.posts, next.posts)
+		postsPart: part(posts, now.posts, next.posts),
+		have: followers
 	};
-}
-
-export type BigGoalView = { have: number; goal: number; part: number; belt: string };
-
-/** The mountain behind the belts: the first big goal not reached yet. Null once all are. */
-export function bigGoalFor(followers: number): BigGoalView | null {
-	const i = BIG_GOALS.findIndex((goal) => followers < goal);
-	return i < 0 ? null : { have: followers, goal: BIG_GOALS[i], part: followers / BIG_GOALS[i], belt: beltOf(BLACK + i).name };
 }
 
 /** One count per day, so typing again the same day fixes a slip. The best day counts: a belt is never taken back. */
@@ -83,10 +86,11 @@ export function bestCount(days: Record<string, number>): number {
 	return Math.max(0, ...Object.values(days));
 }
 
-/** "210 XP and 2 posts" */
-export function beltAsk(b: { xpLeft: number; postsLeft: number; followersLeft: number }): string {
+/** "210 XP and 2 posts to Yellow belt" */
+export function beltAsk(b: BeltView): string {
 	const asks = [b.xpLeft ? `${b.xpLeft.toLocaleString('en')} XP` : '', b.postsLeft ? `${b.postsLeft} ${b.postsLeft === 1 ? 'post' : 'posts'}` : '', b.followersLeft ? `${b.followersLeft.toLocaleString('en')} ${b.followersLeft === 1 ? 'follower' : 'followers'}` : ''].filter(Boolean);
-	return asks.length > 2 ? `${asks[0]}, ${asks[1]} and ${asks[2]}` : asks.join(' and ');
+	const list = asks.length > 2 ? `${asks[0]}, ${asks[1]} and ${asks[2]}` : asks.join(' and ');
+	return `${list} to ${b.next.name}${b.next.art !== b.now.art ? ` in ${ARTS[b.next.art].name}` : ''}`;
 }
 
 /** Days that reached the goal. */
@@ -116,8 +120,8 @@ export function longestStreak(days: string[]): number {
 	return best;
 }
 
-/** Dragons that open a real-life reward, the three tiers of the old routine page. */
-export const REWARD_TIERS = [6, 12, 18] as const;
+/** Dragons that open a real-life reward. */
+export const REWARD_TIERS = [9, 18, 27] as const;
 
 export type Totals = { posts: number; letters: number; journal: number; crumbs: number; tasks: number; decisions: number; quests: number; best: number; checkpoints: number };
 

@@ -1,17 +1,18 @@
 <script lang="ts">
-	import { beltAsk, type BeltView, type BigGoalView } from '$lib/learn/belt';
+	import { ARTS, beltAsk, type BeltView } from '$lib/learn/belt';
 	import BeltArt from './BeltArt.svelte';
 
-	let { belt, bigGoal, trees, dragons }: { belt: BeltView; bigGoal: BigGoalView | null; trees: number; dragons: number } = $props();
+	let { belt, trees, dragons }: { belt: BeltView; trees: number; dragons: number } = $props();
+	const art = $derived(ARTS[belt.next.art]);
 </script>
 
 <a class="belt-strip" href="/belt">
-	<BeltArt color={belt.now.color} dan={belt.now.dan} width={64} />
+	<BeltArt color={belt.now.color} dan={belt.now.black ? 1 : 0} width={64} />
 	<span class="belt-main">
-		<b>{belt.now.name}</b>
-		<span class="belt-ask">{beltAsk(belt)} to {belt.next.name}</span>
+		<b>{belt.now.name}, {ARTS[belt.now.art].name}</b>
+		<span class="belt-ask">{beltAsk(belt)}</span>
 		<span class="belt-bars" aria-hidden="true"><i><b style:width="{belt.xpPart * 100}%"></b></i><i><b style:width="{belt.postsPart * 100}%"></b></i></span>
-		{#if bigGoal}<span class="belt-ask big">Big goal: {bigGoal.have ? `${bigGoal.have.toLocaleString('en')} of ` : ''}{bigGoal.goal.toLocaleString('en')} followers</span>{/if}
+		<span class="belt-ask big">{art.name} black belt at {art.goal.toLocaleString('en')} followers{belt.have ? `, you have ${belt.have.toLocaleString('en')}` : ''}</span>
 	</span>
 	<span class="belt-won"><span aria-hidden="true">🌳</span> {trees}<span class="visually-hidden"> trees</span><br /><span aria-hidden="true">🐉</span> {dragons}<span class="visually-hidden"> dragons</span></span>
 </a>

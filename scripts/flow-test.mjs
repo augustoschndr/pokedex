@@ -806,7 +806,7 @@ try {
 	check(heard.text === 'The list changed' && heard.about.title === 'Agreed task' && heard.read === false, 'Claude reads the note with its task');
 	check((await api('/api/v1/notes', { bearer: token })).json.notes.at(-1).read === true, 'a fetched note is marked read');
 	check((await api('/api/v1/notes', { method: 'DELETE', cookie, body: { id: heard.id } })).status === 409, 'a read note cannot be taken back');
-	check((await form('/belt?/reward', { at: '6', text: 'A good dinner' })).type === 'success', 'reward saved');
+	check((await form('/belt?/reward', { at: '9', text: 'A good dinner' })).type === 'success', 'reward saved');
 	check((await form('/belt?/followers', { count: '1.240' })).type === 'success', 'followers saved');
 	check((await form('/belt?/followers', { count: 'many' })).type === 'failure', 'followers need a number');
 	check((await form('/belt?/followers', { count: '9.0000' })).type === 'failure', 'followers refuse a half-written number');

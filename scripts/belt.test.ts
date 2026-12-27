@@ -1,24 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { badgesFor, beltAsk, beltFor, beltOf, BELTS, bestCount, BIG_GOALS, bigGoalFor, DAY_GOAL, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
+import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, DAY_GOAL, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
 import { WEEK_GOAL } from '../src/lib/learn/course.ts';
 
 test('a belt needs the XP and the posts, and each one is a step longer', () => {
-	assert.equal(beltFor(0, 0).now.name, 'White belt');
 	assert.equal(beltFor(5000, 8).now.name, 'White belt');
-	assert.equal(beltAsk(beltFor(5000, 8)), '1 post');
-	assert.equal(beltAsk(beltFor(90, 1)), '450 XP and 8 posts');
+	assert.equal(beltAsk(beltFor(5000, 8)), '1 post to Yellow belt');
+	assert.equal(beltAsk(beltFor(90, 1)), '450 XP and 8 posts to Yellow belt');
 	assert.equal(beltFor(540, 9).now.name, 'Yellow belt');
 	assert.deepEqual([beltFor(1080, 9).xpPart, beltFor(1080, 9).postsPart], [0.5, 0]);
-	assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((rank) => beltOf(rank).posts), [9, 27, 54, 90, 135, 189, 252, 324]);
-	assert.equal(beltFor(15120, 252, 9000).now.dan, 1);
-	assert.equal(beltFor(19440, 324, 27000).now.name, 'Black belt, 2nd dan');
-	assert.equal(beltOf(17).name, 'Black belt, 11th dan');
+	assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((rank) => beltOf(rank).posts), [9, 27, 54, 90, 135, 189, 252]);
 });
 
-test('every goal is a multiple of 9 and every belt after white has its own badge', () => {
-	for (const goal of [DAY_GOAL, WEEK_GOAL, ...BIG_GOALS, ...BELTS.flatMap((_, i) => [beltOf(i).xp, beltOf(i).posts])]) assert.equal(goal % 9, 0, String(goal));
-	assert.equal(new Set(BELTS.map((b) => b.art?.name)).size, BELTS.length);
+test('every goal is a multiple of 9', () => {
+	for (const goal of [DAY_GOAL, WEEK_GOAL, ...ARTS.map((a) => a.goal), ...Array.from({ length: 49 }, (_, i) => [beltOf(i).xp, beltOf(i).posts]).flat()]) assert.equal(goal % 9, 0, String(goal));
 });
 
 test('a belt already shown is never taken back', () => {
@@ -26,13 +21,15 @@ test('a belt already shown is never taken back', () => {
 	assert.deepEqual([kept.now.name, kept.next.name, kept.xpPart], ['Yellow belt', 'Orange belt', 0]);
 });
 
-test('black and the dans also ask for the big goals, the coloured belts never do', () => {
-	assert.equal(beltFor(11340, 189).now.name, 'Brown belt');
-	assert.equal(beltFor(15120, 252, 8999).now.name, 'Brown belt');
-	assert.equal(beltAsk(beltFor(15120, 252, 1240)), '7,760 followers');
-	assert.equal(beltAsk(beltFor(14120, 251, 0)), '1,000 XP, 1 post and 9,000 followers');
+test('only black asks for followers, and then a new art starts', () => {
 	assert.equal(beltFor(0, 0, 50000).now.name, 'White belt');
-	assert.deepEqual([bigGoalFor(0)?.goal, bigGoalFor(9000)?.goal, bigGoalFor(9000)?.belt, bigGoalFor(999_000)], [9000, 27000, 'Black belt, 2nd dan', null]);
+	assert.equal(beltFor(15120, 252, 8999).now.name, 'Brown belt');
+	assert.equal(beltAsk(beltFor(15120, 252, 1240)), '7,760 followers to Black belt');
+	assert.equal(beltAsk(beltFor(14120, 251, 0)), '1,000 XP, 1 post and 9,000 followers to Black belt');
+	const black = beltFor(15120, 252, 9000);
+	assert.deepEqual([black.now.black, black.now.art, black.next.art, beltAsk(black)], [true, 0, 1, '540 XP and 9 posts to Yellow belt in Tahtib']);
+	assert.deepEqual([beltOf(8).name, beltOf(8).posts, beltOf(14).posts, beltOf(14).followers], ['Yellow belt', 261, 504, 18000]);
+	assert.deepEqual([beltOf(49).art, beltOf(49).followers], [6, 999000]);
 	assert.deepEqual([bestCount({}), bestCount({ '2027-01-01': 1300, '2027-01-08': 1240 })], [0, 1300]);
 });
 

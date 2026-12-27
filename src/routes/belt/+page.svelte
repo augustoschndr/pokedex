@@ -3,7 +3,7 @@
 	import BeltArt from '$lib/components/BeltArt.svelte';
 	import { formatShort } from '$lib/calendar';
 	import { keepForm } from '$lib/keep-form';
-	import { beltAsk, beltOf, BELTS, BIG_GOALS, BLACK, DAY_GOAL } from '$lib/learn/belt';
+	import { ARTS, beltAsk, beltOf, BELTS, BLACK, DAY_GOAL } from '$lib/learn/belt';
 	import { WEEKLY_JOURNAL, WEEKLY_POSTS } from '$lib/learn/course';
 
 	let { data } = $props();
@@ -12,6 +12,9 @@
 	let failed = $state<number | null>(null);
 	let countSaved = $state(false);
 	let countFailed = $state('');
+	/** The art being climbed now. After a black belt that is the next one. */
+	const climb = $derived(belt.next.art);
+	const won = (i: number) => i < belt.now.art || (i === belt.now.art && belt.now.black);
 	const best = $derived(data.followers?.best ?? 0);
 	const bars = $derived([
 		{ label: 'XP', have: data.xp, want: belt.next.xp, part: belt.xpPart },
@@ -28,12 +31,12 @@
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 		Library
 	</a>
-	<h1 style="margin-top: 16px">{belt.now.name} <span class="soft">{beltAsk(belt)} to {belt.next.name}</span></h1>
+	<h1 style="margin-top: 16px">{belt.now.name}, {ARTS[belt.now.art].name} <span class="soft">{beltAsk(belt)}</span></h1>
 
 	<div class="dash">
 		<div class="belt-lead">
 			<div class="hero-card belt-card">
-				<BeltArt color={belt.now.color} dan={belt.now.dan} width={280} />
+				<BeltArt color={belt.now.color} dan={belt.now.black ? 1 : 0} width={280} />
 				{#each bars as { label, have, want, part } (label)}
 					<div class="ask">
 						<p><span>{label}</span><b>{n(Math.min(have, want))} / {n(want)}</b></p>
@@ -43,15 +46,15 @@
 			</div>
 
 			<section class="section">
-				<h2>The big goals</h2>
-				<p class="meta" style="margin-top: 8px">Work earns the coloured belts. Black and every dan after it also ask for people who follow you, all your accounts together.</p>
+				<h2>Seven martial arts</h2>
+				<p class="meta" style="margin-top: 8px">Trees are for days, dragons for weeks, belts for months, and an art is the whole climb. You can't earn the same black belt twice, so each big goal is a new art, from white to black. The black belt wins its badge.</p>
 				<ol class="goals">
-					{#each BIG_GOALS as goal, i (goal)}
-						{@const now = data.bigGoal?.goal === goal}
-						<li class:is-now={now} class:is-ahead={!now && (data.bigGoal?.goal ?? Infinity) < goal}>
-							<p><b>{n(goal)}</b><span>{beltOf(BLACK + i).name.replace('Black belt, ', '')}{now && data.followers ? ` · ${n(goal - data.bigGoal!.have)} to go` : ''}</span></p>
-							{#if now && data.bigGoal}<span class="goal-bar" aria-hidden="true"><i style:width="{data.bigGoal.part * 100}%"></i></span>{/if}
-							{#if !now && (data.bigGoal?.goal ?? Infinity) > goal}<span class="visually-hidden">Reached</span>{/if}
+					{#each ARTS as art, i (art.name)}
+						{@const now = i === climb}
+						<li class:is-now={now} class:is-ahead={i > climb}>
+							<div><p><b>{art.name}</b><span>{art.from}</span></p><p><span>{n(art.goal)} followers{now && best ? `, ${n(Math.max(0, art.goal - best))} to go` : ''}</span></p>
+							{#if now}<span class="goal-bar" aria-hidden="true"><i style:width="{Math.min(1, best / art.goal) * 100}%"></i></span><p class="lesson">{art.lesson}</p>{/if}</div>
+							<span class="disc small-disc" class:is-won={won(i)} aria-hidden="true">{art.emoji}</span><span class="visually-hidden">{won(i) ? 'Badge won' : 'Badge not won yet'}</span>
 						</li>
 					{/each}
 				</ol>
@@ -68,23 +71,19 @@
 			</section>
 
 			<section class="section">
-				<h2>Belts and badges</h2>
-				<p class="meta" style="margin-top: 8px">Trees are for days, dragons for weeks, belts for months. Each belt is a longer climb than the last and teaches a different martial art, which is its badge.</p>
+				<h2>The way to black in {ARTS[climb].name}</h2>
 				<ol class="rows">
 					{#each BELTS as step, i (step.name)}
-						{@const need = beltOf(i)}
-						<li class="row" class:is-ahead={i > belt.now.rank} aria-current={i === belt.now.rank ? 'step' : undefined}>
+						{@const need = beltOf(climb * BLACK + i)}
+						{@const here = need.rank === belt.now.rank}
+						<li class="row" class:is-ahead={i > 0 && need.rank > belt.now.rank} aria-current={here ? 'step' : undefined}>
 							<BeltArt color={step.color} dan={i === BLACK ? 1 : 0} width={56} />
-							<div class="row-main">
-								<p class="row-title">{step.name}{#if i === belt.now.rank}<span class="here">You are here</span>{/if}</p>
-								<p class="row-sub">{i ? `${n(need.xp)} XP and ${need.posts} posts${need.followers ? `, and ${n(need.followers)} followers` : ''}` : 'Where everyone starts'}</p>
-								{#if step.art}<p class="lesson">{step.art.name}, {step.art.from}<span>{step.art.lesson}</span></p>{/if}
-							</div>
-							{#if step.art}<span class="disc small-disc" class:is-won={i <= belt.now.rank} style:--ring={step.color} aria-hidden="true">{step.art.emoji}</span><span class="visually-hidden">{i <= belt.now.rank ? 'Badge earned' : 'Badge not earned yet'}</span>{/if}
+							<div class="row-main"><p class="row-title">{step.name}</p><p class="row-sub">{i ? `${n(need.xp)} XP and ${need.posts} posts${need.followers ? `, and ${n(need.followers)} followers` : ''}` : 'Where every climb starts'}</p></div>
+							<span class="row-end" class:is-hot={here}>{here ? 'You are here' : i === 0 || need.rank < belt.now.rank ? 'Earned' : ''}</span>
 						</li>
 					{/each}
 				</ol>
-				<p class="meta" style="margin-top: 12px">After black come the dans, each a longer climb and the next big goal. A belt is never taken back for a quiet week.</p>
+				<p class="meta" style="margin-top: 12px">Each belt is a longer climb than the last. XP and posts count from your very first one. A belt is never taken back for a quiet week.</p>
 			</section>
 		</div>
 
@@ -101,10 +100,10 @@
 
 			<section class="section">
 				<h2>Dragons · {data.dragons}</h2>
-				<p class="meta" style="margin-top: 8px">One for every week with the whole rhythm: {WEEKLY_POSTS} posts, the Letter and {WEEKLY_JOURNAL} journal days. Every six open something real.</p>
+				<p class="meta" style="margin-top: 8px">One for every week with the whole rhythm: {WEEKLY_POSTS} posts, the Letter and {WEEKLY_JOURNAL} journal days. Every nine open something real.</p>
 				{#each data.rewards as reward, tier (reward.at)}
 					<div class="tier" class:is-open={data.dragons >= reward.at}>
-						<p class="six" role="img" aria-label="{Math.max(0, Math.min(6, data.dragons - tier * 6))} of 6 dragons">{#each Array(6) as _, i}<span class:is-empty={data.dragons <= tier * 6 + i}>🐉</span>{/each}</p>
+						<p class="nine" role="img" aria-label="{Math.max(0, Math.min(9, data.dragons - tier * 9))} of 9 dragons">{#each Array(9) as _, i}<span class:is-empty={data.dragons <= tier * 9 + i}>🐉</span>{/each}</p>
 						<form method="POST" action="?/reward" use:enhance={keepForm((end) => { saved = end === 'saved' ? reward.at : null; failed = end === 'saved' ? null : reward.at; })}>
 							<input type="hidden" name="at" value={reward.at} />
 							<input class="field" name="text" maxlength="120" autocomplete="off" enterkeyhint="done" aria-label="Reward at {reward.at} dragons" placeholder="At {reward.at}, I give myself…" value={reward.text} oninput={() => (saved = null)} />
@@ -143,16 +142,15 @@
 	.ask-bar i { display: block; height: 100%; border-radius: 99px; background: #a9c5f0; }
 	:global([data-theme="dark"]) .ask-bar i { background: #2443c9; }
 	.row.is-ahead .row-main { opacity: 0.7; }
-	.here { margin-left: 8px; font-size: 13px; color: var(--accent); }
-	.lesson { margin-top: 8px; font-size: 14px; line-height: 1.35; }
-	.lesson span { display: block; font-size: 13px; color: var(--muted); }
 	.goals { list-style: none; margin-top: 12px; }
-	.goals li { padding: 12px 0; border-bottom: 1px solid var(--line); }
-	.goals p { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-variant-numeric: tabular-nums; }
-	.goals b { font-weight: 500; }
+	.goals li { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+	.goals li > div { flex: 1; min-width: 0; }
+	.goals p { font-variant-numeric: tabular-nums; }
+	.goals b { margin-right: 8px; font-weight: 500; }
 	.goals p span { font-size: 14px; color: var(--muted); }
-	.goals .is-now b { font-size: 28px; line-height: 1.15; }
-	.goals .is-ahead { opacity: 0.7; }
+	.goals .is-now b { font-size: 28px; line-height: 1.15; letter-spacing: -0.03em; }
+	.goals .is-ahead > div { opacity: 0.7; }
+	.goals .lesson { margin-top: 8px; font-size: 14px; }
 	.goal-bar { display: block; height: 6px; margin-top: 12px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 	.goal-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 	.followers { margin-top: 20px; }
@@ -164,7 +162,7 @@
 	.grove { margin-top: 16px; font-size: 24px; line-height: 1.35; overflow-wrap: anywhere; }
 	.is-empty { filter: grayscale(1); opacity: 0.28; }
 	.tier { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-	.six { display: flex; gap: 8px; font-size: 26px; line-height: 1.2; }
+	.nine { display: flex; gap: clamp(2px, 1vw, 6px); font-size: 22px; line-height: 1.2; }
 	.tier form { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 	.tier .field { flex: 1; min-width: 0; min-height: 44px; padding: 8px 14px; background: var(--card); }
 	.tier .chip { flex: none; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }
@@ -174,7 +172,7 @@
 	.disc { position: relative; display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 50%; background: var(--fill); font-size: 30px; line-height: 1; }
 	.disc b { position: absolute; right: -10px; bottom: 0; padding: 2px 8px; border: 2px solid var(--bg); border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; }
 	.small-disc { flex: none; width: 48px; height: 48px; margin: 0; font-size: 22px; filter: grayscale(1); opacity: 0.45; }
-	.small-disc.is-won { box-shadow: inset 0 0 0 2px var(--ring); filter: none; opacity: 1; }
+	.small-disc.is-won { box-shadow: inset 0 0 0 2px var(--ink); filter: none; opacity: 1; }
 	.is-locked .disc { background: none; box-shadow: inset 0 0 0 1px var(--line); font-size: 30px; }
 	.is-locked .disc { filter: grayscale(1); opacity: 0.45; }
 	@media (min-width: 744px) and (max-width: 1023px) { .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
