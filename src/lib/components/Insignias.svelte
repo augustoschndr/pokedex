@@ -1,10 +1,14 @@
 <script lang="ts">
 	let { trees, dragons }: { trees: number; dragons: number } = $props();
-	let on = $state(false);
+	let ready = $state(false);
+	let lost = $state(false);
+	const on = $derived(ready && !lost);
 
 	/** The figures load when they are about to be seen. */
 	function figures(canvas: HTMLCanvasElement) {
 		let gone = false, stop: (() => void) | undefined;
+		canvas.addEventListener('webglcontextlost', () => (lost = true));
+		canvas.addEventListener('webglcontextrestored', () => (lost = false));
 		const near = new IntersectionObserver(async ([entry]) => {
 			if (!entry.isIntersecting) return;
 			near.disconnect();
@@ -14,7 +18,7 @@
 				const made = await mountFigures(canvas, ['tree', 'dragon']);
 				if (gone) return made.stop();
 				stop = made.stop;
-				on = true;
+				ready = true;
 			} catch {
 				// The pictures stay.
 			}

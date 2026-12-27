@@ -26,14 +26,15 @@ function stage(canvas: HTMLCanvasElement, draw: (dt: number, t: number) => void,
 		cam.aspect = w / h;
 		fit(cam, ratio, h);
 		cam.updateProjectionMatrix();
+		renderer.render(scene, cam); // a new size clears the canvas, so it is never left empty
 	};
 	const tick = (ms: number) => {
 		const gap = last ? ms - last : 16;
 		last = ms;
-		// A device that can't keep up gets fewer pixels, once, instead of dropped frames.
+		// A device that can't keep up gets fewer pixels, once, instead of dropped frames. Low Power Mode's 33 ms is not that.
 		if (frames < 60 && gap < 200) {
 			spent += gap;
-			if (++frames === 60 && spent / 60 > 24 && ratio > 1) { ratio = 1; size(); }
+			if (++frames === 60 && spent / 60 > 40 && ratio > 1) { ratio = 1; size(); }
 		}
 		draw(Math.min(0.05, gap / 1000), ms / 1000);
 		renderer.render(scene, cam);
@@ -63,17 +64,19 @@ function stage(canvas: HTMLCanvasElement, draw: (dt: number, t: number) => void,
 
 /** Drag to turn, tap to answer. The page still scrolls up and down: the canvas has touch-action: pan-y. */
 function hand(canvas: HTMLCanvasElement, pick: (x: number) => Held) {
-	let from: { x: number; y: number; it: Held } | null = null, moved = 0;
+	let from: { id: number; x: number; y: number; it: Held } | null = null, moved = 0;
 	const at = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
 	canvas.addEventListener('pointerdown', (e) => {
+		if (from || e.button) return;
 		const it = pick(at(e)[0]);
-		from = { x: e.clientX, y: e.clientY, it };
+		from = { id: e.pointerId, x: e.clientX, y: e.clientY, it };
 		moved = 0;
 		it.held = true;
 		canvas.setPointerCapture(e.pointerId);
 	});
 	canvas.addEventListener('pointermove', (e) => {
 		if (!from) { if (e.pointerType === 'mouse') { const [x, y] = at(e); pick(x).hover?.(x - 0.5, y - 0.5); } return; }
+		if (e.pointerId !== from.id) return;
 		const dx = e.clientX - from.x, dy = e.clientY - from.y;
 		from.x = e.clientX; from.y = e.clientY;
 		moved += Math.abs(dx) + Math.abs(dy);
@@ -81,7 +84,7 @@ function hand(canvas: HTMLCanvasElement, pick: (x: number) => Held) {
 		from.it.rx = THREE.MathUtils.clamp(from.it.rx + dy * 0.007, -0.6, 0.6);
 	});
 	const up = (e: PointerEvent) => {
-		if (!from) return;
+		if (from?.id !== e.pointerId) return;
 		from.it.held = false;
 		if (e.type === 'pointerup' && moved < 6) from.it.tap();
 		from = null;
@@ -234,6 +237,7 @@ export async function mountCard(canvas: HTMLCanvasElement, first: string) {
 			const set = await load(id);
 			if (now !== id) return;
 			set.forEach((t) => s.renderer.initTexture(t)); // on the GPU before the spin, so it never stutters
+			pose.rest = Math.round(pose.rest / TURN) * TURN; // a flipped card comes back to its front
 			turn = { t: 0, id, set, big, worn: false };
 		}
 	};

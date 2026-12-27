@@ -30,7 +30,7 @@
 	let hero = $state<HTMLElement>();
 	function look(art: number, step: number) {
 		picked = { art, step };
-		hero?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		hero?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 	}
 	const n = (value: number) => value.toLocaleString('en');
 </script>

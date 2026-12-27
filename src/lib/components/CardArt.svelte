@@ -9,41 +9,56 @@
 	let canvas: HTMLCanvasElement;
 	let scene = $state.raw<Awaited<ReturnType<typeof import('$lib/cards3d').mountCard>> | null>(null);
 	let settled = $state(false);
+	let lost = $state(false);
+	const on = $derived(scene && !lost);
 	const still = $derived(from && !settled ? from : id);
 
 	onMount(() => {
-		let gone = false, wait: ReturnType<typeof setTimeout>;
+		let gone = false, asked = 0;
+		// iOS can take the drawing away from an app in the background. The still card fills in until it is back.
+		canvas.addEventListener('webglcontextlost', () => (lost = true));
+		canvas.addEventListener('webglcontextrestored', () => (lost = false));
+		// The card changes in front of you: once the splash is gone and the 3D is there, or after a short wait without it.
+		const turn = setInterval(() => {
+			if (!from) return clearInterval(turn);
+			if (document.getElementById('boot')) return;
+			asked += 100;
+			if (asked < (scene ? 700 : 2500)) return;
+			settled = true;
+			clearInterval(turn);
+		}, 100);
 		// After the first paint, so the page is never held up.
-		wait = setTimeout(async () => {
+		const wait = setTimeout(async () => {
 			try {
 				const { mountCard } = await import('$lib/cards3d');
 				if (gone) return;
 				const made = await mountCard(canvas, still);
 				if (gone) return made.stop();
 				scene = made;
-				if (from) wait = setTimeout(() => (settled = true), 700);
 			} catch {
-				settled = true;
+				// The still card stays.
 			}
 		}, 60);
 		return () => {
 			gone = true;
 			clearTimeout(wait);
+			clearInterval(turn);
 			scene?.stop();
 		};
 	});
 
 	$effect(() => {
-		scene?.show(still, !!from).catch(() => undefined);
+		// A picture that doesn't load gives way to the still card, which shows the right one.
+		scene?.show(still, !!from).catch(() => { scene?.stop(); scene = null; });
 	});
 </script>
 
 <div class="spot" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
-	<div class="still" class:is-over={scene}>
+	<div class="still" class:is-over={on}>
 		<div class="window"><img src="/cards/{still}-bg.webp" alt="" /><img src="/cards/{still}-char.webp" alt="" /></div>
 		<img class="print" src="/cards/{still}-frame.webp" alt="" />
 	</div>
-	<canvas bind:this={canvas} class:is-on={scene} class:is-held={hold}></canvas>
+	<canvas bind:this={canvas} class:is-on={on} class:is-held={hold}></canvas>
 </div>
 
 <style>
