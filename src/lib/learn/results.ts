@@ -16,9 +16,11 @@ export const score = (b: Brought) => b.clients * 1e6 + b.convos * 1e3 + b.replie
 export function weekReview<T extends { brought: Brought | null }>(posts: T[]) {
 	const logged = posts.filter((p): p is T & { brought: Brought } => p.brought !== null);
 	const ranked = [...logged].sort((a, b) => score(b.brought) - score(a.brought));
-	const top = ranked.filter((p) => score(p.brought) > 0).slice(0, 3);
-	// Bottom only once there is more than a top to compare with, and never a post already in the top.
-	const bottom = ranked.length > 3 ? ranked.slice(Math.max(top.length, ranked.length - 3)).reverse() : [];
+	// Only chats and clients count as working: replies alone pay nothing, so they don't make the top.
+	const worked = (b: Brought) => b.convos > 0 || b.clients > 0;
+	const top = ranked.filter((p) => worked(p.brought)).slice(0, 3);
+	// Bottom only once there is more than a top to compare with, and only posts that brought no chat or client.
+	const bottom = ranked.length > 3 ? ranked.filter((p) => !worked(p.brought)).slice(-3).reverse() : [];
 	const totals = logged.reduce((sum, p) => ({ replies: sum.replies + p.brought.replies, convos: sum.convos + p.brought.convos, clients: sum.clients + p.brought.clients }), { replies: 0, convos: 0, clients: 0 });
 	return { top, bottom, open: posts.filter((p) => p.brought === null), totals, logged: logged.length };
 }

@@ -402,6 +402,8 @@ export function db(): Database.Database {
 		for (const column of ['replies', 'convos', 'clients']) ensureColumn(database, 'post_log', column, `${column} INTEGER`);
 		ensureColumn(database, 'post_log', 'result_note', 'result_note TEXT');
 		ensureColumn(database, 'post_log', 'result_day', 'result_day TEXT');
+		// XP paid for results, as [{ day, xp }]: a client logged weeks later pays on the day you logged it.
+		ensureColumn(database, 'post_log', 'result_xp_json', 'result_xp_json TEXT');
 	}
 	return database;
 }

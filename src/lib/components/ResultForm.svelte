@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { LIMITS, LOG_XP, resultXp, type Brought } from '$lib/learn/results';
+	import Won from '$lib/components/Won.svelte';
+	import { CLIENT_XP, LIMITS, LOG_XP, resultXp, type Brought } from '$lib/learn/results';
 
-	let { post, onsaved }: { post: { id: number; brought: Brought | null; result_note: string | null }; onsaved?: (brought: Brought, first: boolean) => void } = $props();
+	let { post }: { post: { id: number; brought: Brought | null; result_note: string | null } } = $props();
 
 	const FIELDS: { key: keyof Brought; label: string; hint: string }[] = [
 		{ key: 'replies', label: 'Replies', hint: 'Comments and DMs' },
@@ -16,6 +17,11 @@
 	let values = $state<Brought>(start.brought ? { ...start.brought } : { replies: 0, convos: 0, clients: 0 });
 	let saved = $state(false);
 	let busy = $state(false);
+	let problem = $state<string | null>(null);
+	// A client from a post is the win this whole game is for, so a new one gets the full-screen moment, even weeks later.
+	let won = $state<number | null>(null);
+	// The reload can move this post to another list and unmount the form, so it waits until the moment is closed.
+	let reload: (() => Promise<void>) | null = null;
 
 	const first = $derived(!post.brought);
 	const xp = $derived(resultXp(values));
@@ -31,14 +37,15 @@
 	action="?/result"
 	use:enhance={() => {
 		busy = true;
-		const sent = { ...values };
+		const newClients = values.clients - (post.brought?.clients ?? 0);
 		return async ({ result, update }) => {
 			busy = false;
-			if (result.type === 'success') {
-				saved = true;
-				onsaved?.(sent, first);
-			}
-			await update({ reset: false });
+			problem = result.type === 'failure' ? String(result.data?.message ?? 'Could not save') : null;
+			if (result.type === 'success') saved = true;
+			if (result.type === 'success' && newClients > 0) {
+				won = newClients;
+				reload = () => update({ reset: false });
+			} else if (result.type !== 'failure') await update({ reset: false });
 		};
 	}}
 >
@@ -70,10 +77,12 @@
 	<div class="save-row">
 		<button class="chip save" disabled={busy}>{first ? 'Log it' : 'Update'}</button>
 		<span class="small muted" aria-live="polite">
-			{#if saved}Saved{:else if first}+{xp} XP · an honest zero still pays {LOG_XP}{:else}Clients often come later. Update any time.{/if}
+			{#if problem}<span class="problem">{problem}</span>{:else if saved}Saved{:else if first}+{xp} XP · an honest zero still pays {LOG_XP}{:else}Clients often come later. Update any time.{/if}
 		</span>
 	</div>
 </form>
+
+{#if won}<Won tag="+{won * CLIENT_XP} XP" sub="A post brought {won === 1 ? 'a client' : `${won} clients`}" onclose={() => { won = null; reload?.(); reload = null; }}>Content that <em class="serif">pays</em></Won>{/if}
 
 <style>
 	.result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -93,4 +102,5 @@
 	.save-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
 	.save { border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; background: var(--ink); color: var(--bg); cursor: pointer; }
 	.save:disabled { opacity: 0.6; }
+	.problem { color: var(--accent); font-weight: 600; }
 </style>

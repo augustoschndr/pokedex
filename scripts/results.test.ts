@@ -18,10 +18,13 @@ test('a client beats any number of conversations, and the bottom never repeats t
 	assert.deepEqual(r.totals, { replies: 50, convos: 10, clients: 1 });
 });
 
-test('zeros never make the top, and three or fewer logged posts show no bottom', () => {
+test('replies alone never make the top, a post that brought a client is never in the bottom', () => {
 	const r = weekReview([post(1, 0, 0, 0), post(2, 0, 0, 3)]);
-	assert.deepEqual(r.top.map((p) => p.id), [2]);
+	assert.deepEqual(r.top, []);
 	assert.deepEqual(r.bottom, []);
+	const all = weekReview([post(1, 1, 0, 0), post(2, 1, 0, 0), post(3, 1, 0, 0), post(4, 1, 0, 0)]);
+	assert.equal(all.top.length, 3);
+	assert.deepEqual(all.bottom, []);
 	assert.equal(broughtLine({ replies: 0, convos: 0, clients: 0 }), 'Nothing yet');
 	assert.equal(broughtLine({ replies: 3, convos: 2, clients: 1 }), '1 client · 2 chats');
 });

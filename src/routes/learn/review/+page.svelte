@@ -1,22 +1,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import ResultForm from '$lib/components/ResultForm.svelte';
-	import Won from '$lib/components/Won.svelte';
-	import { broughtLine, resultXp, type Brought } from '$lib/learn/results';
+	import { broughtLine } from '$lib/learn/results';
 
 	let { data, form } = $props();
-	let won = $state<{ clients: number; xp: number } | null>(null);
 
 	const day = (iso: string) =>
 		new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 	const short = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 	const range = $derived(`${short(data.from)} to ${short(data.to)}`);
 	const t = $derived(data.review.totals);
-
-	// A client from a post is the win this whole game is for, so it gets the full-screen moment.
-	function saved(brought: Brought, first: boolean) {
-		if (first && brought.clients > 0) won = { clients: brought.clients, xp: resultXp(brought) };
-	}
 </script>
 
 <svelte:head><title>Sunday review · Pokedex</title></svelte:head>
@@ -50,7 +43,7 @@
 					<article class="card">
 						<p class="guide-title">{post.title}</p>
 						<p class="small muted" style="margin-top: 2px">Posted {day(post.day)}</p>
-						<ResultForm {post} onsaved={saved} />
+						<ResultForm {post} />
 					</article>
 				{/each}
 			</div>
@@ -121,7 +114,7 @@
 					<li>
 						<details>
 							<summary><span class="guide-title">{post.title}</span><span class="small muted">{day(post.day)}</span></summary>
-							<ResultForm {post} onsaved={saved} />
+							<ResultForm {post} />
 						</details>
 					</li>
 				{/each}
@@ -130,7 +123,6 @@
 	{/if}
 </main>
 
-{#if won}<Won tag="+{won.xp} XP" sub="A post brought {won.clients === 1 ? 'a client' : `${won.clients} clients`}" onclose={() => (won = null)}>Content that <em class="serif">pays</em></Won>{/if}
 
 <style>
 	.lstats { margin-top: 24px; }

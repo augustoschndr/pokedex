@@ -16,7 +16,10 @@ function hourNow(now = nowMs()): number {
 function sundayReview(userId: string, today: string): CoachInput['review'] {
 	if (new Date(`${today}T12:00:00Z`).getUTCDay() !== 0) return null;
 	const { week } = reviewPosts(userId);
-	return week.length ? { posts: week.length, open: week.filter((p) => !p.brought).length } : null;
+	const open = week.filter((p) => !p.brought).length;
+	// Done for the week once every post is logged and next week went to Claude: Today goes back to the day's task.
+	const planned = db().prepare("SELECT 1 FROM note WHERE user_id = ? AND sender = 'you' AND text LIKE 'Sunday review, next week:%' AND epoch > ?").get(userId, nowMs() - 86_400_000);
+	return week.length && (open > 0 || !planned) ? { posts: week.length, open } : null;
 }
 
 export function coachInput(userId: string): CoachInput {

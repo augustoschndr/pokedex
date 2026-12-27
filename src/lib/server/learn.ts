@@ -60,9 +60,8 @@ export function learnProgress(userId: string): LearnProgress {
 	const answers = db()
 		.prepare("SELECT COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
 		.all(userId) as { answered_epoch: number }[];
-	const results = db()
-		.prepare('SELECT replies, convos, clients, result_day FROM post_log WHERE user_id = ? AND result_day IS NOT NULL')
-		.all(userId) as (Brought & { result_day: string })[];
+	const results = (db().prepare('SELECT result_xp_json FROM post_log WHERE user_id = ? AND result_xp_json IS NOT NULL').all(userId) as { result_xp_json: string }[])
+		.flatMap((r) => JSON.parse(r.result_xp_json) as { day: string; xp: number }[]);
 	const reached = checkpointXp(userId);
 	const now = today();
 	const monday = startOfWeek(now);
@@ -72,7 +71,7 @@ export function learnProgress(userId: string): LearnProgress {
 		...done,
 		...posts,
 		...reached,
-		...results.map((r) => ({ xp: resultXp(r), day: r.result_day })),
+		...results,
 		...tasks.map((t) => ({ xp: taskXp(t.area, t.xp), day: dayOf(t.status_epoch) })),
 		...answers.map((a) => ({ xp: DECISION_XP, day: dayOf(a.answered_epoch) })),
 		...journalDays.map((day) => ({ xp: JOURNAL_XP, day })),
@@ -185,18 +184,24 @@ export function reviewPosts(userId: string) {
 	return { week, older, today: now };
 }
 
-/** What a post brought. Editable later, as clients often come weeks after; the XP stays on the day you first logged it. */
+/** What a post brought. Editable later, as clients often come weeks after: only the difference is paid, on the day you log it. */
 export function logResult(userId: string, id: number, brought: Brought, note: string): boolean {
 	const valid = (Object.keys(LIMITS) as (keyof Brought)[]).every((k) => Number.isInteger(brought[k]) && brought[k] >= 0 && brought[k] <= LIMITS[k]);
 	if (!valid) return false;
-	return (
+	return db().transaction(() => {
+		const row = db().prepare('SELECT result_xp_json FROM post_log WHERE user_id = ? AND id = ?').get(userId, id) as { result_xp_json: string | null } | undefined;
+		if (!row) return false;
+		const paid = JSON.parse(row.result_xp_json ?? '[]') as { day: string; xp: number }[];
+		const delta = resultXp(brought) - paid.reduce((sum, p) => sum + p.xp, 0);
+		if (delta !== 0) paid.push({ day: today(), xp: delta });
 		db()
 			.prepare(
-				`UPDATE post_log SET replies = ?, convos = ?, clients = ?, result_note = ?, result_day = COALESCE(result_day, ?)
+				`UPDATE post_log SET replies = ?, convos = ?, clients = ?, result_note = ?, result_day = COALESCE(result_day, ?), result_xp_json = ?
 				 WHERE user_id = ? AND id = ?`
 			)
-			.run(brought.replies, brought.convos, brought.clients, note.trim().slice(0, MAX_TEXT) || null, today(), userId, id).changes > 0
-	);
+			.run(brought.replies, brought.convos, brought.clients, note.trim().slice(0, MAX_TEXT) || null, today(), JSON.stringify(paid), userId, id);
+		return true;
+	})();
 }
 
 /** The "What it brought" form, shared by the Bank and the Sunday review. */

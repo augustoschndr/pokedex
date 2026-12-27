@@ -121,14 +121,22 @@ async function learnShots(page) {
 	await page.getByText('+70 XP').waitFor();
 	await page.getByRole('button', { name: 'Log it' }).click();
 	await page.getByText('A post brought a client').waitFor();
-	await page.getByText('+70 XP').waitFor();
 	await page.waitForTimeout(700);
 	await shot(page, 'learn-review-won');
 	await page.getByRole('button', { name: 'Close' }).click();
 	await page.getByText('1 client · 1 chat').waitFor();
 	await shot(page, 'learn-review-logged');
+	await page.getByLabel('What to post next week').fill('More like the top post.');
+	await page.getByRole('button', { name: 'Send to Claude' }).click();
+	await page.getByText('Sent to Claude.').waitFor();
+	// A client that comes weeks later, updated from the Bank, still gets its moment.
 	await page.goto(origin + '/learn/bank', { waitUntil: 'networkidle' });
-	await page.getByText(/1 client · 1 chat · /).waitFor();
+	await page.getByText(/1 client · 1 chat · /).click();
+	await page.getByRole('button', { name: 'Add one to Clients' }).click();
+	await page.getByRole('button', { name: 'Update' }).click();
+	await page.getByText('A post brought a client').waitFor();
+	await page.getByRole('button', { name: 'Close' }).click();
+	await page.getByText(/2 clients · 1 chat · /).waitFor();
 	// A replay left halfway is not a piece: one saved draft must not put it back in the bank.
 	const half = await page.request.post(origin + '/learn/q-models?/draft', {
 		form: { slot: 'promise', text: 'half a thought' },
