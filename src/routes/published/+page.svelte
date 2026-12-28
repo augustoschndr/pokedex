@@ -110,7 +110,7 @@
 	/* Three columns on a phone leave room for two numbers: likes wait for the post itself. */
 	.grid :global(.stats) { gap: 2px 8px; font-size: 12px; }
 	@media (max-width: 743px) { .grid :global(.stats:has(.views) .likes) { display: none; } }
-	@media (max-width: 360px) { .words { margin: 8px; font-size: 12px; -webkit-line-clamp: 5; line-clamp: 5; } }
+	@media (max-width: 360px) { .words { margin: 8px; font-size: 12px; -webkit-line-clamp: 5; line-clamp: 5; } .is-words .words { -webkit-line-clamp: 4; line-clamp: 4; } }
 	@media (min-width: 744px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 10px; } .words { font-size: 14px; -webkit-line-clamp: 8; line-clamp: 8; } }
 	@media (min-width: 1100px) { .words { margin: 20px; font-size: 18px; } }
 </style>

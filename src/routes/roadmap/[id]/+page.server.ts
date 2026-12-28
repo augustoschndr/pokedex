@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { finishUpload, mediaFile, removeMedia } from '$lib/server/media';
 import { listNotes } from '$lib/server/notes';
-import { changeMedia, editPiece, getPiece, postPiece, unpostPiece } from '$lib/server/pieces';
+import { changeMedia, editPiece, getPiece, makeStills, postPiece, unpostPiece } from '$lib/server/pieces';
 import { isLocked, isSending, lastAccountFor, publishView, startPublish } from '$lib/server/publish';
 import { accounts, accountView } from '$lib/server/social';
 import { planPost } from '$lib/social';
@@ -37,7 +37,11 @@ export const actions: Actions = {
 		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
 		const form = await request.formData();
 		const name = finishUpload(String(form.get('upload')), String(form.get('ext')), Number(form.get('size')));
-		if (name && changeMedia(locals.user.id, params.id, name, true)) return { ok: true };
+		if (name && changeMedia(locals.user.id, params.id, name, true)) {
+			// The file is on the post already: without its small pictures the Roadmap shows the channel's letters.
+			await makeStills(name).catch((cause) => console.error('stills', cause instanceof Error ? cause.message : cause));
+			return { ok: true };
+		}
 		if (name) removeMedia(name);
 		return fail(400, { message: 'That file was not added. Try once more.' });
 	},
