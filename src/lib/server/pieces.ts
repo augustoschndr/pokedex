@@ -1,11 +1,11 @@
+import sharp from 'sharp';
 import { isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
 import { mediaIndex } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
-import { removeMedia } from './media';
 import { nowIso, nowMs } from './time';
-import { mediaFile } from './media';
+import { mediaFile, mediaType, removeMedia, saveMedia } from './media';
 
 /** One post of a thread, with the files that go on it. */
 export type PiecePost = { label?: string; text: string; media: string[] };
@@ -41,11 +41,22 @@ export function getPiece(userId: string, id: string): PieceView | null {
 	return row ? view(row) : null;
 }
 
+const stillName = (name: string, size: 'thumb' | 'cover') => `${size}-${name.replace(/\.[^.]+$/, '')}.webp`;
+
 /** A light picture of the piece, uploaded beside its first file: `thumb-<name>.webp` for lists, `cover-<name>.webp` for the big card. */
 export function stillOf(piece: PieceView, size: 'thumb' | 'cover'): string | null {
 	const first = piece.posts.flatMap((post) => post.media)[0];
-	const name = first && `${size}-${first.replace(/\.[^.]+$/, '')}.webp`;
+	const name = first && stillName(first, size);
 	return name && mediaFile(name) ? name : null;
+}
+
+/** The same two light pictures for one you added in the app. A video gets none, because nothing here can read a frame of it. */
+export async function makeStills(name: string): Promise<void> {
+	const file = mediaType(name)?.startsWith('image/') && mediaFile(name)?.file;
+	if (!file) return;
+	for (const [size, width, height] of [['thumb', 240, 200], ['cover', 1000, 563]] as const) {
+		saveMedia(stillName(name, size), await sharp(file).rotate().resize(width, height).webp({ quality: 80 }).toBuffer());
+	}
 }
 
 /** The day a piece shows under in the week: when it went out, today if it is the one to post, else its planned day. */
@@ -82,7 +93,7 @@ export function changeMedia(userId: string, id: string, name: string, add: boole
 	if (add ? piece.posts.flatMap((p) => p.media).length >= 10 : !piece.posts.some((p) => p.media.includes(name))) return false;
 	const posts = piece.posts.map((post, i) => ({ ...post, media: add ? (i === target ? [...post.media, name] : post.media) : post.media.filter((m) => m !== name) }));
 	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), nowMs(), nowIso(), userId, id);
-	if (!add) removeMedia(name);
+	if (!add) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
 	return true;
 }
 

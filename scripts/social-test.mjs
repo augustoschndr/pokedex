@@ -291,6 +291,12 @@ try {
 	const wrong = await attach('r1');
 	assert.equal((await act('/roadmap/r1?/detach', { name: wrong })).type, 'success');
 	assert.equal((await get(`/api/v1/media/${wrong}`)).status, 404, 'a file you take off is deleted');
+	const shot = crypto.randomUUID();
+	await fetch(`${origin}/api/v1/me/media/${shot}?offset=0`, { method: 'PUT', headers: { cookie, 'content-type': 'application/octet-stream' }, body: pic });
+	assert.equal((await act('/roadmap/r1?/attach', { upload: shot, ext: 'png', size: pic.length })).type, 'success');
+	assert.ok((await (await get('/roadmap')).text()).includes(`thumb-own-${shot}.webp`), 'a picture you add shows on the Roadmap');
+	await act('/roadmap/r1?/detach', { name: `own-${shot}.png` });
+	for (const size of ['thumb', 'cover']) assert.equal((await get(`/api/v1/media/${size}-own-${shot}.webp`)).status, 404, 'and its small pictures go with it');
 	await attach('r1');
 	await publish('r1', '9');
 	await settled('r1', 'sent');

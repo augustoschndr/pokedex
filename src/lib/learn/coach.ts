@@ -70,7 +70,7 @@ export function morningNote(input: CoachInput): CoachNote {
 		return {
 			lead: 'Post today',
 			title: input.due.title,
-			body: [`${input.due.where}. It is written, so copy it and send it.`, after, tail(input)].filter(Boolean).join(' '),
+			body: [`${input.due.where}. It is written and ready to go out.`, after, tail(input)].filter(Boolean).join(' '),
 			url: input.due.href,
 			cta: 'Open the post'
 		};
