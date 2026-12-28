@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
 	import { PLATFORM_NAME, type Platform } from '$lib/social';
 
 	let { data } = $props();
@@ -37,7 +38,7 @@
 	{#each PLATFORMS as platform (platform.id)}
 		{@const mine = data.accounts.filter((a) => a.platform === platform.id)}
 		<section class="section">
-			<h2>{PLATFORM_NAME[platform.id]}</h2>
+			<h2 class="mark"><PlatformIcon platform={platform.id} named />{PLATFORM_NAME[platform.id]}</h2>
 			<p class="meta does">{platform.does}</p>
 			{#if mine.length}
 				<div class="rows">
@@ -104,6 +105,7 @@
 </main>
 
 <style>
+	.mark { display: flex; align-items: center; gap: 8px; }
 	.does { margin: 8px 0 16px; }
 	.extra { margin-top: 12px; }
 	.rows { margin: 0 0 16px; }

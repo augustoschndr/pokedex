@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { formatShort } from '$lib/calendar';
+	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
 	import PostStats from '$lib/components/PostStats.svelte';
 	import { compact, PLATFORM_NAME } from '$lib/social';
 
 	let { data } = $props();
 	const m = $derived(data.month);
-	/** A handle alone when it is only on one platform, with the platform when it is on two. */
-	const label = (n: { platform: keyof typeof PLATFORM_NAME; handle: string }) => (data.names.filter((o) => o.handle === n.handle).length > 1 ? `${n.handle} on ${PLATFORM_NAME[n.platform]}` : n.handle);
 </script>
 
 <svelte:head><title>Posts · Pokedex</title></svelte:head>
@@ -26,7 +25,7 @@
 			<nav class="on" aria-label="Account">
 				<a class="chip" href="/published" aria-current={data.picked ? undefined : 'page'} data-sveltekit-noscroll data-sveltekit-replacestate>All</a>
 				{#each data.names as name (name.key)}
-					<a class="chip" href="/published?on={encodeURIComponent(name.key)}" aria-current={data.picked === name.key ? 'page' : undefined} data-sveltekit-noscroll data-sveltekit-replacestate>{label(name)}</a>
+					<a class="chip" href="/published?on={encodeURIComponent(name.key)}" aria-current={data.picked === name.key ? 'page' : undefined} data-sveltekit-noscroll data-sveltekit-replacestate><PlatformIcon platform={name.platform} />{name.handle}</a>
 				{/each}
 			</nav>
 		{/if}
@@ -63,6 +62,7 @@
 							<a href="/published/{post.platform}/{post.id}">
 								<span class="tile" class:is-words={!post.picture}>
 									{#if post.picture}<img src="/api/v1/media/{post.picture}" alt={post.text.slice(0, 120) || `Post of ${formatShort(post.day)}`} loading="lazy" decoding="async" />{:else}<span class="words">{post.text || `Post of ${formatShort(post.day)}`}</span>{/if}
+									{#if !data.picked && data.names.length > 1}<span class="from"><PlatformIcon platform={post.platform} size={14} /></span>{/if}
 									{#if post.picture && post.kind === 'video'}
 										<svg class="kind" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M6 4.2v9.6l7.6-4.8L6 4.2Z" fill="#fff" /></svg>
 									{:else if post.picture && post.kind === 'carousel'}
@@ -86,7 +86,7 @@
 <style>
 	.connect { margin-top: 16px; }
 	.on { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-	.on .chip { display: inline-flex; align-items: center; max-width: 100%; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+	.on .chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
 	.on .chip[aria-current] { background: var(--ink); color: var(--bg); }
 	.lstats { margin-top: 24px; }
 	.is-hot b { color: var(--accent); }
@@ -101,6 +101,10 @@
 	.tile { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: var(--fill); }
 	.tile img { width: 100%; height: 100%; object-fit: cover; }
 	.words { display: -webkit-box; margin: 12px 10px; overflow: hidden; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; }
+	.from { position: absolute; top: 6px; left: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(0 0 0 / 0.55); color: #fff; }
+	.is-words .from { position: static; margin: 8px 0 0 8px; width: auto; height: auto; justify-content: start; background: none; color: var(--muted); }
+	.is-words { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+	.is-words .words { margin-top: 8px; -webkit-line-clamp: 5; line-clamp: 5; }
 	.kind { position: absolute; top: 6px; right: 6px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5)); }
 	.times { position: absolute; left: 6px; bottom: 6px; padding: 3px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 	/* Three columns on a phone leave room for two numbers: likes wait for the post itself. */
