@@ -336,9 +336,13 @@ async function readPosts(account: Account, since: number): Promise<Remote[]> {
 /** Instagram gives views one post at a time. A post it has no views for, or an account that did not allow it, just stays without. */
 async function addInstagramViews(account: Account, posts: Remote[]): Promise<void> {
 	const headers = bearer(await freshToken(account));
+	// Views of older posts hardly move, so those are asked for only until there is a number.
+	const known = new Set(
+		db().prepare("SELECT remote_id FROM remote_post WHERE user_id = ? AND platform = 'instagram' AND account_id = ? AND views IS NOT NULL").pluck().all(account.user_id, account.account_id)
+	);
 	await Promise.all(
 		posts
-			.filter((p) => p.at > nowMs() - 35 * DAY)
+			.filter((p) => p.at > nowMs() - 35 * DAY || !known.has(p.id))
 			.map(async (post) => {
 				const body = await call(`${GRAPH}/${post.id}/insights?metric=views`, { headers }).catch(() => null);
 				const views = body?.data?.[0]?.values?.[0]?.value ?? body?.data?.[0]?.total_value?.value;

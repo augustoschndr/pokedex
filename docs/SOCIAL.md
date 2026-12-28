@@ -5,7 +5,7 @@ Pokedex talks to X, Instagram and YouTube directly. No other service sits in bet
 | | Posts from the Roadmap | Reads your posts and their numbers | Cost |
 | --- | --- | --- | --- |
 | X | text, pictures, video, threads | once a day, posts of the last 8 days (90 the first time) | US$0.015 a post, US$0.20 with a link in it, US$0.001 per post read ([prices](https://docs.x.com/x-api/getting-started/pricing), December 2026) |
-| Instagram | Reels, pictures, carousels | every 3 hours, last 50 posts (views for 35 days) | free |
+| Instagram | Reels, pictures, carousels | every 3 hours, last 50 posts (views are refreshed for 35 days, then kept) | free |
 | YouTube | no, by hand | every 3 hours, last 50 videos | free |
 
 YouTube uploads stay by hand because Google keeps every upload from an app it has not audited private.
