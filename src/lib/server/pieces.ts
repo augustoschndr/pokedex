@@ -39,6 +39,18 @@ export function getPiece(userId: string, id: string): PieceView | null {
 	return row ? view(row) : null;
 }
 
+/** A light picture of the piece, uploaded beside its first file: `thumb-<name>.webp` for lists, `cover-<name>.webp` for the big card. */
+export function stillOf(piece: PieceView, size: 'thumb' | 'cover'): string | null {
+	const first = piece.posts.flatMap((post) => post.media)[0];
+	const name = first && `${size}-${first.replace(/\.[^.]+$/, '')}.webp`;
+	return name && mediaFile(name) ? name : null;
+}
+
+/** The day a piece shows under in the week: when it went out, today if it is the one to post, else its planned day. */
+export function pieceDay(piece: PieceView, due: string | undefined, today: string): string | null {
+	return piece.posted_day ?? (piece.id === due ? today : piece.post_on);
+}
+
 /** The one piece to post now: the oldest whose day has come, and nothing more on a day you already posted one. */
 export function duePiece(userId: string): PieceView | null {
 	const today = isoDateInZone(nowMs(), timeZone());
@@ -79,16 +91,4 @@ export function unpostPiece(userId: string, id: string): boolean {
 		if (changed) db().prepare('DELETE FROM post_log WHERE user_id = ? AND lesson_id = ?').run(userId, `piece:${id}`);
 		return changed;
 	})();
-}
-
-/** A light picture of the piece, uploaded beside its first file: `thumb-<name>.webp` for lists, `cover-<name>.webp` for the big card. */
-export function stillOf(piece: PieceView, size: 'thumb' | 'cover'): string | null {
-	const first = piece.posts.flatMap((post) => post.media)[0];
-	const name = first && `${size}-${first.replace(/\.[^.]+$/, '')}.webp`;
-	return name && mediaFile(name) ? name : null;
-}
-
-/** The day a piece shows under in the week: when it went out, today if it is the one to post, else its planned day. */
-export function pieceDay(piece: PieceView, due: string | undefined, today: string): string | null {
-	return piece.posted_day ?? (piece.id === due ? today : piece.post_on);
 }
