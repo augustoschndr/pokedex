@@ -17,8 +17,8 @@
 		tabRoot,
 		type TabHref
 	} from '$lib/tabs';
-	import { beltAsk } from '$lib/learn/belt';
-	import BeltArt from './BeltArt.svelte';
+	import { ARTS, beltAsk, beltOf, BLACK, cardId } from '$lib/learn/belt';
+	import CardArt from './CardArt.svelte';
 	import TabBar from './TabBar.svelte';
 	import Won from './Won.svelte';
 
@@ -60,6 +60,11 @@
 	// A new belt is announced once, on the first tab you open after earning it.
 	let bowed = $state(0);
 	const belt = $derived(tabs.side.belt);
+	const seen = $derived(Math.max(tabs.side.beltSeen, bowed));
+	/** Work saved up while waiting for followers can carry you past a black belt in one go. The black belt still gets the moment. */
+	const lastBlack = $derived(Math.floor(belt.now.rank / BLACK) * BLACK);
+	const won = $derived(lastBlack > seen ? beltOf(lastBlack) : belt.now);
+	const art = $derived(ARTS[won.art]);
 	async function bow() {
 		bowed = belt.now.rank;
 		await fetch('/api/v1/me/belt', { method: 'POST' }).catch(() => undefined);
@@ -392,9 +397,13 @@
 	</div>
 	<TabBar path={barPath} pending={pending} side={tabs.side} />
 </div>
-{#if onTab && belt.now.rank > Math.max(tabs.side.beltSeen, bowed)}
-	<Won tag="New belt" sub="{beltAsk(belt)} to {belt.next.name}" stay={0} onclose={bow}>
-		{#snippet seal()}<BeltArt color={belt.now.color} dan={belt.now.dan} width={240} />{/snippet}
-		{belt.now.name}
+{#if onTab && belt.now.rank > seen}
+	<Won tag={won.black ? 'New card' : 'New belt'} sub={won.black ? `${art.name}, ${art.from}. ${art.lesson}` : beltAsk(belt)} stay={0} onclose={bow}>
+		{#snippet seal()}<div class="won-badge"><CardArt id={cardId(won)} from={cardId(beltOf(won.rank - 1))} /></div>{/snippet}
+		{won.name}{#if !won.black}, {art.name}{/if}
 	</Won>
 {/if}
+
+<style>
+	.won-badge { width: min(100vw, 460px); height: min(62vh, 520px); margin: -10px -24px; }
+</style>

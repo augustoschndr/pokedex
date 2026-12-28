@@ -27,9 +27,8 @@
 	--serif: "Instrument Serif", Georgia, serif;
 	--study: #2b2722;
 	--study-edge: #0f0d0b;
-	--tab-h: 54px;
+	--tab-h: 62px;
 	--tab-gap: 10px;
-	--tab-inset: 20px;
 	/* With the default status bar these are 0 on an SE. A notch still reports the home indicator. */
 	--sat: env(safe-area-inset-top, 0px);
 	--sab: env(safe-area-inset-bottom, 0px);
@@ -158,6 +157,8 @@ html:has(.app-shell) body {
 	flex: none;
 	background: var(--bg);
 }
+/* A full-screen moment inside a detail page covers the menu bar too. */
+.pane.detail:has(.won) { z-index: 41; }
 
 .step, .settings {
 	min-height: 100dvh;
@@ -503,22 +504,33 @@ input.step-note { min-height: 40px; margin-top: 8px; padding: 8px 12px; font-siz
 
 .error { color: var(--danger); font-size: 14px; margin-top: 8px; }
 
+/* The page fades out behind the bar instead of being cut by it. */
+.stage::after {
+	content: "";
+	position: absolute;
+	z-index: 2;
+	inset: auto 0 0;
+	height: calc(var(--tab-clear) + 8px);
+	background: linear-gradient(transparent, var(--bg) 36%);
+	pointer-events: none;
+}
+/* A little narrower than the content above it, on purpose, with the cards' corners. */
 .tabbar {
 	position: absolute;
 	z-index: 40;
-	left: var(--tab-inset);
-	right: var(--tab-inset);
+	left: calc(var(--pad) + 8px);
+	right: calc(var(--pad) + 8px);
 	bottom: calc(var(--tab-gap) + var(--sab));
 	height: var(--tab-h);
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
-	padding: 4px;
-	background: color-mix(in srgb, var(--card) 74%, transparent);
+	padding: 5px;
+	background: color-mix(in srgb, var(--card) 94%, transparent);
 	border: var(--hairline) solid var(--line);
-	border-radius: 999px;
-	box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 42%, transparent);
-	backdrop-filter: blur(16px) saturate(1.35);
-	-webkit-backdrop-filter: blur(16px) saturate(1.35);
+	border-radius: var(--radius-card);
+	box-shadow: var(--highlight), 0 1px 2px rgba(23, 21, 19, 0.05), 0 8px 24px rgba(23, 21, 19, 0.1);
+	backdrop-filter: blur(20px) saturate(1.5);
+	-webkit-backdrop-filter: blur(20px) saturate(1.5);
 	touch-action: manipulation;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -533,30 +545,35 @@ input.step-note { min-height: 40px; margin-top: 8px; padding: 8px 12px; font-siz
 	min-height: 44px;
 	height: 100%;
 	flex-direction: column;
-	gap: 2px;
+	gap: 3px;
 	text-decoration: none;
 	color: var(--muted);
-	border-radius: 999px;
+	border-radius: 15px;
 }
 .tabbar a .tab-label {
 	position: relative;
 	z-index: 1;
-	font-size: 10px;
+	font-size: 11px;
+	font-weight: 500;
 	line-height: 1;
-	letter-spacing: 0.02em;
 }
-.tabbar a svg { display: block; position: relative; z-index: 1; }
+.tabbar a svg { display: block; position: relative; z-index: 1; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Where you are: the drawing fills in, and its inner lines take the colour behind it. */
+.tabbar { --mark: color-mix(in srgb, var(--ink) 9%, var(--card)); }
 .tabbar a[aria-current="page"] { color: var(--ink); }
-.tabbar a[aria-current="page"]::before {
-	content: "";
+.tabbar a[aria-current="page"] .tab-label { font-weight: 600; }
+.tabbar a[aria-current="page"] .shape { fill: currentColor; }
+.tabbar a[aria-current="page"] .cut, .tabbar a[aria-current="page"] .shape.top { stroke: var(--mark); }
+/* One mark that slides to the tab you choose. */
+.tab-mark {
 	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: calc(100% - 4px);
-	height: 100%;
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--ink) 12%, transparent);
-	transform: translate(-50%, -50%);
+	left: 5px;
+	top: 5px;
+	bottom: 5px;
+	width: calc((100% - 10px) / 5);
+	border-radius: 15px;
+	background: var(--mark);
+	transform: translateX(calc(var(--at) * 100%));
 }
 .visually-hidden {
 	position: absolute;
@@ -572,12 +589,13 @@ input.step-note { min-height: 40px; margin-top: 8px; padding: 8px 12px; font-siz
 .tabbar a .tab-dot {
 	position: absolute;
 	z-index: 1;
-	top: calc(50% - 20px);
-	right: calc(50% - 16px);
-	width: 6px;
-	height: 6px;
+	top: calc(50% - 21px);
+	right: calc(50% - 15px);
+	width: 8px;
+	height: 8px;
 	border-radius: 999px;
-	background: var(--ink);
+	background: var(--accent);
+	box-shadow: 0 0 0 2px var(--card);
 }
 
 :focus-visible {
@@ -590,6 +608,9 @@ input.step-note { min-height: 40px; margin-top: 8px; padding: 8px 12px; font-siz
 		transition: background-color 160ms var(--ease), color 160ms var(--ease), transform 160ms var(--ease);
 	}
 	.pill:active, .icon-btn:active { transform: scale(0.98); }
+	.tab-mark { transition: transform 280ms var(--ease); }
+	.tabbar a svg { transition: transform 160ms var(--ease); }
+	.tabbar a:active svg { transform: scale(0.9); }
 	.back-btn { transition: opacity 120ms var(--ease); }
 	.back-btn:active { opacity: 0.55; }
 	.prompter-count b { animation: prompter-count 900ms var(--ease); }
@@ -1035,7 +1056,9 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 		border-radius: 24px;
 		background: var(--bg);
 	}
+	.stage::after { display: none; }
 	.tabbar {
+		--mark: var(--card);
 		left: 0;
 		right: auto;
 		top: 0;
@@ -1055,8 +1078,9 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 		overflow-y: auto;
 	}
 	.tabbar a { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; height: 44px; padding: 0 12px; border-radius: 14px; }
-	.tabbar a .tab-label { font-size: 15px; letter-spacing: 0; flex: 1; }
-	.tabbar a[aria-current="page"]::before { width: 100%; border-radius: 14px; background: var(--card); box-shadow: 0 0 0 var(--hairline) var(--line), 0 1px 2px rgba(23, 21, 19, 0.08); }
+	.tabbar a .tab-label { font-size: 15px; font-weight: 400; flex: 1; }
+	.tabbar a[aria-current="page"] .tab-label { font-weight: 500; }
+	.tabbar a[aria-current="page"] { background: var(--card); box-shadow: 0 0 0 var(--hairline) var(--line), 0 1px 2px rgba(23, 21, 19, 0.08); }
 	.tabbar a .tab-dot { display: none; }
 	.tabbar .tab-count { position: relative; z-index: 1; font-family: var(--mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 	.tabbar .side-brand { display: flex !important; height: auto; padding: 0 10px 22px; gap: 10px; color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -0.02em; }

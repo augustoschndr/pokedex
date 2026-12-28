@@ -1,3 +1,4 @@
+import { ARTS } from '$lib/learn/belt';
 import { phaseOn } from '$lib/learn/course';
 import { coachNote } from './coach';
 import { nextCheckpoint } from './checkpoints';
@@ -72,7 +73,7 @@ export function tabsData(userId: string) {
 			...morePage(userId),
 			unread,
 			roadmap,
-			belt: belt.now.name,
+			belt: `${belt.now.name}, ${ARTS[belt.now.art].name}`,
 			journalCount: count('journal', userId),
 			ready: progress.ready,
 			posted: count('post_log', userId)

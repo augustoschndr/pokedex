@@ -19,6 +19,7 @@ const config = {
 				'media-src': ['self', 'blob:', 'mediastream:'],
 				'font-src': ['self'],
 				'connect-src': ['self'],
+				'frame-src': ['https://www.youtube-nocookie.com'],
 				'manifest-src': ['self'],
 				'worker-src': ['self'],
 				'base-uri': ['self'],

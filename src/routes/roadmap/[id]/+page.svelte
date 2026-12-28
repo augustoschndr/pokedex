@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { formatShort } from '$lib/calendar';
 	import Notes from '$lib/components/Notes.svelte';
@@ -27,6 +27,7 @@
 	let drafts = $state<string[]>([]);
 	let copied = $state<number | null>(null);
 	let saved = $state<string | null>(null);
+	let broken = $state<string[]>([]);
 	let error = $state('');
 	let won = $state(false);
 
@@ -112,7 +113,9 @@
 					<p class="post-text">{post.text}</p>
 					{#each post.media as name (name)}
 						{#if isVideo(name)}
-							<video src={src(name)} controls playsinline muted loop preload="metadata"></video>
+							<!-- The #t makes Safari on a phone draw the first frame instead of an empty box. -->
+							<video src="{src(name)}#t=0.001" controls playsinline muted loop preload="metadata" aria-label="Goes with {post.label ?? `post ${i + 1}`}" onerror={() => (broken = [...broken, name])} {@attach (video) => { if (video.error) broken = [...untrack(() => broken), name]; }}></video>
+							{#if broken.includes(name)}<p class="error" role="alert">This video did not load. Check your connection and open this page again.</p>{/if}
 						{:else}
 							<img src={src(name)} alt="Goes with {post.label ?? `post ${i + 1}`}" loading="lazy" decoding="async" />
 						{/if}

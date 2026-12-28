@@ -2,44 +2,74 @@ import { addDays, startOfWeek } from '../calendar.ts';
 import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from './course.ts';
 
 /** XP that makes a day count. One tree. */
-export const DAY_GOAL = 30;
+export const DAY_GOAL = 27;
+
+/**
+ * One step of the ladder: 9 posts and the XP that comes with them. Belt 1 asks for one step, belt 2 for two more,
+ * belt 3 for three more, so every belt is longer than the last by the same amount. Each art climbs the same 28 steps.
+ */
+export const STEP = { posts: 9, xp: 540 } as const;
 
 /** Karate's order. A belt asks for XP and for posts that really went out, so studying alone never earns one. */
 export const BELTS = [
-	{ name: 'White', xp: 0, posts: 0, color: '#f4f1ea' },
-	{ name: 'Yellow', xp: 300, posts: 3, color: '#e9bd3a' },
-	{ name: 'Orange', xp: 900, posts: 10, color: '#dd7a2e' },
-	{ name: 'Green', xp: 2000, posts: 25, color: '#3f8a5a' },
-	{ name: 'Blue', xp: 3600, posts: 45, color: '#2443c9' },
-	{ name: 'Purple', xp: 5800, posts: 70, color: '#6b45a8' },
-	{ name: 'Brown', xp: 8600, posts: 100, color: '#7a4a2b' },
-	{ name: 'Black', xp: 12000, posts: 150, color: '#1b1917' }
+	{ name: 'White', color: '#f4f1ea' },
+	{ name: 'Yellow', color: '#e9bd3a' },
+	{ name: 'Orange', color: '#dd7a2e' },
+	{ name: 'Green', color: '#3f8a5a' },
+	{ name: 'Blue', color: '#2443c9' },
+	{ name: 'Purple', color: '#6b45a8' },
+	{ name: 'Brown', color: '#7a4a2b' },
+	{ name: 'Black', color: '#1b1917' }
 ] as const;
-const BLACK = BELTS.length - 1;
+export const BLACK = BELTS.length - 1;
 
-export type Belt = { rank: number; name: string; xp: number; posts: number; color: string; /** Gold bars on the black belt. */ dan: number };
+/**
+ * Nobody earns the same black belt twice, so each big goal is another martial art, climbed from white to black.
+ * `goal` is in followers over all accounts, a multiple of 9, about twice the one before. Only the black belt asks
+ * for it: you can't control followers, only the work. The black belt wins the art's badge.
+ */
+export const ARTS = [
+	{ name: 'Oil wrestling', from: 'Turkey', goal: 9_000, lesson: 'Nothing is easy to hold. Grip it again.' },
+	{ name: 'Tahtib', from: 'Egypt', goal: 18_000, lesson: 'It is done to music, with people watching.' },
+	{ name: 'Backhold', from: 'Scotland', goal: 45_000, lesson: 'Let go first and you lose. Keep the rhythm.' },
+	{ name: 'Vovinam', from: 'Vietnam', goal: 99_000, lesson: 'Known for flying scissor takedowns. Take the leap.' },
+	{ name: 'Muay Thai', from: 'Thailand', goal: 198_000, lesson: 'Eight ways to strike. Use every channel.' },
+	{ name: 'Silat', from: 'Malaysia', goal: 450_000, lesson: 'Work up close. Talk to people one by one.' },
+	{ name: 'Capoeira', from: 'Brazil', goal: 999_000, lesson: 'Fight, dance and music at once. Your own style.' }
+] as const;
 
-const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
+/** The card for a belt: art and belt, both counted from 1. Its pictures are static/cards/<id>-*.webp. */
+export const cardId = (b: { art: number; step: number }) => `${b.art + 1}${b.step + 1}`;
 
-/** After black the ladder goes on: another dan every 4,000 XP and 50 posts. */
+export type Belt = { rank: number; name: string; /** Place in ARTS. */ art: number; /** Place in BELTS. */ step: number; black: boolean; xp: number; posts: number; followers: number; color: string };
+
+/** Rank 0 is white in the first art, 7 its black belt, 8 yellow in the second art, and so on. */
 export function beltOf(rank: number): Belt {
-	const base = BELTS[Math.min(rank, BLACK)];
-	const over = Math.max(0, rank - BLACK);
+	const climb = Math.max(0, Math.ceil(rank / BLACK) - 1);
+	const step = rank - climb * BLACK;
+	const steps = (climb * BLACK * (BLACK + 1) + step * (step + 1)) / 2;
+	// shortcut: after the last art the ladder repeats it, add an art before anyone gets near 999,000 followers.
+	const art = Math.min(climb, ARTS.length - 1);
 	return {
 		rank,
-		name: over ? `Black belt, ${nth(over + 1)} dan` : `${base.name} belt`,
-		xp: base.xp + over * 4000,
-		posts: base.posts + over * 50,
-		color: base.color,
-		dan: rank < BLACK ? 0 : over + 1
+		name: `${BELTS[step].name} belt`,
+		art,
+		step,
+		black: step === BLACK,
+		xp: steps * STEP.xp,
+		posts: steps * STEP.posts,
+		followers: step === BLACK ? ARTS[art].goal : 0,
+		color: BELTS[step].color
 	};
 }
 
-export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; xpPart: number; postsPart: number };
+export type BeltView = { now: Belt; next: Belt; xpLeft: number; postsLeft: number; followersLeft: number; xpPart: number; postsPart: number; /** The best follower count. */ have: number };
 
-export function beltFor(xp: number, posts: number): BeltView {
-	let rank = 0;
-	while (xp >= beltOf(rank + 1).xp && posts >= beltOf(rank + 1).posts) rank++;
+/** `kept` is the highest belt already shown, so a change to the ladder never takes one back. */
+export function beltFor(xp: number, posts: number, followers = 0, kept = 0): BeltView {
+	let rank = kept;
+	const earned = (b: Belt) => xp >= b.xp && posts >= b.posts && followers >= b.followers;
+	while (earned(beltOf(rank + 1))) rank++;
 	const now = beltOf(rank);
 	const next = beltOf(rank + 1);
 	const part = (have: number, from: number, to: number) => Math.min(1, Math.max(0, (have - from) / (to - from)));
@@ -48,15 +78,23 @@ export function beltFor(xp: number, posts: number): BeltView {
 		next,
 		xpLeft: Math.max(0, next.xp - xp),
 		postsLeft: Math.max(0, next.posts - posts),
+		followersLeft: Math.max(0, next.followers - followers),
 		xpPart: part(xp, now.xp, next.xp),
-		postsPart: part(posts, now.posts, next.posts)
+		postsPart: part(posts, now.posts, next.posts),
+		have: followers
 	};
 }
 
-/** "210 XP and 2 posts" */
-export function beltAsk(b: { xpLeft: number; postsLeft: number }): string {
-	const asks = [b.xpLeft ? `${b.xpLeft} XP` : '', b.postsLeft ? `${b.postsLeft} ${b.postsLeft === 1 ? 'post' : 'posts'}` : ''];
-	return asks.filter(Boolean).join(' and ');
+/** One count per day, so typing again the same day fixes a slip. The best day counts: a belt is never taken back. */
+export function bestCount(days: Record<string, number>): number {
+	return Math.max(0, ...Object.values(days));
+}
+
+/** "210 XP and 2 posts to Yellow belt" */
+export function beltAsk(b: BeltView): string {
+	const asks = [b.xpLeft ? `${b.xpLeft.toLocaleString('en')} XP` : '', b.postsLeft ? `${b.postsLeft} ${b.postsLeft === 1 ? 'post' : 'posts'}` : '', b.followersLeft ? `${b.followersLeft.toLocaleString('en')} ${b.followersLeft === 1 ? 'follower' : 'followers'}` : ''].filter(Boolean);
+	const list = asks.length > 2 ? `${asks[0]}, ${asks[1]} and ${asks[2]}` : asks.join(' and ');
+	return `${list} to ${b.next.name}${b.next.art !== b.now.art ? ` in ${ARTS[b.next.art].name}` : ''}`;
 }
 
 /** Days that reached the goal. */
@@ -86,8 +124,8 @@ export function longestStreak(days: string[]): number {
 	return best;
 }
 
-/** Dragons that open a real-life reward, the three tiers of the old routine page. */
-export const REWARD_TIERS = [6, 12, 18] as const;
+/** Dragons that open a real-life reward. */
+export const REWARD_TIERS = [9, 18, 27] as const;
 
 export type Totals = { posts: number; letters: number; journal: number; crumbs: number; tasks: number; decisions: number; quests: number; best: number; checkpoints: number };
 

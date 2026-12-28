@@ -524,10 +524,10 @@ try {
 			current: current?.getAttribute('aria-current') ?? ''
 		};
 	});
-	if (tabChrome.height > 56 || tabChrome.height < 50) throw new Error(`tab bar height is ${tabChrome.height}`);
+	if (tabChrome.height > 64 || tabChrome.height < 60) throw new Error(`tab bar height is ${tabChrome.height}`);
 	if (tabChrome.link < 44) throw new Error(`tab target is ${tabChrome.link}px`);
 	if (tabChrome.icon < 24 || tabChrome.icon > 28) throw new Error(`tab icon is ${tabChrome.icon}px`);
-	if (tabChrome.label > 2) throw new Error('tab label is visible');
+	if (tabChrome.label < 10) throw new Error('tab label is hidden');
 	if (tabChrome.current !== 'page') throw new Error('active tab is not marked');
 
 	const barBefore = await page.locator('.tabbar').boundingBox();
