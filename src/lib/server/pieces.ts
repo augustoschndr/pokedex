@@ -1,7 +1,9 @@
 import { isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
+import { mediaIndex } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
+import { removeMedia } from './media';
 import { nowIso, nowMs } from './time';
 import { mediaFile } from './media';
 
@@ -70,8 +72,22 @@ export function editPiece(userId: string, id: string, texts: string[]): PieceVie
 	return getPiece(userId, id);
 }
 
-/** You published it. Pays once, and lands in the same log as every other post. */
-export function postPiece(userId: string, id: string): boolean {
+const OWN_FILE = /^own-[\w-]+\.\w+$/;
+
+/** Adds or takes away a finished video or picture. Counts as your edit, so a later brief leaves the piece alone. */
+export function changeMedia(userId: string, id: string, name: string, add: boolean): boolean {
+	const piece = getPiece(userId, id);
+	if (!piece || piece.posted_day || !OWN_FILE.test(name)) return false;
+	const target = mediaIndex(piece.posts);
+	if (add ? piece.posts.flatMap((p) => p.media).length >= 10 : !piece.posts.some((p) => p.media.includes(name))) return false;
+	const posts = piece.posts.map((post, i) => ({ ...post, media: add ? (i === target ? [...post.media, name] : post.media) : post.media.filter((m) => m !== name) }));
+	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), nowMs(), nowIso(), userId, id);
+	if (!add) removeMedia(name);
+	return true;
+}
+
+/** You published it. Pays once, and lands in the same log as every other post. `sent` is what really went out, when the app sent it. */
+export function postPiece(userId: string, id: string, sent?: string): boolean {
 	const piece = getPiece(userId, id);
 	if (!piece || piece.posted_day) return false;
 	const day = isoDateInZone(nowMs(), timeZone());
@@ -79,7 +95,7 @@ export function postPiece(userId: string, id: string): boolean {
 		db().prepare('UPDATE piece SET posted_day = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(day, nowIso(), userId, id);
 		db()
 			.prepare('INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, ?, ?, ?, ?, ?)')
-			.run(userId, `piece:${id}`, piece.posts.map((p) => p.text).join('\n\n'), POST_XP, day, nowIso());
+			.run(userId, `piece:${id}`, sent ?? piece.posts.map((p) => p.text).join('\n\n'), POST_XP, day, nowIso());
 	})();
 	return true;
 }
@@ -88,7 +104,11 @@ export function postPiece(userId: string, id: string): boolean {
 export function unpostPiece(userId: string, id: string): boolean {
 	return db().transaction(() => {
 		const changed = db().prepare('UPDATE piece SET posted_day = NULL, updated_at = ? WHERE user_id = ? AND id = ? AND posted_day IS NOT NULL').run(nowIso(), userId, id).changes > 0;
-		if (changed) db().prepare('DELETE FROM post_log WHERE user_id = ? AND lesson_id = ?').run(userId, `piece:${id}`);
+		if (changed) {
+			db().prepare('DELETE FROM post_link WHERE user_id = ? AND post_id IN (SELECT id FROM post_log WHERE user_id = ? AND lesson_id = ?)').run(userId, userId, `piece:${id}`);
+			db().prepare('DELETE FROM post_log WHERE user_id = ? AND lesson_id = ?').run(userId, `piece:${id}`);
+			db().prepare('DELETE FROM publish WHERE user_id = ? AND piece_id = ?').run(userId, id);
+		}
 		return changed;
 	})();
 }

@@ -15,7 +15,8 @@
 			rows: [
 				{ href: '/learn/journal', title: 'Journal', sub: 'Every entry, newest first', end: `${data.journalCount}` },
 				{ href: '/learn/bank', title: 'Bank', sub: 'Written and waiting to go out', end: `${data.ready} ready`, hot: data.ready > 0 },
-				{ href: '/learn/bank#posted', title: 'Posted', sub: 'Everything you published', end: `${data.posted}` },
+				{ href: '/published', title: 'Posts', sub: 'As people see them, with their numbers', end: '' },
+				{ href: '/learn/bank#posted', title: 'Posted', sub: 'Your log, and what each one brought', end: `${data.posted}` },
 				{ href: '/learn/review', title: 'Sunday review', sub: 'What each post brought', end: '' }
 			]
 		},
@@ -28,7 +29,7 @@
 				{ href: '/decisions', title: 'Decisions', sub: 'Asked and answered', end: data.pending ? `${data.pending} waiting` : '', hot: data.pending > 0 }
 			]
 		},
-		{ name: 'App', rows: [{ href: '/settings', title: 'Settings', sub: 'Theme, Home Screen, notifications', end: '' }] }
+		{ name: 'App', rows: [{ href: '/settings', title: 'Settings', sub: 'Accounts, theme, notifications', end: '' }] }
 	]);
 </script>
 

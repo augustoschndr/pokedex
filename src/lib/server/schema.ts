@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** A flat file name with a known type: no slashes, so it can never leave the media folder. */
-export const MEDIA_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(png|jpe?g|webp|mp4)$/;
+export const MEDIA_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(png|jpe?g|webp|mp4|mov)$/;
 
 const id = z
 	.string()

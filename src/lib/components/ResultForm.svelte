@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Won from '$lib/components/Won.svelte';
+	import ResultSheet from '$lib/components/ResultSheet.svelte';
+	import SeenPost from '$lib/components/SeenPost.svelte';
+	import type { Counted } from '$lib/server/social';
 	import { CLIENT_XP, LIMITS, LOG_XP, resultXp, type Brought } from '$lib/learn/results';
 
-	let { post }: { post: { id: number; brought: Brought | null; result_note: string | null } } = $props();
+	let { post, connected = false, preview = true }: { post: { id: number; brought: Brought | null; result_note: string | null; counted: Counted | null }; /** An account is connected, so replies can be counted. */ connected?: boolean; /** Show the post as it looks out there, beside its numbers. */ preview?: boolean } = $props();
 
 	const FIELDS: { key: keyof Brought; label: string; hint: string }[] = [
 		{ key: 'replies', label: 'Replies', hint: 'Comments and DMs' },
@@ -14,7 +17,7 @@
 	// Prefilled once from what was saved; after that the inputs are yours.
 	// svelte-ignore state_referenced_locally
 	const start = $state.snapshot(post);
-	let values = $state<Brought>(start.brought ? { ...start.brought } : { replies: 0, convos: 0, clients: 0 });
+	let values = $state<Brought>(start.brought ? { ...start.brought } : { replies: Math.min(LIMITS.replies, start.counted?.replies ?? 0), convos: 0, clients: 0 });
 	let saved = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
@@ -22,15 +25,18 @@
 	let won = $state<number | null>(null);
 	// The reload can move this post to another list and unmount the form, so it waits until the moment is closed.
 	let reload: (() => Promise<void>) | null = null;
+	/** The wheel you tapped, while the sheet is open. */
+	let picking = $state<keyof Brought | null>(null);
+	let linking = $state(false);
+	let linkProblem = $state('');
 
 	const first = $derived(!post.brought);
 	const xp = $derived(resultXp(values));
-	const bump = (key: keyof Brought, by: number) => {
-		values[key] = Math.min(LIMITS[key], Math.max(0, (values[key] || 0) + by));
-		saved = false;
-	};
 </script>
 
+{#if preview && post.counted}
+	<div class="seen">{#each post.counted.links as link (link.url)}<SeenPost {link} />{/each}</div>
+{/if}
 <form
 	class="result"
 	method="POST"
@@ -51,56 +57,75 @@
 >
 	<input type="hidden" name="id" value={post.id} />
 	<p class="tag">What it brought</p>
-	<div class="counters">
+	<div class="values" role="group" aria-label="What it brought">
 		{#each FIELDS as field (field.key)}
-			<div class="counter">
-				<label for="r-{post.id}-{field.key}">{field.label}</label>
-				<div class="stepper">
-					<button type="button" aria-label="Take one from {field.label}" onclick={() => bump(field.key, -1)} disabled={values[field.key] <= 0}>−</button>
-					<input
-						id="r-{post.id}-{field.key}"
-						name={field.key}
-						type="number"
-						inputmode="numeric"
-						min="0"
-						max={LIMITS[field.key]}
-						bind:value={values[field.key]}
-						oninput={() => (saved = false)}
-					/>
-					<button type="button" aria-label="Add one to {field.label}" onclick={() => bump(field.key, 1)} disabled={values[field.key] >= LIMITS[field.key]}>+</button>
-				</div>
+			<input type="hidden" name={field.key} value={values[field.key]} />
+			<button type="button" class="value" aria-haspopup="dialog" onclick={() => (picking = field.key)}>
+				<span class="label">{field.label}</span>
+				<span class="number" class:is-hot={values[field.key] > 0 && field.key !== 'replies'}>{values[field.key]}<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 6.2 3-3 3 3M5 9.8l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 				<span class="hint">{field.hint}</span>
-			</div>
+			</button>
 		{/each}
 	</div>
 	<input class="field note" name="note" maxlength="4000" placeholder="Who, and what happened (optional)" value={start.result_note ?? ''} oninput={() => (saved = false)} />
 	<div class="save-row">
-		<button class="chip save" disabled={busy}>{first ? 'Log it' : 'Update'}</button>
+		<button class="save" disabled={busy}>{first ? 'Log it' : 'Update'}</button>
 		<span class="small muted" aria-live="polite">
 			{#if problem}<span class="problem">{problem}</span>{:else if saved}Saved{:else if first}+{xp} XP · an honest zero still pays {LOG_XP}{:else}Clients often come later. Update any time.{/if}
 		</span>
 	</div>
 </form>
+{#if !post.counted && connected}
+	<form
+		class="link-row"
+		method="POST"
+		action="?/link"
+		use:enhance={() => {
+			linking = true;
+			linkProblem = '';
+			return async ({ result, update }) => {
+				linking = false;
+				if (result.type === 'success') {
+					await update({ reset: false });
+					values.replies = Math.max(values.replies, Math.min(LIMITS.replies, post.counted?.replies ?? 0));
+				} else linkProblem = result.type === 'failure' ? String(result.data?.message) : 'No connection. Try again.';
+			};
+		}}
+	>
+		<input type="hidden" name="id" value={post.id} />
+		<label class="visually-hidden" for="l-{post.id}">Link to the post</label>
+		<input id="l-{post.id}" class="field" name="link" type="url" inputmode="url" required placeholder="Paste its link to count replies" />
+		<button class="chip count-btn" disabled={linking}>{linking ? 'Looking' : 'Count'}</button>
+		{#if linkProblem}<p class="error" role="alert">{linkProblem}</p>{/if}
+	</form>
+{/if}
+
+{#if picking}<ResultSheet fields={FIELDS} {values} at={picking} ondone={(next) => { values = next; saved = false; }} onclose={() => (picking = null)} />{/if}
 
 {#if won}<Won tag="+{won * CLIENT_XP} XP" sub="A post brought {won === 1 ? 'a client' : `${won} clients`}" onclose={() => { won = null; reload?.(); reload = null; }}>Content that <em class="serif">pays</em></Won>{/if}
 
 <style>
 	.result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-	.counters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
-	.counter { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-	.counter label { font-size: 13px; font-weight: 600; }
+	/* One card in three parts, each a way into the wheels. */
+	.values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); overflow: hidden; }
+	.value { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 12px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+	.value:not(:last-child) { border-right: 1px solid var(--line); }
+	.value:active { background: var(--fill); }
+	.value:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 14px; }
+	.label { font-size: 13px; font-weight: 500; color: var(--ink-soft); }
+	.number { display: flex; align-items: center; justify-content: space-between; font-size: 28px; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+	.number svg { flex: none; color: var(--muted); }
+	.number.is-hot { color: var(--accent); }
 	.hint { font-size: 12px; line-height: 1.3; color: var(--muted); }
-	.stepper { display: flex; align-items: stretch; height: 44px; border: var(--hairline) solid var(--line); border-radius: 14px; overflow: hidden; }
-	.stepper button { flex: none; width: 34px; border: 0; background: var(--fill); color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; touch-action: manipulation; }
-	.stepper button:disabled { color: var(--muted); cursor: default; }
-	.stepper button:active:not(:disabled) { background: var(--line); }
-	.stepper input { flex: 1; min-width: 0; border: 0; background: transparent; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
-	.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-	.stepper:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-	.stepper input:focus { outline: none; }
-	.note { margin-top: 12px; min-height: 44px; }
+	.note { margin-top: 12px; min-height: 44px; border-radius: 12px; }
 	.save-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
-	.save { border: 0; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; background: var(--ink); color: var(--bg); cursor: pointer; }
+	.seen { display: grid; gap: 8px; margin-top: 16px; }
+	.link-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+	.link-row .field { flex: 1; min-width: 0; min-height: 44px; }
+	.link-row .error { flex-basis: 100%; margin: 0; }
+	.count-btn { flex: none; border: 0; padding: 0 16px; font-size: 14px; font-weight: 600; cursor: pointer; }
+	.save { min-height: 44px; padding: 0 20px; border: 0; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 600; background: var(--ink); color: var(--bg); cursor: pointer; touch-action: manipulation; }
+	.save:active { opacity: 0.8; }
 	.save:disabled { opacity: 0.6; }
 	.problem { color: var(--accent); font-weight: 600; }
 </style>

@@ -11,6 +11,7 @@
     "seed": "node scripts/seed.mjs",
     "issue-setup-code": "node scripts/issue-setup-code.mjs",
     "test:flow": "node scripts/flow-test.mjs",
+    "test:social": "node --experimental-strip-types scripts/social-test.mjs",
     "vapid": "node scripts/generate-vapid.mjs",
     "screenshots": "node scripts/screenshots.mjs"
   },
@@ -27,6 +28,7 @@
     "@sveltejs/kit": "^2.70.4",
     "@sveltejs/vite-plugin-svelte": "^5.1.1",
     "better-sqlite3": "^13.2.0",
+    "sharp": "^0.35.6",
     "svelte": "^5.58.0",
     "three": "^0.170.0",
     "typescript": "^6.0.3",

@@ -246,6 +246,12 @@
 	</section>
 
 	<section class="section stack">
+		<h2>Accounts</h2>
+		<p class="meta">Connect X, Instagram and YouTube to post from the Roadmap and count replies.</p>
+		<a class="pill secondary" href="/settings/accounts">Open accounts</a>
+	</section>
+
+	<section class="section stack">
 		<h2>Another device</h2>
 		{#if deviceCode}
 			<p class="device-code" aria-live="polite">{deviceCode}</p>

@@ -1,14 +1,15 @@
 import { error, fail } from '@sveltejs/kit';
 import { weekReview } from '$lib/learn/results';
-import { logResultForm, reviewPosts } from '$lib/server/learn';
+import { linkForm, logResultForm, reviewPosts } from '$lib/server/learn';
 import { addDays } from '$lib/calendar';
 import { addNote } from '$lib/server/notes';
+import { accounts } from '$lib/server/social';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	const { week, older, today } = reviewPosts(locals.user.id);
-	return { week, older, review: weekReview(week), from: addDays(today, -6), to: today };
+	return { connected: accounts(locals.user.id).length > 0, week, older, review: weekReview(week), from: addDays(today, -6), to: today };
 };
 
 export const actions: Actions = {
@@ -16,6 +17,11 @@ export const actions: Actions = {
 		if (!locals.user) error(401, 'Unauthorized');
 		if (!logResultForm(locals.user.id, await request.formData())) return fail(400, { message: 'Check the numbers' });
 		return { logged: true };
+	},
+	link: async ({ locals, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		const problem = await linkForm(locals.user.id, await request.formData());
+		return problem ? fail(400, { message: problem }) : { linked: true };
 	},
 	plan: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');

@@ -56,7 +56,7 @@ The quests are formats, not a course that ends. Each one can be run again: finis
 - Formats (`kindOf`): only film, reel and stories offer the Teleprompter. Every piece lists its own steps from draft to posted (`NEXT_STEPS`).
 - Deadlines and decisions: each phase has `ends` and `decisions`. The trail shows the days left and the calls to make. Tapping one opens the journal with "Decision: …", and a saved line ticks it off. After March 29 the card only keeps the rhythm.
 
-Nothing is published by the app. "Posted" and "Mindcrumb" are taps you make after publishing.
+A quest's piece is never published by the app; Roadmap pieces can be (see [SOCIAL.md](SOCIAL.md)). "Posted" and "Mindcrumb" are taps you make after publishing.
 
 ## Coach and the five tabs
 
@@ -91,6 +91,8 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 - Every post in Posted (`/learn/bank`) can log what it brought: replies, chats (real conversations), clients and a note (columns on `post_log`). It stays editable, as clients come late.
 - XP rewards value, not activity (`src/lib/learn/results.ts`): logging pays 10 even for an honest zero, each chat 10, each client 50. Replies pay nothing. The XP lands on the day the post was first logged.
 - `/learn/review` ranks the last 7 days: top 3 "Do more of this", bottom 3 "Change or drop", and older posts still waiting for numbers. It ends with a note to Claude about next week; Claude reads `GET /api/v1/posts` and writes the Roadmap. On Sundays with posts, the morning note opens the review.
+
+- Replies fill in by themselves once an account is connected (table `post_link`, [SOCIAL.md](SOCIAL.md)). Logging stays a tap, as it pays XP.
 
 ## Default UI
 
