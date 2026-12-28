@@ -2,6 +2,9 @@ export const TAB_HREFS = ['/today', '/learn', '/week', '/you', '/more'] as const
 
 const MORE_ROOTS = ['/study', '/decisions', '/settings', '/briefs', '/plan', '/roadmap', '/talk', '/belt', '/published'] as const;
 
+/** Pages of Learn that are places to come back to. On a phone they stay full screen, without the bar, like the lessons. */
+const LEARN_ROOTS = ['/learn/bank', '/learn/journal', '/learn/review'] as const;
+
 export type TabHref = (typeof TAB_HREFS)[number];
 
 export function isTab(path: string): path is TabHref {
@@ -18,6 +21,7 @@ export function tabRoot(path: string): TabHref | null {
 	if (path === '/week/plan') return '/more';
 	if (owns(path, '/week')) return '/week';
 	if (owns(path, '/you')) return '/you';
+	if ((LEARN_ROOTS as readonly string[]).includes(path)) return '/learn';
 	if (MORE_ROOTS.some((root) => owns(path, root))) return '/more';
 	return null;
 }

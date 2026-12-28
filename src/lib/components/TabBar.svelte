@@ -77,7 +77,7 @@
 				<span class="side-segs" aria-hidden="true">{#each segments as on}<i class:is-on={on}></i>{/each}</span>
 				<p class="side-card-sub">Letter {Math.min(side.rhythm.letters, WEEKLY_LETTERS)} of {WEEKLY_LETTERS}, journal {Math.min(side.rhythm.journal, WEEKLY_JOURNAL)} of {WEEKLY_JOURNAL}</p>
 			</a>
-			<a class="side-row side-settings" href="/settings"><span>Settings</span><span class="side-n">{side.streak}-day streak</span></a>
+			<a class="side-row side-settings" href="/settings"><svg class="rail-only" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h7M17 7.5h3M4 16.5h3M13 16.5h7" /><circle class="shape" cx="14" cy="7.5" r="2.7" /><circle class="shape" cx="10" cy="16.5" r="2.7" /></svg><span>Settings</span><span class="side-n">{side.streak}-day streak</span></a>
 		</div>
 	{/if}
 </nav>

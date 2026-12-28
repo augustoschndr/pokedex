@@ -192,9 +192,11 @@
 	.disc b { position: absolute; right: -10px; bottom: 0; padding: 2px 8px; border: 2px solid var(--bg); border-radius: 99px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; line-height: 1.3; }
 	.is-locked .disc { background: none; box-shadow: inset 0 0 0 1px var(--line); font-size: 30px; }
 	.is-locked .disc { filter: grayscale(1); opacity: 0.45; }
-	@media (min-width: 744px) and (max-width: 1023px) { .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-	@media (min-width: 1024px) {
-		.belt-card { margin-top: 0; }
+	@media (min-width: 744px) and (max-width: 819px) { .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+	@media (min-width: 820px) {
+		/* The card is as tall as its column allows, so it never loses an edge. */
+		.belt-card { margin-top: 0; container-type: inline-size; }
+		.card-spot { height: clamp(360px, 138cqi, 560px); }
 		.badges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 	}
 </style>

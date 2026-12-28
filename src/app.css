@@ -1011,7 +1011,7 @@ a.row:active { opacity: 0.55; }
 .row-main { flex: 1; min-width: 0; }
 .row-title { font-weight: 500; line-height: 1.3; overflow-wrap: break-word; }
 .row-sub { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--muted); }
-.row-end { flex: none; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.row-end { flex: none; max-width: 45%; text-align: right; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .row-end.is-hot { color: var(--accent); font-weight: 500; }
 .row.done .row-title { color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
 .fold-done { margin-top: 16px; }
@@ -1035,7 +1035,13 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 .hero-card .pill-btn .arr { background: #0f1b46; color: #fff; }
 
 /* Parts that only exist on the wide layout, and the ones it replaces. */
-.wide-only { display: none !important; }
+.wide-only, .rail-only { display: none !important; }
+
+/* The Bank, the Journal and the review keep the whole phone screen. From the iPad up they sit beside the menu. */
+@media (max-width: 743px) {
+	.is-quiet .tabbar, .is-quiet .stage::after { display: none; }
+	.is-quiet .pane.detail { padding: 0; }
+}
 
 /* iPad and desktop: a sidebar, a raised main panel and cards, after the dashboard references. */
 @media (min-width: 744px) {
@@ -1050,7 +1056,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.stage {
 		left: var(--side);
 		top: max(calc(10px + var(--sat)), env(titlebar-area-height, 0px));
-		right: 10px;
+		right: max(10px, env(safe-area-inset-right, 0px));
 		bottom: calc(10px + var(--sab));
 		border: var(--hairline) solid var(--line);
 		border-radius: 24px;
@@ -1107,37 +1113,46 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.step, .settings { width: min(640px, 100%); margin: 0 auto; }
 	.prompter { padding-left: max(40px, calc(50% - 420px)); padding-right: max(40px, calc(50% - 420px)); }
 
+	/* A title with something beside it, and settings-like rows that should not stretch. */
+	.board-rest .decision .stack, main.cols .decision .stack, .decide-grid .decision .stack { flex-direction: row; }
+	.decision .stack .option { flex: 1; }
+
 	/* Today as a dashboard. */
 	.pane > main.today { max-width: 1240px; }
-	.board-top { display: grid; gap: 16px; margin-top: 20px; }
+	.board-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 20px; }
 	.board-top .hero-card { display: flex; flex-direction: column; padding: 28px; }
 	.board-top .hero-card h1 { font-size: 38px; }
 	.board-top .hero-card .pill-btn { margin-top: auto; }
-	.board-top .hero-card .hero-body { margin-bottom: 28px; }
-	.xp-card, .board-rest > .section, main.cols > .section, .dash-lead > .section {
+	.board-top .hero-card .hero-body { margin-bottom: 24px; }
+	.xp-card, .board-card, .board-rest > .section, main.cols > .section, .dash-lead > .section {
 		border: var(--hairline) solid var(--line);
 		border-radius: 20px;
 		background: var(--card);
 		padding: 20px 24px 22px;
 	}
-	/* Stacked until the card is wide enough for square tiles beside the numbers. */
-	.xp-card { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 24px 28px; padding: 24px 28px; }
-	.xp-side { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 32px; align-items: end; }
-	.xp-side > p { grid-column: 1; }
-	.xp-side > .xp-stats { grid-column: 2; grid-row: 1 / span 3; }
+	.board-card { display: flex !important; flex-direction: column; justify-content: space-between; gap: 20px; }
+	.board-card > :only-child { margin-block: auto; }
+	/* The numbers sit beside the total once the card itself has room for both. */
+	.xp-card { display: flex !important; flex-direction: column; gap: 20px; container: xp / inline-size; }
+	.xp-side { display: grid; gap: 0 28px; align-items: end; }
 	.xp-label, .xp-stats dt { font-size: 13px; color: var(--muted); }
-	.xp-big { margin-top: 8px; font-size: 54px; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+	.xp-big { margin-top: 6px; font-size: 48px; line-height: 1; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
 	.xp-big small { font-size: 22px; color: color-mix(in srgb, var(--ink) 38%, transparent); letter-spacing: -0.02em; }
 	.xp-delta { margin-top: 10px; font-size: 13px; color: var(--muted); }
 	.xp-delta b { font-weight: 500; color: var(--accent); }
-	.xp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 12px; align-items: end; margin: 0; padding-left: 28px; border-left: var(--hairline) solid var(--line); }
+	.xp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 12px; align-items: end; margin: 16px 0 0; }
+	@container xp (min-width: 370px) {
+		.xp-side { grid-template-columns: auto minmax(0, 1fr); }
+		.xp-side > p { grid-column: 1; }
+		.xp-side > .xp-stats { grid-column: 2; grid-row: 1 / span 3; margin-top: 0; padding-left: 28px; border-left: var(--hairline) solid var(--line); }
+	}
 	.xp-stats dd { margin: 4px 0 0; font-size: 24px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 	.xp-stats dd small { font-size: 13px; letter-spacing: 0; color: var(--muted); }
 	.xp-stats dd.is-hot { color: var(--accent); }
-	.xp-chart { display: flex; flex-direction: column; min-width: 0; }
+	.xp-chart { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 	.xp-head { display: flex; align-items: baseline; gap: 12px; font-size: 13px; color: var(--muted); }
 	.xp-head b { font-size: 15px; font-weight: 500; color: var(--ink); }
-	.xp-days { flex: 1; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; list-style: none; margin-top: 20px; min-height: 190px; }
+	.xp-days { flex: 1; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; align-items: end; list-style: none; margin-top: 14px; min-height: 130px; }
 	.xp-days li { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 	.xp-col { display: flex; flex-direction: column-reverse; gap: 3px; width: 100%; max-width: 24px; padding: 3px; border-radius: 7px; }
 	.xp-col i { aspect-ratio: 1; max-height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 30%, var(--card)); }
@@ -1148,6 +1163,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.xp-days li.is-today .xp-day { margin: -3px -6px; padding: 3px 6px; border-radius: 99px; background: var(--accent); color: #fff; }
 	.board-rest { margin-top: 16px; }
 	.board-rest > .section, main.cols > .section, .dash-lead > .section { margin-top: 16px; }
+	.is-quiet .pane > main.step { padding-top: 0; }
 	.board-rest > .section:first-child { margin-top: 0; }
 	.board-rest .section .card, main.cols > .section .card.decision { padding: 0; border: 0; background: none; box-shadow: none; }
 	:is(.board-rest, main.cols, .dash-lead) > .section .rows > :last-child:is(.row), :is(.board-rest, main.cols, .dash-lead) > .section .rows > :last-child .row { border-bottom: 0; }
@@ -1162,23 +1178,50 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.bar i { display: block; height: 100%; border-radius: 99px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
 	.bar-row:first-of-type .bar i { background: var(--accent); }
 }
-/* iPad landscape and desktop: columns. */
-@media (min-width: 1024px) {
+/* An iPad held upright, or sharing its screen: the menu becomes a rail of icons, so the page keeps the width. */
+@media (min-width: 744px) and (max-width: 1099px) {
+	:root { --side: calc(80px + max(8px, env(safe-area-inset-left, 0px))); --pad: 24px; }
+	.rail-only { display: block !important; }
+	.tabbar { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: 8px; }
+	.tabbar a { flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0; }
+	.tabbar a .tab-label { flex: none; font-size: 11px; }
+	.tabbar a .tab-dot { display: block; }
+	.tabbar .tab-count, .side-more > :not(.side-settings), .tabbar .side-brand span, .side-settings .side-n { display: none !important; }
+	.tabbar .side-brand { padding: 0 0 18px; }
+	.side-more { margin-top: 0; }
+	.tabbar .side-settings { height: 56px; margin-top: auto; font-size: 11px; color: inherit; }
+	.tabbar .side-settings > span:first-of-type { flex: none; }
+}
+/* A phone on its side is wide but very short. */
+@media (min-width: 744px) and (max-height: 480px) {
+	.tabbar { padding-top: calc(8px + var(--sat)); padding-bottom: 8px; }
+	.tabbar a { height: 48px; }
+	.tabbar .side-brand { display: none !important; }
+	.side-more { flex: none; margin-top: 2px; }
+	.pane { padding-top: 16px; }
+}
+/* Two columns from the width where each still holds a phone's worth of page: iPad upright beside the rail, iPad on its side, desktop. */
+@media (min-width: 820px) {
 	.pane > main { max-width: 1120px; }
 	.pane > main.step, .pane > main.settings { max-width: 720px; }
-	.board-top { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+	.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); align-items: start; }
+	.pane > main.step.is-wide { max-width: 1120px; }
+	.board-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.board-rest { columns: 2; column-gap: 16px; }
 	.board-rest > .section { break-inside: avoid; margin: 0 0 16px; }
-	.dash { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 40px; align-items: start; margin-top: 24px; }
-	.dash-rest > :first-child { margin-top: 0; }
+	.dash { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 clamp(24px, 3.4vw, 40px); align-items: start; margin-top: 24px; }
+	.dash > :only-child { grid-column: 1 / -1; }
+	.dash > *, .dash-rest > :first-child { margin-top: 0; }
 	main.cols { columns: 2; column-gap: 16px; }
-	main.cols > .page-head, main.cols > h1 { column-span: all; }
+	main.cols > :not(.section) { column-span: all; }
 	main.cols > h1 { margin-bottom: 28px; }
+	main.cols > .section.card > h2 { font: 500 12px var(--mono); letter-spacing: 0.09em; }
+	main.cols > h1 + .meta-line { margin: -16px 0 24px; }
 	main.cols > .section { break-inside: avoid; margin: 0 0 16px; }
 }
+@media (min-width: 1100px) {
+	.board-top { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+}
 @media (min-width: 1360px) {
-	.xp-card { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); }
-	.xp-side { display: block; padding-right: 28px; border-right: var(--hairline) solid var(--line); }
-	.xp-stats { grid-template-columns: 1fr 1fr; margin-top: 20px; padding: 18px 0 0; border-left: 0; border-top: var(--hairline) solid var(--line); }
 	.board-rest { columns: 3; }
 }

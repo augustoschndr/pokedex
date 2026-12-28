@@ -15,10 +15,14 @@
 	{#if data.decisions.length === 0}
 		<p class="lede">Nothing waiting on you.</p>
 	{:else}
-		<div class="stack" style="margin-top: 20px">
+		<div class="decide-grid">
 			{#each data.decisions as item (item.id)}
 				<DecisionCard {item} />
 			{/each}
 		</div>
 	{/if}
 </main>
+
+<style>
+	.decide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; margin-top: 20px; }
+</style>

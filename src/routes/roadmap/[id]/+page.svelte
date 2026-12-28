@@ -82,6 +82,7 @@
 <svelte:head><title>{piece.title} · Pokedex</title></svelte:head>
 
 <main class="piece">
+	<header>
 	<a class="back-btn" href="/roadmap">
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 		Roadmap
@@ -98,9 +99,11 @@
 	{/if}
 	{#if data.missing}<p class="error" role="alert">{data.missing === 1 ? 'A picture or video has' : `${data.missing} pictures or videos have`} not arrived yet. Tell Claude below before you post.</p>{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	</header>
 
 	{#if editing}
 		<form
+			class="words"
 			method="POST"
 			action="?/save"
 			use:enhance={keepForm((end) => {
@@ -120,7 +123,7 @@
 			</div>
 		</form>
 	{:else}
-		<ol class="posts">
+		<ol class="posts words">
 			{#each piece.posts as post, i}
 				<li class="card">
 					{#if heading(i)}<p class="post-n">{heading(i)}</p>{/if}
@@ -150,6 +153,7 @@
 				</li>
 			{/each}
 		</ol>
+		<div class="act">
 		{#if plan?.platform === 'instagram' && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
 		{#if data.publish?.status === 'sent' && data.publish.url}
 			<p class="see"><a class="pill secondary" href={data.publish.url} target="_blank" rel="noreferrer">See it on {PLATFORM_NAME[data.publish.platform]}</a></p>
@@ -172,9 +176,10 @@
 				{#if !locked}<button class="text-btn" type="button" onclick={() => { drafts = piece.posts.map((p) => p.text); editing = true; }}>Edit the text</button>{/if}
 			</form>
 		{/if}
+		</div>
 	{/if}
 
-	<section class="section">
+	<section class="section talk">
 		<h2>Notes to Claude</h2>
 		<Notes notes={data.notes} about={{ kind: 'piece', id: piece.id }} placeholder="What should change here, or in the next one?" />
 	</section>
@@ -184,6 +189,14 @@
 
 <style>
 	.piece { max-width: 640px !important; }
+	/* The post on the left, what you do with it on the right, in reach without scrolling to the end. */
+	@media (min-width: 1000px) {
+		.piece { max-width: 1040px !important; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto 1fr; column-gap: 40px; align-items: start; }
+		header { grid-column: 1 / -1; }
+		.words { grid-row: 2 / span 2; }
+		.act, .talk { grid-column: 2; }
+		.act > :global(:first-child) { margin-top: 24px; }
+	}
 	.check-first { margin-top: 16px; }
 	.posts { list-style: none; display: grid; gap: 12px; margin-top: 24px; }
 	.post-n { margin-bottom: 8px; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }

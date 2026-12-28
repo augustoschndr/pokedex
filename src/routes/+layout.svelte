@@ -23,6 +23,13 @@
 	import { applyTheme } from '$lib/theme';
 	import { onMount } from 'svelte';
 
+	/** Detail pages scroll inside the shell, where SvelteKit does not keep the place by itself. */
+	const detail = () => document.querySelector('.pane.detail');
+	export const snapshot = {
+		capture: () => detail()?.scrollTop ?? 0,
+		restore: (top: number) => detail()?.scrollTo(0, top)
+	};
+
 	let { data, children } = $props();
 	const path = $derived(page.url.pathname);
 	const showTabs = $derived(Boolean(data.user && data.tabs && showsTabs(path)));

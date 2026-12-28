@@ -20,7 +20,7 @@
 
 <svelte:head><title>Roadmap · Pokedex</title></svelte:head>
 
-<main>
+<main class="cols">
 	<a class="back-btn" href="/more">
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 		Library
@@ -36,6 +36,7 @@
 	{#if next}
 		<div class="hero-card next">
 			{#if next.cover}<img class="cover" src="/api/v1/media/{next.cover}" alt="" width="1000" height="563" />{/if}
+			<div class="words">
 			<p class="hero-lead">{next.id === data.due ? 'Post today' : next.post_on ? `Next · ${formatShort(next.post_on)}` : 'Next'}</p>
 			<h2>{next.title}</h2>
 			<p class="hero-body">{[next.brand, next.channel, next.count > 1 ? `${next.count} posts` : 'One post'].filter(Boolean).join(' · ')}</p>
@@ -43,6 +44,7 @@
 				Open the post
 				<span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>
+			</div>
 		</div>
 	{/if}
 
@@ -72,6 +74,14 @@
 	.next { margin-top: 24px; }
 	.next h2 { margin-top: 16px; font-size: 26px; line-height: 1.1; }
 	.cover { display: block; width: calc(100% + 24px); max-width: none; height: auto; aspect-ratio: 16 / 9; margin: -12px -12px 20px; border-radius: 14px; object-fit: cover; }
+	@media (min-width: 744px) {
+		.next { display: flex; align-items: stretch; gap: 28px; margin: 20px 0 16px; padding: 12px; }
+		.cover { flex: 1 1 56%; width: 0; min-width: 0; margin: 0; }
+		.words { flex: 1 1 44%; display: flex; flex-direction: column; min-width: 0; padding: 16px 16px 12px 0; }
+		.words:first-child { padding-left: 16px; }
+		.words .pill-btn { margin-top: auto; }
+		.words .hero-body { margin-bottom: 20px; }
+	}
 	.section > h2 { display: flex; justify-content: space-between; }
 	.count { font-variant-numeric: tabular-nums; }
 	.is-out .row-title { color: var(--muted); }

@@ -14,7 +14,7 @@
 
 <svelte:head><title>Sunday review · Pokedex</title></svelte:head>
 
-<main class="step">
+<main class="step is-wide">
 	<a class="back-btn" href="/learn/bank" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
 			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -40,7 +40,7 @@
 	{#if data.review.open.length}
 		<section class="section">
 			<h2>Log what they brought · {data.review.open.length}</h2>
-			<div class="stack">
+			<div class="stack card-grid">
 				{#each data.review.open as post (post.id)}
 					<article class="card">
 						<p class="guide-title">{post.title}</p>
@@ -128,6 +128,7 @@
 
 <style>
 	.lstats { margin-top: 24px; }
+	.card-grid { margin-top: 12px; }
 	.posts-link { margin-top: 16px; border-top: 1px solid var(--line); }
 	.lstat.is-hot b { color: var(--accent); }
 	ol.rows, ul.log { list-style: none; padding: 0; }

@@ -32,7 +32,8 @@
 	{#if !data.plan}
 		<p class="lede">No missions yet.</p>
 	{:else}
-		{#if points.length}<section class="section" style="margin-top: 24px">
+		<div class="dash">
+		{#if points.length}<section class="section deadlines">
 			<h2>Checkpoints · {reached} of {points.length} reached</h2>
 			<div class="rows">
 				{#each points as point (point.id)}
@@ -46,7 +47,7 @@
 				{/each}
 			</div>
 		</section>{/if}
-		<div class="stack" style="margin-top: 32px">
+		<div class="stack phases">
 			{#each data.plan.phases as phase (phase.id)}
 				{@const next = nextTask(phase)}
 				{@const frame = frameStage(phase.title)}
@@ -63,9 +64,13 @@
 				</a>
 			{/each}
 		</div>
+		</div>
 	{/if}
 </main>
 
 <style>
+	.deadlines { margin-top: 24px; }
+	.phases { margin-top: 32px; }
+	@media (min-width: 820px) { .deadlines, .phases { margin-top: 0; } }
 	.is-late { color: var(--danger); }
 </style>

@@ -28,6 +28,7 @@ test('a long drag or a flick changes tabs', () => {
 test('detail routes stay on the tab that owns them', () => {
 	assert.equal(tabRoot('/you/cf-cal'), '/you');
 	assert.equal(tabRoot('/learn/q-origin'), null);
+	assert.equal(tabRoot('/learn/journal'), '/learn');
 	assert.equal(tabRoot('/week/plan'), '/more');
 	assert.equal(tabRoot('/plan/phase-logbook'), '/more');
 	assert.equal(tabRoot('/settings'), '/more');
