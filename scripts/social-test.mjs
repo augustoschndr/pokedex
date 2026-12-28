@@ -113,7 +113,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (at === 'GET graph.facebook.com/v26.0/9/media') return send({ data: [...ig.posts].reverse() });
 	const views = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)\/insights$/.exec(at);
-	if (views) return views[1] === 'p1' ? send({ data: [{ name: 'views', values: [{ value: 420 }] }] }) : send({ error: { message: 'No insights for this one' } }, 400);
+	if (views) return ['p1', 'p70'].includes(views[1]) ? send({ data: [{ name: 'views', values: [{ value: 420 }] }] }) : send({ error: { message: 'No insights for this one' } }, 400);
 	if (at === 'GET cdn.test/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(pic);
 	const post = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)$/.exec(at);
 	if (post) return send({ permalink: ig.posts.find((p) => p.id === post[1]).permalink });
@@ -382,6 +382,12 @@ try {
 	failedWith(await act('/learn/review?/link', { id: film, link: 'https://youtu.be/notmine12345' }), 'not on an account');
 	assert.equal((await act('/learn/review?/link', { id: film, link: 'https://www.youtube.com/watch?v=vid12345678' })).type, 'success');
 	assert.equal((await posts()).find((p) => p.source === 'q-two').counted.replies, 4);
+
+	// Views of an old post: asked for once, then kept
+	ig.posts.unshift({ id: 'p70', caption: 'From long ago', permalink: 'https://www.instagram.com/p/OLD/', timestamp: new Date(Date.now() - 60 * 864e5).toISOString(), comments_count: 1 });
+	for (let i = 0; i < 2; i++) await act('/settings/accounts?/count', {});
+	assert.equal(seen.filter((s) => s.at.endsWith('/p70/insights')).length, 1);
+	assert.equal(store.prepare("SELECT views FROM remote_post WHERE remote_id = 'p70'").get().views, 420);
 
 	// The Posts page: the real posts, with their picture and numbers
 	const published = (await (await fetch(`${origin}/api/v1/posts`, { headers: { authorization: `Bearer ${token}` } })).json()).published;
