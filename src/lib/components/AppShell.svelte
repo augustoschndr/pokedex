@@ -390,9 +390,12 @@
 			{/each}
 		</div>
 		{#if !onTab}
-			<div class="pane is-active detail">
-				{@render children()}
-			</div>
+			<!-- A new pane for each page, so it opens at the top. The layout's snapshot brings the place back on Back. -->
+			{#key path}
+				<div class="pane is-active detail">
+					{@render children()}
+				</div>
+			{/key}
 		{/if}
 	</div>
 	<TabBar path={barPath} pending={pending} side={tabs.side} />

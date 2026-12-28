@@ -275,7 +275,7 @@
 		{#if briefNote}<p class="meta" role="status">{briefNote}</p>{/if}
 	</section>
 
-	<section class="section">
+	<section class="section card">
 		<h2>Delete everything</h2>
 		<p class="meta" style="margin-top: 8px">Type {phrase} to confirm. This cannot be undone.</p>
 		<input class="field" style="margin-top: 12px" bind:value={confirm} autocomplete="off" spellcheck="false" />

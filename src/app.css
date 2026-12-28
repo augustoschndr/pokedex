@@ -1056,7 +1056,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.stage {
 		left: var(--side);
 		top: max(calc(10px + var(--sat)), env(titlebar-area-height, 0px));
-		right: 10px;
+		right: max(10px, env(safe-area-inset-right, 0px));
 		bottom: calc(10px + var(--sab));
 		border: var(--hairline) solid var(--line);
 		border-radius: 24px;
@@ -1180,7 +1180,7 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 }
 /* An iPad held upright, or sharing its screen: the menu becomes a rail of icons, so the page keeps the width. */
 @media (min-width: 744px) and (max-width: 1099px) {
-	:root { --side: 88px; --pad: 24px; }
+	:root { --side: calc(80px + max(8px, env(safe-area-inset-left, 0px))); --pad: 24px; }
 	.rail-only { display: block !important; }
 	.tabbar { padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: 8px; }
 	.tabbar a { flex-direction: column; justify-content: center; gap: 2px; height: 56px; padding: 0; }
@@ -1210,10 +1210,12 @@ h1 .soft { display: block; color: color-mix(in srgb, var(--ink) 38%, transparent
 	.board-rest { columns: 2; column-gap: 16px; }
 	.board-rest > .section { break-inside: avoid; margin: 0 0 16px; }
 	.dash { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 clamp(24px, 3.4vw, 40px); align-items: start; margin-top: 24px; }
+	.dash > :only-child { grid-column: 1 / -1; }
 	.dash > *, .dash-rest > :first-child { margin-top: 0; }
 	main.cols { columns: 2; column-gap: 16px; }
 	main.cols > :not(.section) { column-span: all; }
 	main.cols > h1 { margin-bottom: 28px; }
+	main.cols > .section.card > h2 { font: 500 12px var(--mono); letter-spacing: 0.09em; }
 	main.cols > h1 + .meta-line { margin: -16px 0 24px; }
 	main.cols > .section { break-inside: avoid; margin: 0 0 16px; }
 }
