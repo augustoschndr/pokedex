@@ -37,6 +37,8 @@
 		</a>
 	</div>
 
+	<div class="board-card wide-only"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+
 	<section class="xp-card wide-only" aria-label="XP">
 		<div class="xp-side">
 			<p class="xp-label">Earned</p>
@@ -60,9 +62,12 @@
 				{/each}
 			</ol>
 		</div>
-		<div class="xp-belt"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
-		<div class="xp-belt"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	</section>
+
+	<div class="board-card wide-only">
+		<a class="week-link" href="/week" aria-label="Your week"><WeekStrip days={data.weekDays} today={data.date} /></a>
+		<WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} />
+	</div>
 	</div>
 
 	{#if data.due && coach.url !== `/roadmap/${encodeURIComponent(data.due.id)}`}
@@ -205,12 +210,12 @@
 </main>
 
 <style>
-	.xp-belt { grid-column: 1 / -1; padding-top: 20px; border-top: var(--hairline) solid var(--line); }
 	.belt-row { margin-top: 32px; }
 	.due { margin-top: 12px; }
 	.is-late { color: var(--danger); }
-	.week-strip { display: block; margin-top: 28px; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
-	.week-strip:active { opacity: 0.55; }
+	.week-strip { margin-top: 28px; }
+	.week-strip, .week-link { display: block; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
+	.week-strip:active, .week-link:active { opacity: 0.55; }
 	.week-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 	.first { display: flex; gap: 12px; margin-top: 16px; }
 	.brief-title { margin-top: 8px; font-size: 22px; line-height: 1.15; letter-spacing: -0.025em; }

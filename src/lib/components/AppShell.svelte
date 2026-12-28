@@ -358,7 +358,7 @@
 	{#if title}<title>{title} · Pokedex</title>{/if}
 </svelte:head>
 
-<div class="app-shell" bind:this={shell}>
+<div class="app-shell" class:is-quiet={!onTab && tabRoot(path) === '/learn'} bind:this={shell}>
 	<div class="stage">
 		<div
 			class="pager"

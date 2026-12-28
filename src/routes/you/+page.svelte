@@ -192,13 +192,16 @@
 
 <style>
 	.list { margin-top: 8px; }
-	.new-task { margin-top: 16px; column-span: all; }
-	@media (min-width: 1024px) { .new-task { margin: -8px 0 24px; } }
+	.new-task { margin-top: 16px; }
+	/* Beside the title, so the first list starts higher. */
+	@media (min-width: 744px) { .new-task { width: max-content; margin: -52px 0 24px auto; } }
+	@media (min-width: 820px) { .new-task { margin-top: -80px; } }
 	.is-late { color: var(--danger); }
 	.mission-bar { display: block; height: 4px; margin-top: 8px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 	.mission-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
 	.back { min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 600; }
 	.todo-xp { flex: none; align-self: center; font-family: var(--mono); font-size: 12px; color: var(--accent); font-variant-numeric: tabular-nums; }
 	.todo-xp.is-won { color: var(--muted); }
-	.todo :global(.chips) { margin-top: 8px; }
+	/* Brand and phase share a line when there is room. */
+	.todo :global(.chips) { display: inline-flex; margin: 8px 8px 0 0; }
 </style>

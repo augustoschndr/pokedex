@@ -15,7 +15,7 @@
 	const busy = $derived(data.days.filter((d) => d.posts.length || d.tasks.length));
 </script>
 
-<main class="cols">
+<main class="cols week">
 	<p class="page-head"><span>(03)</span><span>{data.dateLabel || 'Week'}</span></p>
 	<h1>
 		This week
@@ -43,7 +43,7 @@
 		</div>
 	</section>
 
-	<section class="section">
+	<section class="section days">
 		<h2>Day by day</h2>
 		{#if data.intro && !busy.length}<p class="meta" style="margin-top: 8px">{data.intro}</p>{/if}
 		{#each busy as d (d.day)}
@@ -87,9 +87,16 @@
 </main>
 
 <style>
-	.strip, .dragon { break-inside: avoid; }
 	.strip { margin-top: 24px; }
 	.dragon { margin-top: 24px; padding-bottom: 12px; }
+	/* The week itself on the left, what is in it on the right. */
+	@media (min-width: 820px) {
+		.week { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 24px; align-items: start; columns: auto; }
+		.week > :is(.page-head, h1) { grid-column: 1 / -1; }
+		.week > .strip { margin-top: 0; }
+		.week > .days { grid-column: 2; grid-row: 3 / span 3; }
+		.dragon { margin-bottom: 16px; }
+	}
 	.dragon-top { display: flex; align-items: center; gap: 12px; }
 	.dragon-top > div { flex: 1; min-width: 0; }
 	.dragon h2 { margin-top: 12px; font-family: var(--font); font-size: 26px; font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; }

@@ -26,7 +26,7 @@
 
 <svelte:head><title>Content bank · Pokedex</title></svelte:head>
 
-<main class="step">
+<main class="step is-wide">
 	<a class="back-btn" href="/learn" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
 			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -44,7 +44,7 @@
 		<p class="lede" style="margin-top: 12px">Nothing waiting. Run any format on the trail again and the new piece lands here.</p>
 	{:else}
 		<p class="lede" style="margin-top: 12px">Everything you wrote, assembled. Post it for real, then mark it here: +{POST_XP} XP, the biggest win in the game.</p>
-		<div class="stack" style="margin-top: 24px">
+		<div class="stack card-grid" style="margin-top: 24px">
 			{#each data.pieces as piece (piece.id)}
 				<article class="card">
 					<p class="guide-title">{piece.title}</p>

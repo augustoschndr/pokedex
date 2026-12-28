@@ -168,6 +168,7 @@
 <style>
 	.hero-card { margin-top: 24px; }
 	.hero-card h2 { margin-top: 16px; font-size: 30px; line-height: 1.06; font-weight: 400; letter-spacing: -0.035em; color: inherit; }
+	@media (min-width: 820px) { .hero-card { margin-top: 0; } }
 	.lstats { margin-top: 24px; }
 	.lstat.is-hot b { color: var(--accent); }
 	.goal-bar { height: 3px; margin-top: 16px; background: var(--line); overflow: hidden; }

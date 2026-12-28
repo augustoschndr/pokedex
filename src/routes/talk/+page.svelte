@@ -19,7 +19,8 @@
 	</a>
 	<h1 style="margin-top: 16px">Claude <span class="soft">what you say here changes the plan</span></h1>
 	<p class="meta" style="margin-top: 12px; max-width: 56ch">Not a live chat. Claude reads your notes on its next update, usually a weekday morning, and answers here.</p>
-	<Notes notes={data.notes} placeholder="What changed? What is stuck? What should we do next?" />
+	<div class="dash">
+	<div class="talk"><Notes notes={data.notes} placeholder="What changed? What is stuck? What should we do next?" /></div>
 
 	<section class="section">
 		<h2>How we work</h2>
@@ -29,4 +30,5 @@
 			{/each}
 		</ol>
 	</section>
+	</div>
 </main>

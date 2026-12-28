@@ -22,7 +22,7 @@
 
 <svelte:head><title>Journal · Pokedex</title></svelte:head>
 
-<main class="step">
+<main class="step is-wide">
 	<a class="back-btn" href="/learn" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
 			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -32,7 +32,9 @@
 	<h1 class="head">Journal <span class="soft">what you are living</span></h1>
 	<p class="lede sub">The good lines go out as Mindcrumbs, and the ones that keep coming back become the Letter.</p>
 
+	<div class="dash">
 	<form
+		class="write"
 		method="POST"
 		action="?/add"
 		use:enhance={() => async ({ update, result }) => {
@@ -46,6 +48,7 @@
 	</form>
 
 	{#if data.entries.length}
+		<div>
 		<p class="tag list-tag">Entries</p>
 		<ul class="entries">
 			{#each data.entries as entry (entry.id)}
@@ -64,7 +67,9 @@
 				</li>
 			{/each}
 		</ul>
+		</div>
 	{/if}
+	</div>
 </main>
 
 <style>
@@ -74,6 +79,11 @@
 	.entry:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 	.save { margin-top: 16px; }
 	.list-tag { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--ink); }
+	@media (min-width: 820px) {
+		.write { position: sticky; top: 0; }
+		.entry { margin-top: 0; min-height: 280px; }
+		.list-tag { margin-top: 0; }
+	}
 	.entries { list-style: none; }
 	.entry-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
 	.entry-text { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
