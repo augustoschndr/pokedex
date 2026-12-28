@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import BeltStrip from '$lib/components/BeltStrip.svelte';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
+	import PostThumb from '$lib/components/PostThumb.svelte';
 	import WeekGoal from '$lib/components/WeekGoal.svelte';
+	import WeekStrip from '$lib/components/WeekStrip.svelte';
+	import WornCard from '$lib/components/WornCard.svelte';
+	import { daysTo, diffDays } from '$lib/calendar';
 	import Tags from '$lib/components/Tags.svelte';
 	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
-	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
+	import { WEEK_GOAL, WEEKLY_POSTS } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
 	let { data } = $props();
@@ -27,7 +30,7 @@
 	<div class="hero-card">
 		<p class="hero-lead">{coach.lead}</p>
 		<h1>{coach.title}</h1>
-		<p class="hero-body">{coach.body}</p>
+		{#if coach.body}<p class="hero-body">{coach.body}</p>{/if}
 		<a class="pill-btn" href={coach.url}>
 			{coach.cta}
 			<span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
@@ -58,17 +61,22 @@
 			</ol>
 		</div>
 		<div class="xp-belt"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
-		<div class="xp-belt"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+		<div class="xp-belt"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	</section>
 	</div>
 
-	<div class="belt-row narrow-only"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
-	<div class="belt-row narrow-only"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+	{#if data.due && coach.url !== `/roadmap/${encodeURIComponent(data.due.id)}`}
+		<a class="row due" href="/roadmap/{data.due.id}">
+			<PostThumb thumb={data.due.thumb} channel={data.due.channel} />
+			<div class="row-main"><p class="row-title">{data.due.title}</p><p class="row-sub">{data.due.channel ?? 'Post'} · its day is here</p></div>
+			<span class="row-end is-hot">Post it</span>
+		</a>
+	{/if}
 
-	<a class="lstats week-strip narrow-only" href="/week">
-		<div class="lstat"><b>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></b><span>posts this week</span></div>
-		<div class="lstat"><b>{Math.min(data.rhythm.letters, WEEKLY_LETTERS)}<small> / {WEEKLY_LETTERS}</small></b><span>Letter</span></div>
-		<div class="lstat"><b>{Math.min(data.rhythm.journal, WEEKLY_JOURNAL)}<small> / {WEEKLY_JOURNAL}</small></b><span>journal days</span></div>
+	<div class="belt-row narrow-only"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+	<a class="week-strip narrow-only" href="/week">
+		<WeekStrip days={data.weekDays} today={data.date} />
+		<span class="week-line"><span>{data.weekXp} of {WEEK_GOAL} XP this week</span><span>{Math.min(data.rhythm.posts, WEEKLY_POSTS)} of {WEEKLY_POSTS} posts</span></span>
 	</a>
 
 	<div class="board-rest">
@@ -86,20 +94,15 @@
 			{#if item.slipped && item.movedFrom}
 				<p class="slipped">Moved from {item.movedFrom}</p>
 			{/if}
-			{#if item.summary}<p class="meta" style="margin-top: 12px">{item.summary}</p>{/if}
-			{#if item.steps.length}
-				<ol class="steps">
-					{#each item.steps as step, index}
-						<li>
-							<span class="step-n" aria-hidden="true">{index + 1}</span>
-							<div class="step-body">
-								<p class="guide-title">{step.title}</p>
-								{#if step.detail}<p class="small" style="margin-top: 4px">{step.detail}</p>{/if}
-							</div>
-						</li>
-					{/each}
-				</ol>
-			{/if}
+			{#if item.steps.length && !item.done}
+				<div class="first">
+					<span class="step-n" aria-hidden="true">1</span>
+					<div class="step-body">
+						<p class="guide-title">{item.steps[0].title}</p>
+						{#if item.steps[0].detail}<p class="small" style="margin-top: 4px">{item.steps[0].detail}</p>{/if}
+					</div>
+				</div>
+			{:else if item.summary}<p class="meta" style="margin-top: 12px">{item.summary}</p>{/if}
 			<div class="stack" style="margin-top: 16px">
 				{#if item.script}
 					{@const script = item.script}
@@ -108,7 +111,7 @@
 					</button>
 					<a class="text-btn" href={item.href} style="text-align: center">All the details</a>
 				{:else}
-					<a class="pill secondary full" href={item.href}>All the details</a>
+					<a class="pill secondary full" href={item.href}>{item.done ? 'All the details' : item.steps.length > 1 ? `Start, ${item.steps.length} steps` : 'Open the task'}</a>
 				{/if}
 			</div>
 		</section>
@@ -146,6 +149,18 @@
 						<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 					</a>
 				{/each}
+			{/if}
+			{#if data.checkpoint?.due}
+				<a class="row narrow-only" href="/plan/{encodeURIComponent(data.checkpoint.phase_id)}#plan-{data.checkpoint.id}">
+					<div class="row-main"><p class="row-title">{data.checkpoint.title}</p><p class="row-sub">Next checkpoint</p></div>
+					<span class="row-end" class:is-late={diffDays(data.date, data.checkpoint.due) < 0}>{daysTo(data.date, data.checkpoint.due)}</span>
+				</a>
+			{/if}
+			{#if coach.question}
+				<a class="row" href="/learn">
+					<div class="row-main"><p class="row-title">{coach.question}</p><p class="row-sub">Still to decide in this phase</p></div>
+					<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+				</a>
 			{/if}
 			<a class="row" href="/learn/journal">
 				<div class="row-main">
@@ -190,8 +205,13 @@
 </main>
 
 <style>
-	.belt-row { margin-top: 24px; }
 	.xp-belt { grid-column: 1 / -1; padding-top: 20px; border-top: var(--hairline) solid var(--line); }
-	.week-strip { margin-top: 24px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+	.belt-row { margin-top: 32px; }
+	.due { margin-top: 12px; }
+	.is-late { color: var(--danger); }
+	.week-strip { display: block; margin-top: 28px; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
+	.week-strip:active { opacity: 0.55; }
+	.week-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+	.first { display: flex; gap: 12px; margin-top: 16px; }
 	.brief-title { margin-top: 8px; font-size: 22px; line-height: 1.15; letter-spacing: -0.025em; }
 </style>

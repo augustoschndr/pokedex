@@ -6,7 +6,8 @@ import { awayTasks, currentDecisions, currentPlan, currentTodos } from './conten
 import { db, getMeta } from './db';
 import { learnProgress } from './learn';
 import { unreadNotes } from './notes';
-import { listPieces } from './pieces';
+import { duePiece, listPieces, pieceDay, stillOf } from './pieces';
+import { addDays, startOfWeek } from '$lib/calendar';
 import { morePage, todayPage, weekPage } from './screens';
 
 function count(table: 'journal' | 'post_log', userId: string): number {
@@ -37,6 +38,18 @@ export function tabsData(userId: string) {
 	const pieces = listPieces(userId);
 	const roadmap = { posted: pieces.filter((p) => p.posted_day).length, total: pieces.length };
 	const { belt, trees, dragons } = progress;
+	const due = duePiece(userId);
+	const week = weekPage(userId);
+	// Monday to Sunday: the XP that grew a tree, the posts of the Roadmap and the tasks of the brief.
+	const monday = startOfWeek(progress.today);
+	const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((day) => ({
+		day,
+		xp: progress.days.find((d) => d.day === day)?.xp ?? 0,
+		posts: pieces
+			.filter((p) => pieceDay(p, due?.id, progress.today) === day)
+			.map((p) => ({ id: p.id, title: p.title, channel: p.channel, posted: p.posted_day !== null, due: p.id === due?.id, thumb: stillOf(p, 'thumb') })),
+		tasks: week.items.filter((item) => item.date === day)
+	}));
 	// Missions: the parts of the plan with a deadline or an open task, nearest deadline first.
 	const missions = (currentPlan(userId)?.phases ?? [])
 		.flatMap((p) => (p.milestones.length ? p.milestones.map((m) => ({ ...m, href: `/plan/${p.id}#plan-${m.id}` })) : [{ ...p, due: null, reached_on: null, href: `/plan/${p.id}` }]))
@@ -57,6 +70,8 @@ export function tabsData(userId: string) {
 			weekXp: progress.weekXp,
 			date: progress.today,
 			checkpoint: nextCheckpoint(userId),
+			weekDays,
+			due: due && { id: due.id, title: due.title, channel: due.channel, thumb: stillOf(due, 'thumb') },
 			days: progress.days,
 			belt,
 			trees,
@@ -67,7 +82,7 @@ export function tabsData(userId: string) {
 			open
 		},
 		learn: { progress },
-		week: { ...weekPage(userId), rhythm: progress.week, xp: progress.weekXp, phase },
+		week: { ...week, days: weekDays, rhythm: progress.week, xp: progress.weekXp, phase },
 		you: { ...todos, decisions: pending, missions, date: progress.today, away: awayTasks(userId) },
 		more: {
 			...morePage(userId),

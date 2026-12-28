@@ -3,6 +3,7 @@ import { POST_XP } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
 import { nowIso, nowMs } from './time';
+import { mediaFile } from './media';
 
 /** One post of a thread, with the files that go on it. */
 export type PiecePost = { label?: string; text: string; media: string[] };
@@ -36,6 +37,18 @@ export function listPieces(userId: string): PieceView[] {
 export function getPiece(userId: string, id: string): PieceView | null {
 	const row = db().prepare(`SELECT ${COLUMNS} FROM piece WHERE user_id = ? AND id = ? AND archived = 0`).get(userId, id) as Row | undefined;
 	return row ? view(row) : null;
+}
+
+/** A light picture of the piece, uploaded beside its first file: `thumb-<name>.webp` for lists, `cover-<name>.webp` for the big card. */
+export function stillOf(piece: PieceView, size: 'thumb' | 'cover'): string | null {
+	const first = piece.posts.flatMap((post) => post.media)[0];
+	const name = first && `${size}-${first.replace(/\.[^.]+$/, '')}.webp`;
+	return name && mediaFile(name) ? name : null;
+}
+
+/** The day a piece shows under in the week: when it went out, today if it is the one to post, else its planned day. */
+export function pieceDay(piece: PieceView, due: string | undefined, today: string): string | null {
+	return piece.posted_day ?? (piece.id === due ? today : piece.post_on);
 }
 
 /** The one piece to post now: the oldest whose day has come, and nothing more on a day you already posted one. */

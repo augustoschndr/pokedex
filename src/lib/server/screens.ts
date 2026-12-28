@@ -51,6 +51,7 @@ export type DayItem = {
 	kind: 'todo' | 'week';
 	id: string;
 	title: string;
+	date: string;
 	dateLabel: string;
 	done: boolean;
 	phase: string | null;
@@ -104,7 +105,7 @@ function asFocus(item: ScheduledItem & { when: 'today' | 'next' }, today: string
 		summary: item.summary,
 		duration: item.duration,
 		meta: item.meta,
-		steps: item.steps.slice(0, 4),
+		steps: item.steps,
 		script: item.script,
 		done: item.done,
 		phase: item.phase,
@@ -121,6 +122,7 @@ function asDay(item: ScheduledItem): DayItem {
 		kind: item.kind,
 		id: item.id,
 		title: item.title,
+		date: item.date,
 		dateLabel: formatDayNum(item.date),
 		done: item.done,
 		phase: item.phase,

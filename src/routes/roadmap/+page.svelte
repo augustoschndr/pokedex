@@ -1,10 +1,21 @@
 <script lang="ts">
-	import { formatShort } from '$lib/calendar';
+	import PostThumb from '$lib/components/PostThumb.svelte';
+	import { addDays, diffDays, formatShort, startOfWeek } from '$lib/calendar';
 
 	let { data } = $props();
 	const posted = $derived(data.pieces.filter((p) => p.posted_day).length);
 	const next = $derived(data.pieces.find((p) => p.id === data.due) ?? data.pieces.find((p) => !p.posted_day) ?? null);
-	const parts = $derived([...new Set(data.pieces.map((p) => p.part ?? 'Posts'))].map((name) => ({ name, pieces: data.pieces.filter((p) => (p.part ?? 'Posts') === name) })));
+	// Seven days at a time, Monday first. Late ones stay in their own week, and pieces without a day come last.
+	const weeks = $derived([...new Set(data.pieces.map((p) => (p.post_on ? startOfWeek(p.post_on) : '')))].map((week) => ({ week, pieces: data.pieces.filter((p) => (p.post_on ? startOfWeek(p.post_on) : '') === week) })));
+	const thisWeek = $derived(startOfWeek(data.today));
+	const day = (iso: string) => formatShort(iso).split(', ')[1];
+	const name = (week: string) => {
+		if (!week) return 'No day yet';
+		const away = diffDays(thisWeek, week);
+		return away === 0 ? 'This week' : away === 7 ? 'Next week' : away === -7 ? 'Last week' : `${day(week)} to ${day(addDays(week, 6))}`;
+	};
+	const late = (p: (typeof data.pieces)[number]) => !p.posted_day && p.id !== data.due && !!p.post_on && p.post_on < data.today;
+	const weekday = (iso: string) => formatShort(iso).split(',')[0];
 </script>
 
 <svelte:head><title>Roadmap · Pokedex</title></svelte:head>
@@ -24,6 +35,7 @@
 
 	{#if next}
 		<div class="hero-card next">
+			{#if next.cover}<img class="cover" src="/api/v1/media/{next.cover}" alt="" width="1000" height="563" />{/if}
 			<p class="hero-lead">{next.id === data.due ? 'Post today' : next.post_on ? `Next · ${formatShort(next.post_on)}` : 'Next'}</p>
 			<h2>{next.title}</h2>
 			<p class="hero-body">{[next.brand, next.channel, next.count > 1 ? `${next.count} posts` : 'One post'].filter(Boolean).join(' · ')}</p>
@@ -34,20 +46,21 @@
 		</div>
 	{/if}
 
-	{#each parts as part (part.name)}
+	{#each weeks as group (group.week)}
 		<section class="section">
-			<h2>{part.name}</h2>
+			<h2>{name(group.week)}<span class="count">{group.pieces.filter((p) => p.posted_day).length}/{group.pieces.length}</span></h2>
 			<div class="rows">
-				{#each part.pieces as piece (piece.id)}
-					<a class="row" href="/roadmap/{piece.id}">
-						<span class="mark" class:is-out={piece.posted_day} class:is-due={piece.id === data.due} aria-hidden="true">
-							{#if piece.posted_day}<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2.5 7.2l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /></svg>{/if}
-						</span>
+				{#each group.pieces as piece (piece.id)}
+					<a class="row" class:is-out={piece.posted_day} href="/roadmap/{piece.id}">
+						<PostThumb thumb={piece.thumb} channel={piece.channel} size={60} />
 						<div class="row-main">
 							<p class="row-title">{piece.title}</p>
-							<p class="row-sub">{[piece.brand, piece.channel].filter(Boolean).join(' · ')}</p>
+							<p class="row-sub">{[piece.channel, piece.count > 1 ? `${piece.count} posts` : ''].filter(Boolean).join(' · ')}</p>
 						</div>
-						<span class="row-end" class:is-hot={piece.id === data.due}>{piece.posted_day ? 'Posted' : piece.id === data.due ? 'Today' : piece.post_on ? formatShort(piece.post_on) : ''}</span>
+						<span class="row-end" class:is-hot={piece.id === data.due} class:is-late={late(piece)}>
+							{#if piece.posted_day}<svg class="tick" width="20" height="20" viewBox="0 0 20 20" fill="none" role="img" aria-label="Posted"><path d="M4.5 10.5l3.7 3.7 7.3-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+							{:else}{piece.id === data.due ? 'Today' : late(piece) ? 'Late' : piece.post_on ? weekday(piece.post_on) : ''}{/if}
+						</span>
 					</a>
 				{/each}
 			</div>
@@ -58,7 +71,10 @@
 <style>
 	.next { margin-top: 24px; }
 	.next h2 { margin-top: 16px; font-size: 26px; line-height: 1.1; }
-	.mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: var(--hairline) solid var(--line); border-radius: 50%; }
-	.mark.is-due { border: 2px solid var(--accent); }
-	.mark.is-out { border: 0; background: var(--accent); color: #fff; }
+	.cover { display: block; width: calc(100% + 24px); max-width: none; height: auto; aspect-ratio: 16 / 9; margin: -12px -12px 20px; border-radius: 14px; object-fit: cover; }
+	.section > h2 { display: flex; justify-content: space-between; }
+	.count { font-variant-numeric: tabular-nums; }
+	.is-out .row-title { color: var(--muted); }
+	.is-late { color: var(--danger); }
+	.tick { color: var(--accent); }
 </style>
