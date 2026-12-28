@@ -511,15 +511,15 @@ input.step-note { min-height: 40px; margin-top: 8px; padding: 8px 12px; font-siz
 	z-index: 2;
 	inset: auto 0 0;
 	height: calc(var(--tab-clear) + 8px);
-	background: linear-gradient(transparent, var(--bg) 72%);
+	background: linear-gradient(transparent, var(--bg) 36%);
 	pointer-events: none;
 }
-/* Same edges and corners as the cards above it: a full pill lines up on paper but looks narrower. */
+/* A little narrower than the content above it, on purpose, with the cards' corners. */
 .tabbar {
 	position: absolute;
 	z-index: 40;
-	left: var(--pad);
-	right: var(--pad);
+	left: calc(var(--pad) + 8px);
+	right: calc(var(--pad) + 8px);
 	bottom: calc(var(--tab-gap) + var(--sab));
 	height: var(--tab-h);
 	display: grid;
