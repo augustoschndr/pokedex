@@ -105,7 +105,7 @@ function asFocus(item: ScheduledItem & { when: 'today' | 'next' }, today: string
 		summary: item.summary,
 		duration: item.duration,
 		meta: item.meta,
-		steps: item.steps.slice(0, 4),
+		steps: item.steps,
 		script: item.script,
 		done: item.done,
 		phase: item.phase,

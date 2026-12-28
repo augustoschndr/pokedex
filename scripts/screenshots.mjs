@@ -153,8 +153,8 @@ async function learnShots(page) {
 	await shot(page, 'learn-journal');
 	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
 	await page.goto(origin + '/week', { waitUntil: 'networkidle' });
-	await page.locator('.pane.is-active .row', { hasText: 'Posts' }).getByText('1 / 3').waitFor();
-	await page.locator('.pane.is-active .row', { hasText: 'Journal days' }).getByText('1 / 5').waitFor();
+	await page.locator('.pane.is-active .beat', { hasText: 'Posts' }).getByText('1/3').waitFor();
+	await page.locator('.pane.is-active .beat', { hasText: 'Journal days' }).getByText('1/5').waitFor();
 	await page.goto(origin + '/learn', { waitUntil: 'networkidle' });
 	// A decision is made by writing it in the journal.
 	const decision = page.locator('.decide a').first();

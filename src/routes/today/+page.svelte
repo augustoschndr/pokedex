@@ -30,7 +30,7 @@
 	<div class="hero-card">
 		<p class="hero-lead">{coach.lead}</p>
 		<h1>{coach.title}</h1>
-		<p class="hero-body">{coach.body}</p>
+		{#if coach.body}<p class="hero-body">{coach.body}</p>{/if}
 		<a class="pill-btn" href={coach.url}>
 			{coach.cta}
 			<span class="arr" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
@@ -65,7 +65,7 @@
 	</section>
 	</div>
 
-	{#if data.due && coach.url !== `/roadmap/${data.due.id}`}
+	{#if data.due && coach.url !== `/roadmap/${encodeURIComponent(data.due.id)}`}
 		<a class="row due" href="/roadmap/{data.due.id}">
 			<PostThumb thumb={data.due.thumb} channel={data.due.channel} />
 			<div class="row-main"><p class="row-title">{data.due.title}</p><p class="row-sub">{data.due.channel ?? 'Post'} · its day is here</p></div>
@@ -94,7 +94,7 @@
 			{#if item.slipped && item.movedFrom}
 				<p class="slipped">Moved from {item.movedFrom}</p>
 			{/if}
-			{#if item.steps.length}
+			{#if item.steps.length && !item.done}
 				<div class="first">
 					<span class="step-n" aria-hidden="true">1</span>
 					<div class="step-body">
@@ -111,7 +111,7 @@
 					</button>
 					<a class="text-btn" href={item.href} style="text-align: center">All the details</a>
 				{:else}
-					<a class="pill secondary full" href={item.href}>{item.steps.length > 1 ? `Start, ${item.steps.length} steps` : 'Open the task'}</a>
+					<a class="pill secondary full" href={item.href}>{item.done ? 'All the details' : item.steps.length > 1 ? `Start, ${item.steps.length} steps` : 'Open the task'}</a>
 				{/if}
 			</div>
 		</section>

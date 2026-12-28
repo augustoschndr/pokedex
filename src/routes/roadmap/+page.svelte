@@ -14,6 +14,7 @@
 		const away = diffDays(thisWeek, week);
 		return away === 0 ? 'This week' : away === 7 ? 'Next week' : away === -7 ? 'Last week' : `${day(week)} to ${day(addDays(week, 6))}`;
 	};
+	const late = (p: (typeof data.pieces)[number]) => !p.posted_day && p.id !== data.due && !!p.post_on && p.post_on < data.today;
 	const weekday = (iso: string) => formatShort(iso).split(',')[0];
 </script>
 
@@ -56,9 +57,9 @@
 							<p class="row-title">{piece.title}</p>
 							<p class="row-sub">{[piece.channel, piece.count > 1 ? `${piece.count} posts` : ''].filter(Boolean).join(' · ')}</p>
 						</div>
-						<span class="row-end" class:is-hot={piece.id === data.due}>
+						<span class="row-end" class:is-hot={piece.id === data.due} class:is-late={late(piece)}>
 							{#if piece.posted_day}<svg class="tick" width="20" height="20" viewBox="0 0 20 20" fill="none" role="img" aria-label="Posted"><path d="M4.5 10.5l3.7 3.7 7.3-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-							{:else}{piece.id === data.due ? 'Today' : piece.post_on ? weekday(piece.post_on) : ''}{/if}
+							{:else}{piece.id === data.due ? 'Today' : late(piece) ? 'Late' : piece.post_on ? weekday(piece.post_on) : ''}{/if}
 						</span>
 					</a>
 				{/each}
@@ -74,5 +75,6 @@
 	.section > h2 { display: flex; justify-content: space-between; }
 	.count { font-variant-numeric: tabular-nums; }
 	.is-out .row-title { color: var(--muted); }
+	.is-late { color: var(--danger); }
 	.tick { color: var(--accent); }
 </style>

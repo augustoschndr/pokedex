@@ -53,7 +53,7 @@
 					{#each d.posts as post (post.id)}
 						<a class="item" href="/roadmap/{post.id}">
 							<PostThumb thumb={post.thumb} channel={post.channel} />
-							<div class="row-main"><p class="row-title">{post.title}</p><p class="row-sub">{post.channel ?? 'Post'}{post.posted ? ' · posted' : ''}</p></div>
+							<div class="row-main"><p class="row-title">{post.title}</p><p class="row-sub">{post.channel ?? 'Post'}{post.posted ? ' · posted' : d.day < data.today ? ' · late' : ''}</p></div>
 							{#if post.posted}<svg class="tick" width="20" height="20" viewBox="0 0 20 20" fill="none" role="img" aria-label="Done"><path d="M4.5 10.5l3.7 3.7 7.3-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 							{:else if post.due}<span class="now">Post it</span>{/if}
 						</a>
