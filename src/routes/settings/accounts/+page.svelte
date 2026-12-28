@@ -8,7 +8,7 @@
 	const GUIDE = 'https://github.com/augustoschndr/pokedex/blob/main/docs/SOCIAL.md';
 	const PLATFORMS: { id: Platform; does: string; keys: string[] }[] = [
 		{ id: 'x', does: 'Posts from the Roadmap and reads your posts once a day. X charges per use, usually less than US$5 a month.', keys: ['X_CLIENT_ID', 'X_CLIENT_SECRET'] },
-		{ id: 'instagram', does: 'Posts Reels, pictures and carousels, and reads views, likes and comments. Free. Needs a Business or Creator profile.', keys: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'] },
+		{ id: 'instagram', does: 'Posts Reels, pictures and carousels, and reads views, likes and comments. Free. Needs a Business or Creator profile.', keys: ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID'] },
 		{ id: 'youtube', does: 'Reads views, likes and comments. Free, no sign-in. Uploads stay by hand.', keys: ['YOUTUBE_API_KEY', 'YOUTUBE_CHANNEL'] }
 	];
 
@@ -32,7 +32,7 @@
 		Settings
 	</a>
 	<h1 style="margin-top: 16px">Accounts <span class="soft">where your posts go out</span></h1>
-	{#if data.connected}<p class="meta" role="status">{data.connected} is connected.</p>{/if}
+	{#if data.connected}<p class="meta" role="status">Connected: {data.connected}</p>{/if}
 	{#if data.problem}<p class="error" role="alert">Not connected. {data.problem}</p>{/if}
 
 	{#each PLATFORMS as platform (platform.id)}
@@ -66,13 +66,14 @@
 			{#if !data.ready[platform.id]}
 				<div class="card setup">
 					<p class="guide-title">Not set up yet</p>
-					<p class="meta">Add {#each platform.keys as key, i (key)}{i ? ' and ' : ''}<code>{key}</code>{/each} in Coolify, then redeploy. <a href="{GUIDE}#{platform.id}" target="_blank" rel="noreferrer">Steps</a></p>
+					<p class="meta">Add {#each platform.keys as key, i (key)}{!i ? '' : i === platform.keys.length - 1 ? ' and ' : ', '}<code>{key}</code>{/each} in Coolify, then redeploy. <a href="{GUIDE}#{platform.id}" target="_blank" rel="noreferrer">Steps</a></p>
 					{#if platform.id !== 'youtube'}<p class="meta">Callback address:<br /><code class="address">{data.callback}{platform.id}/callback</code></p>{/if}
 				</div>
 			{:else if platform.id === 'youtube'}
 				{#if !mine.length}<p class="meta does">Ready. Tap “Count now” below to find your channel.</p>{/if}
 			{:else}
 				<a class="pill" class:secondary={mine.length > 0 && !mine.some((a) => a.problem)} href="/api/v1/social/{platform.id}/start" data-sveltekit-reload>{mine.some((a) => a.problem) ? 'Sign in again' : mine.length ? 'Add another account' : `Connect ${PLATFORM_NAME[platform.id]}`}</a>
+				{#if platform.id === 'instagram'}<p class="small muted extra">One sign-in covers all your profiles. Tick every one on Meta’s screen, also those already connected.</p>{/if}
 				{#if platform.id === 'x' && mine.length}<p class="small muted extra">X counts replies for US$0.001 a post only on the account that owns the app. A second account costs US$0.005.</p>{/if}
 			{/if}
 		</section>

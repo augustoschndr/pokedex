@@ -28,13 +28,19 @@ A bare name such as `untitledfolderr.co` counts as a link, for the price and for
 <a id="instagram"></a>
 ## Instagram
 
+Pokedex uses Meta's Unified Login, the only Instagram sign-in that new apps can set up.
+
 1. Each profile must be public and a **Business** or **Creator** account (Instagram app, Settings, Account type and tools).
-2. At [developers.facebook.com](https://developers.facebook.com/apps) create a **Business** app and add the **Instagram** product, "API setup with Instagram login".
-3. Add each profile there as an account, and accept the invite on that profile. Your own accounts need no App Review.
-4. In the app's permissions, make sure `instagram_business_basic`, `instagram_business_content_publish` and `instagram_business_manage_insights` are added. The last one is only for views.
-5. Under **Set up Instagram business login**, add the redirect `https://pokedex.folderr.co/api/v1/social/instagram/callback`.
-6. Copy the **Instagram app ID** and **Instagram app secret** (not the Meta app's) into `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`.
-7. In Pokedex: **Connect Instagram**, once per profile.
+2. At [developers.facebook.com](https://developers.facebook.com/apps) create an app with the use case **Manage messaging & content on Instagram** (under Content management). Give it a **business portfolio**: without one, the setup tab does not show.
+3. Open **Use cases**, **Customize**, **API setup with Unified login**. If you are asked to choose, take this one. Your app keeps the one you pick.
+4. Under **Configure your app**: **Create new configuration**, then **Edit permissions**. Keep `instagram_basic`, `instagram_manage_messages` (Meta requires it, Pokedex does not use it) and `instagram_content_publish`, and add `instagram_manage_insights`, which is only for views. You can take the ads ones off. Look at the token expiration in the preview: with "never" you do not have to sign in again, else Pokedex tells you when it ends.
+5. Press **Use this configuration**, set the redirect to `https://pokedex.folderr.co/api/v1/social/instagram/callback`, and save.
+6. Copy the **Login URL**. The number after `config_id=` goes into `META_CONFIG_ID`.
+7. In **App settings**, **Basic**, copy the **App ID** and **App secret** into `META_APP_ID` and `META_APP_SECRET`. Not the Instagram app ID and secret.
+8. In [Meta Business settings](https://business.facebook.com/settings), under **Accounts**, **Instagram accounts**, check that every profile is in the same business portfolio, and add the ones that are not.
+9. In Pokedex: **Connect Instagram**. Sign in with the **Facebook account that created the app**, as without App Review only people with a role on the app can connect. Tick every profile: one sign-in covers them all. When you add one later, tick the others again too.
+
+If a profile is missing on Meta's screen, it is a personal account or it belongs to another business portfolio.
 
 <a id="youtube"></a>
 ## YouTube

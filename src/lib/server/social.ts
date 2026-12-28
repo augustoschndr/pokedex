@@ -44,7 +44,11 @@ export async function call(url: string, init: RequestInit = {}, timeout = 30_000
 	const body = (await response.json().catch(() => ({}))) as Answer;
 	if (response.ok) return body;
 	if (response.status >= 500) throw new Error(`it is having trouble (${response.status})`);
-	throw new Refused(reason(body, response.status), response.status);
+	// Meta says 400 for everything. These codes are its own trouble or a timeout, so the post may still be out.
+	const code = body.error?.code;
+	if ([-2, -1, 1, 2].includes(code)) throw new Error(`it is having trouble (${code})`);
+	// And these are a sign-in that ended.
+	throw new Refused(reason(body, response.status), code === 190 || code === 102 ? 401 : response.status);
 }
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -75,13 +79,16 @@ function unlock(value: string): string {
 	}
 }
 
+/** Instagram through Meta's Unified Login, the only one new apps can use. */
+export const GRAPH = 'https://graph.facebook.com/v26.0';
+
 const env = (key: string) => process.env[key]?.trim() || '';
 
 export const configured = (platform: Platform): boolean =>
 	platform === 'x'
 		? Boolean(env('X_CLIENT_ID') && env('X_CLIENT_SECRET'))
 		: platform === 'instagram'
-			? Boolean(env('INSTAGRAM_APP_ID') && env('INSTAGRAM_APP_SECRET'))
+			? Boolean(env('META_APP_ID') && env('META_APP_SECRET') && env('META_CONFIG_ID'))
 			: Boolean(env('YOUTUBE_API_KEY') && env('YOUTUBE_CHANNEL'));
 
 export type Account = {
@@ -123,8 +130,8 @@ function saveAccount(userId: string, platform: Platform, a: NewAccount): void {
 }
 
 /** Counts right after a sign-in, so the first numbers are there when you look. */
-function firstCount(userId: string, platform: Platform, id: string): void {
-	tried.delete(`${platform}:${id}`);
+function firstCount(userId: string, platform: Platform, ...ids: string[]): void {
+	for (const id of ids) tried.delete(`${platform}:${id}`);
 	void countReplies(userId).catch(() => undefined);
 }
 
@@ -151,8 +158,8 @@ export function signInUrl(userId: string, platform: 'x' | 'instagram'): string {
 		const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
 		return `https://x.com/i/oauth2/authorize?${new URLSearchParams({ ...common, client_id: env('X_CLIENT_ID'), scope: X_SCOPES, code_challenge: challenge, code_challenge_method: 'S256' })}`;
 	}
-	// force_reauth asks which account, so a second and third profile can be added.
-	return `https://www.instagram.com/oauth/authorize?${new URLSearchParams({ ...common, client_id: env('INSTAGRAM_APP_ID'), scope: 'instagram_business_basic,instagram_business_content_publish,instagram_business_manage_insights', force_reauth: 'true' })}`;
+	// prompt=login offers the Instagram sign-in too, also when Facebook is open in this browser. What it may do is set in the configuration.
+	return `https://www.facebook.com/dialog/oauth?${new URLSearchParams({ ...common, client_id: env('META_APP_ID'), config_id: env('META_CONFIG_ID'), prompt: 'login' })}`;
 }
 
 /** Trades the code for a sign-in and saves the account. Throws when the state is not one of ours. */
@@ -177,16 +184,13 @@ export async function finishSignIn(platform: 'x' | 'instagram', state: string, c
 		firstCount(row.user_id, 'x', me.id);
 		return `@${me.username}`;
 	}
-	const secret = env('INSTAGRAM_APP_SECRET');
-	const first = await call('https://api.instagram.com/oauth/access_token', { method: 'POST', body: new URLSearchParams({ ...grant, client_id: env('INSTAGRAM_APP_ID'), client_secret: secret }) });
-	const short = first.data?.[0]?.access_token ?? first.access_token;
-	const long = await call(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: secret, access_token: short })}`);
-	const who = await call('https://graph.instagram.com/me?fields=user_id,username', { headers: bearer(long.access_token) });
-	const me = who.data?.[0] ?? who;
-	if (!me.user_id || !me.username) throw new Refused('Instagram did not say which account this is. Is it a Business or Creator profile?', 400);
-	saveAccount(row.user_id, 'instagram', { id: String(me.user_id), handle: `@${me.username}`, token: long.access_token, expiresIn: long.expires_in ?? 5_184_000 });
-	firstCount(row.user_id, 'instagram', String(me.user_id));
-	return `@${me.username}`;
+	// One sign-in covers every profile you tick on Meta's screen, and they share its key.
+	const t = await call(`${GRAPH}/oauth/access_token?${new URLSearchParams({ ...grant, client_id: env('META_APP_ID'), client_secret: env('META_APP_SECRET') })}`);
+	const mine = ((await call(`${GRAPH}/me/assigned_instagram_accounts?fields=id,username&limit=100`, { headers: bearer(t.access_token) })).data ?? []) as Answer[];
+	if (!mine.length) throw new Refused("Meta shared no Instagram profile. Tick your profiles on Meta's screen, and check that each one is a Business or Creator account.", 400);
+	for (const { id, username } of mine) saveAccount(row.user_id, 'instagram', { id: String(id), handle: `@${username}`, token: t.access_token, expiresIn: t.expires_in });
+	firstCount(row.user_id, 'instagram', ...mine.map((m) => String(m.id)));
+	return mine.map((m) => `@${m.username}`).join(', ');
 }
 
 const tried = new Map<string, number>();
@@ -218,19 +222,9 @@ async function renew({ user_id, platform, account_id }: Account): Promise<string
 		store(t.access_token, t.refresh_token ?? refresh, t.expires_in ?? 7200);
 		return t.access_token;
 	}
-	const token = unlock(a.token);
-	if (left <= 0) throw new Refused('Sign in again', 401);
-	// Instagram's lasts 60 days and can be renewed once it is a day old.
-	if (left < 45 * DAY && nowMs() - a.issued_epoch > DAY) {
-		try {
-			const t = await call(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token })}`);
-			store(t.access_token, null, t.expires_in ?? 5_184_000);
-			return t.access_token;
-		} catch {
-			// The old one still works for weeks. The next check tries again.
-		}
-	}
-	return token;
+	// Instagram's lasts as long as the Meta configuration says. When it ends, you sign in again.
+	if (a.expires_epoch && left <= 0) throw new Refused('Sign in again', 401);
+	return unlock(a.token);
 }
 
 /* Reading replies */
@@ -309,7 +303,7 @@ async function readPosts(account: Account, since: number): Promise<Remote[]> {
 	}
 	if (account.platform === 'instagram') {
 		const query = new URLSearchParams({ fields: 'id,caption,permalink,timestamp,comments_count,like_count,media_type,media_url,thumbnail_url,children{media_type,media_url,thumbnail_url}', limit: '50' });
-		const body = await call(`https://graph.instagram.com/v25.0/${account.account_id}/media?${query}`, { headers: bearer(await freshToken(account)) });
+		const body = await call(`${GRAPH}/${account.account_id}/media?${query}`, { headers: bearer(await freshToken(account)) });
 		return ((body.data ?? []) as Answer[])
 			.map((m) => {
 				const child = m.children?.data?.[0];
@@ -346,7 +340,7 @@ async function addInstagramViews(account: Account, posts: Remote[]): Promise<voi
 		posts
 			.filter((p) => p.at > nowMs() - 35 * DAY)
 			.map(async (post) => {
-				const body = await call(`https://graph.instagram.com/v25.0/${post.id}/insights?metric=views`, { headers }).catch(() => null);
+				const body = await call(`${GRAPH}/${post.id}/insights?metric=views`, { headers }).catch(() => null);
 				const views = body?.data?.[0]?.values?.[0]?.value ?? body?.data?.[0]?.total_value?.value;
 				if (Number.isInteger(views)) post.views = views;
 			})
@@ -419,7 +413,9 @@ export function noteProblem(account: Account, error: unknown): void {
 	const text = error.status === 401 ? 'Sign in again' : error.message;
 	const before = getAccount(account.user_id, account.platform, account.account_id)?.problem;
 	db().prepare('UPDATE social_account SET problem = ? WHERE user_id = ? AND platform = ? AND account_id = ?').run(text, account.user_id, account.platform, account.account_id);
-	if (!before) void pushToUser(account.user_id, { title: `${PLATFORM_NAME[account.platform]} stopped answering`, body: `${account.handle}: ${text}`, url: '/settings/accounts' }).catch(() => undefined);
+	// Instagram profiles share one sign-in: say it once, not once per profile.
+	const said = error.status === 401 && accounts(account.user_id).some((a) => a.platform === account.platform && a.account_id !== account.account_id && a.problem === text);
+	if (!before && !said) void pushToUser(account.user_id, { title: `${PLATFORM_NAME[account.platform]} stopped answering`, body: `${account.handle}: ${text}`, url: '/settings/accounts' }).catch(() => undefined);
 }
 
 const EVERY: Record<Platform, number> = { x: DAY, instagram: 3 * 3_600_000, youtube: 3 * 3_600_000 };

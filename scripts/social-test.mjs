@@ -83,11 +83,14 @@ const server = http.createServer(async (req, res) => {
 			includes: { media: [{ media_key: 'k1', type: 'photo', url: 'https://cdn.test/pic.png' }] }
 		});
 
-	if (at === 'POST api.instagram.com/oauth/access_token') return send({ data: [{ access_token: 'short', user_id: '9' }] });
-	if (at === 'GET graph.instagram.com/access_token') return send({ access_token: 'long', expires_in: 5184000 });
-	if (host === 'graph.instagram.com' && req.headers.authorization !== 'Bearer long') return send({ error: { message: 'Invalid token' } }, 401);
-	if (at === 'GET graph.instagram.com/me') return send({ data: [{ user_id: '9', username: 'escape' }] });
-	if (at === 'POST graph.instagram.com/v25.0/9/media') {
+	if (at === 'GET graph.facebook.com/v26.0/oauth/access_token') {
+		const { client_id, client_secret, code, redirect_uri } = Object.fromEntries(url.searchParams);
+		return client_id === 'mid' && client_secret === 'ms' && code === 'k' && redirect_uri === `${origin}/api/v1/social/instagram/callback` ? send({ access_token: 'long' }) : send({ error: { message: 'Bad code' } }, 400);
+	}
+	if (host === 'graph.facebook.com' && (ig.ended || req.headers.authorization !== 'Bearer long')) return send({ error: { message: 'Session has expired', code: 190 } }, 400);
+	if (at === 'GET graph.facebook.com/v26.0/me/assigned_instagram_accounts') return send({ data: ig.none ? [] : [{ id: '9', username: 'escape' }, { id: '10', username: 'reate' }] });
+	if (at === 'GET graph.facebook.com/v26.0/10/media') return send({ data: [] });
+	if (at === 'POST graph.facebook.com/v26.0/9/media') {
 		const id = `c${ig.containers.size + 1}`;
 		const link = body.video_url ?? body.image_url;
 		let file = null;
@@ -98,20 +101,21 @@ const server = http.createServer(async (req, res) => {
 		ig.containers.set(id, { ...body, file, status: 'FINISHED' });
 		return send({ id });
 	}
-	const container = /^GET graph\.instagram\.com\/v25\.0\/(c\d+)$/.exec(at);
+	const container = /^GET graph\.facebook\.com\/v26\.0\/(c\d+)$/.exec(at);
 	if (container) return send({ status_code: ig.containers.get(container[1]).status });
-	if (at === 'POST graph.instagram.com/v25.0/9/media_publish') {
+	if (at === 'POST graph.facebook.com/v26.0/9/media_publish') {
 		const made = ig.containers.get(body.creation_id);
 		made.status = 'PUBLISHED';
 		ig.posts.push({ id: `p${ig.posts.length + 1}`, caption: made.caption, permalink: `https://www.instagram.com/reel/R${ig.posts.length + 1}/`, timestamp: new Date().toISOString(), comments_count: 2, like_count: 9, media_type: 'VIDEO', thumbnail_url: 'https://cdn.test/pic.png' });
 		if (ig.breakPublish) return (ig.breakPublish = false), req.socket.destroy();
+		if (ig.troublePublish) return (ig.troublePublish = false), send({ error: { message: 'Instagram server error', code: -1 } }, 400);
 		return send({ id: ig.posts.at(-1).id });
 	}
-	if (at === 'GET graph.instagram.com/v25.0/9/media') return send({ data: [...ig.posts].reverse() });
-	const views = /^GET graph\.instagram\.com\/v25\.0\/(p\d+)\/insights$/.exec(at);
+	if (at === 'GET graph.facebook.com/v26.0/9/media') return send({ data: [...ig.posts].reverse() });
+	const views = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)\/insights$/.exec(at);
 	if (views) return views[1] === 'p1' ? send({ data: [{ name: 'views', values: [{ value: 420 }] }] }) : send({ error: { message: 'No insights for this one' } }, 400);
 	if (at === 'GET cdn.test/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(pic);
-	const post = /^GET graph\.instagram\.com\/v25\.0\/(p\d+)$/.exec(at);
+	const post = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)$/.exec(at);
 	if (post) return send({ permalink: ig.posts.find((p) => p.id === post[1]).permalink });
 
 	if (at === 'GET www.googleapis.com/youtube/v3/channels') return send({ items: url.searchParams.get('forHandle') === '@escape' ? [{ id: 'UCabc' }] : [] });
@@ -131,7 +135,7 @@ async function start() {
 		env: {
 			...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin, DATABASE_PATH: dbPath, INGEST_TOKEN: token, SESSION_SECRET: sessionSecret,
 			VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: 'mailto:test@example.com', WEBAUTHN_RP_ID: '127.0.0.1', TZ: 'America/Sao_Paulo', SEED_DEMO: '0', BODY_SIZE_LIMIT: '8388608',
-			SOCIAL_STUB: `http://127.0.0.1:${server.address().port}`, X_CLIENT_ID: 'xid', X_CLIENT_SECRET: 'xs', INSTAGRAM_APP_ID: 'iid', INSTAGRAM_APP_SECRET: 'is', YOUTUBE_API_KEY: 'yk', YOUTUBE_CHANNEL: 'escape'
+			SOCIAL_STUB: `http://127.0.0.1:${server.address().port}`, X_CLIENT_ID: 'xid', X_CLIENT_SECRET: 'xs', META_APP_ID: 'mid', META_APP_SECRET: 'ms', META_CONFIG_ID: 'mc', YOUTUBE_API_KEY: 'yk', YOUTUBE_CHANNEL: 'escape'
 		},
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
@@ -183,7 +187,7 @@ try {
 	const reel = (id) => piece(id, 'Instagram', [{ label: 'Script', text: 'Say this' }, { label: 'Caption', text: `The caption of ${id} for Instagram` }]);
 	const ingest = (pieces) =>
 		fetch(`${origin}/api/v1/ingest`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'b1', type: 'ad_hoc', pieces }) }).then(async (r) => (assert.equal(r.status, 200), r.json()));
-	await ingest([thread('t1'), thread('t2'), thread('t3'), thread('t4'), thread('t5'), piece('long', 'X', [{ text: 'a'.repeat(281) }]), reel('r1'), reel('r2'), piece('c1', 'Instagram', [{ text: 'A carousel caption', media: ['a.png', 'v.mp4'] }]), ...['X', 'Instagram'].map((channel) => piece(`twin-${channel}`, channel, [{ text: 'Exactly the same words went out in two places' }])), piece('short', 'X', [{ text: 'New: reate.app & more' }]), piece('taken', 'X', [{ text: 'One that gets taken over' }, { text: 'And its second' }]), piece('odd', 'X', [{ text: 'A text that X changes' }])]);
+	await ingest([thread('t1'), thread('t2'), thread('t3'), thread('t4'), thread('t5'), piece('long', 'X', [{ text: 'a'.repeat(281) }]), reel('r1'), reel('r2'), reel('r3'), piece('c1', 'Instagram', [{ text: 'A carousel caption', media: ['a.png', 'v.mp4'] }]), ...['X', 'Instagram'].map((channel) => piece(`twin-${channel}`, channel, [{ text: 'Exactly the same words went out in two places' }])), piece('short', 'X', [{ text: 'New: reate.app & more' }]), piece('taken', 'X', [{ text: 'One that gets taken over' }, { text: 'And its second' }]), piece('odd', 'X', [{ text: 'A text that X changes' }])]);
 
 	// Signing in
 	assert.equal((await fetch(`${origin}/api/v1/social/x/start`, { redirect: 'manual' })).headers.get('location'), '/login', 'signing in needs a session');
@@ -192,11 +196,18 @@ try {
 	x.challenge = to.searchParams.get('code_challenge');
 	const callback = (platform, state) => fetch(`${origin}/api/v1/social/${platform}/callback?code=k&state=${state}`, { redirect: 'manual' }).then((r) => r.headers.get('location'));
 	assert.match(await callback('x', crypto.randomUUID()), /problem=/, 'a made-up state is refused');
-	const igState = new URL((await get('/api/v1/social/instagram/start')).headers.get('location')).searchParams.get('state');
+	const meta = async () => new URL((await get('/api/v1/social/instagram/start')).headers.get('location')).searchParams;
+	ig.none = true;
+	assert.match(await callback('instagram', (await meta()).get('state')), /problem=Meta\+shared\+no/, 'no profile ticked');
+	ig.none = false;
+	const toMeta = await meta();
+	assert.deepEqual([toMeta.get('client_id'), toMeta.get('config_id')], ['mid', 'mc']);
+	const igState = toMeta.get('state');
+	assert.match((await fetch(`${origin}/api/v1/social/instagram/callback?error=server_error&state=${igState}`, { redirect: 'manual' })).headers.get('location'), /Instagram\+refused/);
 	assert.match(await callback('x', igState), /problem=/, 'a state only works for its own platform');
 	assert.match(await callback('x', to.searchParams.get('state')), /connected=%40baltha/);
 	assert.match(await callback('x', to.searchParams.get('state')), /problem=/, 'a state works once');
-	assert.match(await callback('instagram', igState), /connected=%40escape/);
+	assert.match(await callback('instagram', igState), /connected=%40escape%2C\+%40reate/, 'one sign-in, every profile');
 	assert.ok(!fs.readFileSync(dbPath).includes('"long"') && store.prepare('SELECT token FROM social_account').all().every((a) => !/^(x\d|long|short)$/.test(a.token)), 'tokens are stored encrypted');
 
 	// A whole thread
@@ -318,6 +329,15 @@ try {
 	assert.equal(ig.posts.length, 2);
 	assert.equal(row('r2').url, 'https://www.instagram.com/reel/R2/');
 
+	// Meta's own trouble comes as a 400, and the post can be out all the same: looked for, not published twice
+	await attach('r3');
+	ig.troublePublish = true;
+	await publish('r3', '9');
+	await settled('r3', 'unsure');
+	await publish('r3', '9');
+	await settled('r3', 'sent');
+	assert.equal(ig.posts.length, 3);
+
 	// A carousel, with the PNG turned into a JPEG
 	await publish('c1', '9');
 	await settled('c1', 'sent');
@@ -396,10 +416,12 @@ try {
 	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review', '/published', '/published?on=x%3A%40baltha', '/published/x/100', '/published/instagram/p1']) assert.equal((await get(page)).status, 200, page);
 	const exported = await (await get('/api/v1/me/export')).text();
 	assert.ok(exported.includes('"@baltha"') && !/refresh"|"token"/.test(exported), 'the export has no sign-ins');
+	ig.ended = true;
+	assert.match(JSON.stringify(await act('/settings/accounts?/count', {})), /Instagram @escape: sign in again/, 'Meta ended the sign-in');
 	assert.equal((await act('/settings/accounts?/forget', { platform: 'x', id: '77' })).type, 'success');
 	assert.equal(store.prepare("SELECT COUNT(*) AS n FROM social_account WHERE platform = 'x'").get().n, 0);
 	assert.equal(store.prepare("SELECT COUNT(*) AS n FROM remote_post WHERE platform = 'x'").get().n, 0);
-	assert.ok(!/Bearer|x\d+ |access_token=/.test(logs), 'nothing secret in the logs');
+	assert.ok(!/Bearer|x\d+ |access_token=|client_secret/.test(logs), 'nothing secret in the logs');
 	console.log('social flow ok');
 } catch (error) {
 	console.error(error, '\n', logs.slice(-1500), '\n', seen.slice(-5));

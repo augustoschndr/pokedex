@@ -5,7 +5,7 @@ import { db, owner } from './db';
 import { mediaFile, publicMediaUrl } from './media';
 import { getPiece, postPiece } from './pieces';
 import { pushToUser } from './push';
-import { bearer, call, countReplies, freshToken, getAccount, jsonBody, linkPost, noteProblem, ownXPosts, readAccount, Refused, xUrl, type Account } from './social';
+import { bearer, call, countReplies, freshToken, getAccount, GRAPH, jsonBody, linkPost, noteProblem, ownXPosts, readAccount, Refused, xUrl, type Account } from './social';
 import { nowMs } from './time';
 
 /** `ids` are the X posts already public, `container` is what Instagram prepared, `media` the Instagram post, `seen` posts on your profile you were already shown. */
@@ -267,12 +267,10 @@ async function uploadToX(account: Account, name: string): Promise<string> {
 	return data.id;
 }
 
-const INSTAGRAM = 'https://graph.instagram.com/v25.0';
-
 async function sendToInstagram(account: Account, part: Parts[number], { state, started, save, settled, goPublic }: Turn): Promise<string> {
 	const token = await freshToken(account);
-	const get = (path: string) => call(`${INSTAGRAM}/${path}`, { headers: bearer(token) });
-	const prepare = async (body: Record<string, unknown>) => String((await call(`${INSTAGRAM}/${account.account_id}/media`, jsonBody(token, body), 60_000)).id);
+	const get = (path: string) => call(`${GRAPH}/${path}`, { headers: bearer(token) });
+	const prepare = async (body: Record<string, unknown>) => String((await call(`${GRAPH}/${account.account_id}/media`, jsonBody(token, body), 60_000)).id);
 	const statusOf = async (id: string) => (await get(`${id}?fields=status_code,status`)) as { status_code: string; status?: string };
 	const ready = async (id: string) => {
 		for (const end = nowMs() + 15 * 60_000; nowMs() < end; await wait(5000)) {
@@ -308,7 +306,7 @@ async function sendToInstagram(account: Account, part: Parts[number], { state, s
 		settled();
 		save();
 		await ready(state.container!);
-		const out = await goPublic(() => call(`${INSTAGRAM}/${account.account_id}/media_publish`, jsonBody(token, { creation_id: state.container }), 60_000));
+		const out = await goPublic(() => call(`${GRAPH}/${account.account_id}/media_publish`, jsonBody(token, { creation_id: state.container }), 60_000));
 		if (!out.id) throw new Unsure('Instagram sent no number back for the post.');
 		state.media = String(out.id);
 	}
