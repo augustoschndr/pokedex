@@ -39,8 +39,15 @@ export type CoachInput = {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** The phase's first decision you have not written down yet, in its last week. */
+export function openQuestion(input: CoachInput): string | null {
+	const { section, daysLeft } = phaseOn(input.today);
+	if (!section || daysLeft > 7) return null;
+	return (section.decisions ?? []).find((q) => !input.decided.some((line) => line.includes(q))) ?? null;
+}
+
 /** Where the week and the phase stand, said only as loudly as the situation needs. */
-function tail(input: CoachInput): string {
+export function tail(input: CoachInput): string {
 	const toGo = WEEKLY_POSTS - input.week.posts;
 	const left = weekLeft(input.today);
 	const near = input.checkpoint && diffDays(input.today, input.checkpoint.due) <= 7 ? ` ${input.checkpoint.title}: ${daysTo(input.today, input.checkpoint.due).toLowerCase()}.` : '';
@@ -52,7 +59,7 @@ function tail(input: CoachInput): string {
 				: `${input.week.posts} of ${WEEKLY_POSTS} posts this week.`) + near;
 	const { section, daysLeft } = phaseOn(input.today);
 	if (!section || daysLeft > 7) return posts;
-	const open = (section.decisions ?? []).find((q) => !input.decided.some((line) => line.includes(q)));
+	const open = openQuestion(input);
 	return `${posts} ${daysLeft === 0 ? 'Last day of this phase.' : `${plural(daysLeft, 'day')} left in this phase.`}${open ? ` Still to decide: ${open}.` : ''}`;
 }
 

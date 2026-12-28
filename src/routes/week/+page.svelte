@@ -1,13 +1,18 @@
 <script lang="ts">
+	import PostThumb from '$lib/components/PostThumb.svelte';
+	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import { WEEK_GOAL, WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
 
 	let { data } = $props();
-	const width = $derived(data.total ? Math.round((data.done / data.total) * 100) : 0);
 	const rhythm = $derived([
-		['Posts', data.rhythm.posts, WEEKLY_POSTS, '/learn/bank'],
-		['Letter', data.rhythm.letters, WEEKLY_LETTERS, '/learn/q-letter'],
-		['Journal days', data.rhythm.journal, WEEKLY_JOURNAL, '/learn/journal']
-	] as const);
+		{ name: 'Posts', one: 'post', many: 'posts', have: Math.min(data.rhythm.posts, WEEKLY_POSTS), want: WEEKLY_POSTS, href: '/learn/bank' },
+		{ name: 'Letter', one: 'Letter', many: 'Letters', have: Math.min(data.rhythm.letters, WEEKLY_LETTERS), want: WEEKLY_LETTERS, href: '/learn/q-letter' },
+		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, WEEKLY_JOURNAL), want: WEEKLY_JOURNAL, href: '/learn/journal' }
+	]);
+	const missing = $derived(rhythm.filter((r) => r.have < r.want).map((r) => `${r.want - r.have} ${r.want - r.have === 1 ? r.one : r.many}`));
+	const ask = $derived(missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]);
+	const weekday = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' });
+	const busy = $derived(data.days.filter((d) => d.posts.length || d.tasks.length));
 </script>
 
 <main class="cols">
@@ -17,44 +22,53 @@
 		{#if data.phase}<span class="soft">{data.phase.daysLeft} {data.phase.daysLeft === 1 ? 'day' : 'days'} left in {data.phase.title}</span>{/if}
 	</h1>
 
-	<section class="section">
-		<h2>Rhythm · {data.xp} of {WEEK_GOAL} XP</h2>
-		<div class="meter" role="img" aria-label="{data.xp} of {WEEK_GOAL} XP this week"><span style:width="{Math.min(100, (data.xp / WEEK_GOAL) * 100)}%"></span></div>
-		<div class="rows">
-			{#each rhythm as [name, have, want, href] (name)}
-				<a class="row" {href}>
-					<div class="row-main"><p class="row-title">{name}</p></div>
-					<span class="pips" aria-hidden="true">
-						{#each Array(want) as _, i}<i class:is-on={i < have}></i>{/each}
-					</span>
-					<span class="row-end">{Math.min(have, want)} / {want}</span>
+	<div class="strip"><WeekStrip days={data.days} today={data.today} /></div>
+
+	<section class="hero-card dragon" aria-label="Rhythm">
+		<div class="dragon-top">
+			<div>
+				<p class="hero-lead">{data.xp} of {WEEK_GOAL} XP</p>
+				<h2>{missing.length ? 'This week’s dragon' : 'The dragon is yours'}</h2>
+				<p class="hero-body">{missing.length ? `${ask} to go.` : 'Posts, Letter and journal, all done.'}</p>
+			</div>
+			<img class:is-asleep={missing.length} src="/cards/dragon-big.webp" alt="" width="128" height="128" />
+		</div>
+		<div class="beats">
+			{#each rhythm as r (r.name)}
+				<a class="beat" href={r.href}>
+					<span class="pips" aria-hidden="true">{#each Array(r.want) as _, i}<i class:is-on={i < r.have}></i>{/each}</span>
+					<span class="beat-line"><span>{r.name}</span><b>{r.have}/{r.want}</b></span>
 				</a>
 			{/each}
 		</div>
 	</section>
 
 	<section class="section">
-		<h2>Shot list</h2>
-		{#if data.intro}<p class="meta" style="margin-top: 8px">{data.intro}</p>{/if}
-		{#if data.total === 0}
-			<p class="meta" style="margin-top: 8px">Nothing from the brief this week.</p>
+		<h2>Day by day</h2>
+		{#if data.intro && !busy.length}<p class="meta" style="margin-top: 8px">{data.intro}</p>{/if}
+		{#each busy as d (d.day)}
+			<div class="day" class:is-today={d.day === data.today} class:is-past={d.day < data.today}>
+				<p class="date"><b>{Number(d.day.slice(8))}</b><span>{d.day === data.today ? 'Today' : weekday(d.day)}</span></p>
+				<div class="items">
+					{#each d.posts as post (post.id)}
+						<a class="item" href="/roadmap/{post.id}">
+							<PostThumb thumb={post.thumb} channel={post.channel} />
+							<div class="row-main"><p class="row-title">{post.title}</p><p class="row-sub">{post.channel ?? 'Post'}{post.posted ? ' · posted' : ''}</p></div>
+							{#if post.posted}<svg class="tick" width="20" height="20" viewBox="0 0 20 20" fill="none" role="img" aria-label="Done"><path d="M4.5 10.5l3.7 3.7 7.3-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+							{:else if post.due}<span class="now">Post it</span>{/if}
+						</a>
+					{/each}
+					{#each d.tasks as task (task.kind + task.id)}
+						<a class="item task" class:done={task.done} href={task.href}>
+							<span class="dot" aria-hidden="true"></span>
+							<div class="row-main"><p class="row-title">{task.title}</p>{#if task.slipped && task.movedFrom}<p class="row-sub">Moved from {task.movedFrom}</p>{/if}</div>
+						</a>
+					{/each}
+				</div>
+			</div>
 		{:else}
-			<div class="meter" role="img" aria-label="{data.done} of {data.total} done">
-				<span style:width="{width}%"></span>
-			</div>
-			<div class="rows">
-				{#each data.items as item (item.kind + item.id)}
-					<a class="row" class:done={item.done} href={item.href}>
-						<span class="day">{item.dateLabel}</span>
-						<div class="row-main">
-							<p class="row-title">{item.title}</p>
-							{#if item.slipped && item.movedFrom}<p class="row-sub">Moved from {item.movedFrom}</p>{/if}
-						</div>
-						<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-					</a>
-				{/each}
-			</div>
-		{/if}
+			<p class="meta" style="margin-top: 8px">No posts or tasks have a day this week.</p>
+		{/each}
 	</section>
 
 	<section class="section">
@@ -73,8 +87,38 @@
 </main>
 
 <style>
+	.strip { margin-top: 24px; }
+	.dragon { margin-top: 24px; padding-bottom: 12px; }
+	.dragon-top { display: flex; align-items: center; gap: 12px; }
+	.dragon-top > div { flex: 1; min-width: 0; }
+	.dragon h2 { margin-top: 12px; font-family: var(--font); font-size: 26px; font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; }
+	.dragon-top img { flex: none; width: 128px; height: 128px; margin: -12px -12px -8px 0; }
+	/* Asleep until the week is whole: the same figure in stone. */
+	.is-asleep { filter: grayscale(1) brightness(0.8) contrast(0.92); }
+	@media (max-width: 359px) { .dragon-top img { width: 96px; height: 96px; } }
+	.beats { display: grid; grid-template-columns: 3fr 2.6fr 4.6fr; gap: 12px; margin-top: 20px; }
+	.beat { display: block; min-height: 44px; padding-top: 4px; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
+	.beat:active, .item:active { opacity: 0.55; }
 	.pips { display: flex; gap: 4px; }
-	.pips i { width: 16px; height: 6px; border-radius: 99px; background: var(--fill); }
-	.pips i.is-on { background: var(--accent); }
-	.day { flex: none; width: 48px; font-size: 13px; color: var(--muted); }
+	.pips i { flex: 1; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--bg) 22%, transparent); }
+	.pips i.is-on { background: #a9c5f0; }
+	:global([data-theme='dark']) .pips i.is-on { background: #2443c9; }
+	.beat-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 6px; margin-top: 8px; font-size: 13px; line-height: 1.35; }
+	.beat-line span { opacity: 0.78; white-space: nowrap; }
+	.beat-line b { font-weight: 500; font-variant-numeric: tabular-nums; }
+	.day { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+	.day:last-child { border-bottom: 0; }
+	.date { flex: none; width: 48px; padding-top: 6px; }
+	.date b { display: block; font-size: 28px; font-weight: 400; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+	.date span { display: block; margin-top: 6px; font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--muted); }
+	.is-today .date, .is-today .date span { color: var(--accent); }
+	.is-past .date { color: var(--muted); }
+	.items { flex: 1; min-width: 0; }
+	.item { display: flex; align-items: center; gap: 12px; min-height: 60px; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
+	.item.task { min-height: 48px; }
+	.tick { flex: none; color: var(--accent); }
+	.now { flex: none; padding: 6px 12px; border-radius: 99px; background: var(--accent); color: var(--bg); font-size: 14px; font-weight: 500; }
+	.dot { flex: none; width: 8px; height: 8px; margin: 0 27px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 28%, transparent); }
+	.item.done .dot { background: var(--accent); }
+	.item + .item { margin-top: 6px; }
 </style>

@@ -2,6 +2,7 @@ import { isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
+import { mediaFile } from './media';
 import { nowIso, nowMs } from './time';
 
 /** One post of a thread, with the files that go on it. */
@@ -78,4 +79,11 @@ export function unpostPiece(userId: string, id: string): boolean {
 		if (changed) db().prepare('DELETE FROM post_log WHERE user_id = ? AND lesson_id = ?').run(userId, `piece:${id}`);
 		return changed;
 	})();
+}
+
+/** The small square shown in lists: thumb-<name>.webp, uploaded beside the piece's first picture or video. */
+export function thumbOf(piece: PieceView): string | null {
+	const first = piece.posts.flatMap((post) => post.media)[0];
+	const name = first && `thumb-${first.replace(/\.[^.]+$/, '')}.webp`;
+	return name && mediaFile(name) ? name : null;
 }

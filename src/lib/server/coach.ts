@@ -1,4 +1,4 @@
-import { eveningNote, morningNote, noteAt, slotAt, type CoachInput, type CoachNote } from '$lib/learn/coach';
+import { eveningNote, morningNote, noteAt, openQuestion, slotAt, tail, type CoachInput, type CoachNote } from '$lib/learn/coach';
 import { db } from './db';
 import { timeZone } from './env';
 import { contentBank, journalEntries, learnProgress, reviewPosts } from './learn';
@@ -46,10 +46,11 @@ export function coachInput(userId: string): CoachInput {
 	};
 }
 
-/** What the Today screen shows right now. */
-export function coachNote(userId: string): CoachNote & { journaledToday: boolean } {
+/** What the Today screen shows right now. The push says where the week stands; Today shows it, so the words leave it out. */
+export function coachNote(userId: string): CoachNote & { journaledToday: boolean; question: string | null } {
 	const input = coachInput(userId);
-	return { ...noteAt(input), journaledToday: input.journaledToday };
+	const note = noteAt(input);
+	return { ...note, body: note.body.replace(tail(input), '').trim(), journaledToday: input.journaledToday, question: openQuestion(input) };
 }
 
 async function tick(): Promise<void> {
