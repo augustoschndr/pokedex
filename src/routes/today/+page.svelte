@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import BeltStrip from '$lib/components/BeltStrip.svelte';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
 	import PostThumb from '$lib/components/PostThumb.svelte';
 	import WeekGoal from '$lib/components/WeekGoal.svelte';
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import WornCard from '$lib/components/WornCard.svelte';
-	import { daysTo } from '$lib/calendar';
+	import { daysTo, diffDays } from '$lib/calendar';
 	import Tags from '$lib/components/Tags.svelte';
 	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
 	import { WEEK_GOAL, WEEKLY_POSTS } from '$lib/learn/course';
@@ -62,7 +61,7 @@
 			</ol>
 		</div>
 		<div class="xp-belt"><WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} /></div>
-		<div class="xp-belt"><BeltStrip belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
+		<div class="xp-belt"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	</section>
 	</div>
 
@@ -154,7 +153,7 @@
 			{#if data.checkpoint?.due}
 				<a class="row narrow-only" href="/plan/{encodeURIComponent(data.checkpoint.phase_id)}#plan-{data.checkpoint.id}">
 					<div class="row-main"><p class="row-title">{data.checkpoint.title}</p><p class="row-sub">Next checkpoint</p></div>
-					<span class="row-end">{daysTo(data.date, data.checkpoint.due)}</span>
+					<span class="row-end" class:is-late={diffDays(data.date, data.checkpoint.due) < 0}>{daysTo(data.date, data.checkpoint.due)}</span>
 				</a>
 			{/if}
 			{#if coach.question}
@@ -209,6 +208,7 @@
 	.xp-belt { grid-column: 1 / -1; padding-top: 20px; border-top: var(--hairline) solid var(--line); }
 	.belt-row { margin-top: 32px; }
 	.due { margin-top: 12px; }
+	.is-late { color: var(--danger); }
 	.week-strip { display: block; margin-top: 28px; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
 	.week-strip:active { opacity: 0.55; }
 	.week-line { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }

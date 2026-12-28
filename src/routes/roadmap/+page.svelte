@@ -34,12 +34,7 @@
 
 	{#if next}
 		<div class="hero-card next">
-			{#if next.cover}
-				<div class="cover">
-					{#if next.cover.endsWith('.mp4')}<video src="/api/v1/media/{next.cover}" muted autoplay loop playsinline aria-hidden="true"></video>
-					{:else}<img src="/api/v1/media/{next.cover}" alt="" />{/if}
-				</div>
-			{/if}
+			{#if next.cover}<img class="cover" src="/api/v1/media/{next.cover}" alt="" width="1000" height="563" />{/if}
 			<p class="hero-lead">{next.id === data.due ? 'Post today' : next.post_on ? `Next · ${formatShort(next.post_on)}` : 'Next'}</p>
 			<h2>{next.title}</h2>
 			<p class="hero-body">{[next.brand, next.channel, next.count > 1 ? `${next.count} posts` : 'One post'].filter(Boolean).join(' · ')}</p>
@@ -75,8 +70,7 @@
 <style>
 	.next { margin-top: 24px; }
 	.next h2 { margin-top: 16px; font-size: 26px; line-height: 1.1; }
-	.cover { margin: -12px -12px 20px; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9; background: #fff; }
-	.cover :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
+	.cover { display: block; width: calc(100% + 24px); max-width: none; height: auto; aspect-ratio: 16 / 9; margin: -12px -12px 20px; border-radius: 14px; object-fit: cover; }
 	.section > h2 { display: flex; justify-content: space-between; }
 	.count { font-variant-numeric: tabular-nums; }
 	.is-out .row-title { color: var(--muted); }

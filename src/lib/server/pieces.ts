@@ -81,9 +81,14 @@ export function unpostPiece(userId: string, id: string): boolean {
 	})();
 }
 
-/** The small square shown in lists: thumb-<name>.webp, uploaded beside the piece's first picture or video. */
-export function thumbOf(piece: PieceView): string | null {
+/** A light picture of the piece, uploaded beside its first file: `thumb-<name>.webp` for lists, `cover-<name>.webp` for the big card. */
+export function stillOf(piece: PieceView, size: 'thumb' | 'cover'): string | null {
 	const first = piece.posts.flatMap((post) => post.media)[0];
-	const name = first && `thumb-${first.replace(/\.[^.]+$/, '')}.webp`;
+	const name = first && `${size}-${first.replace(/\.[^.]+$/, '')}.webp`;
 	return name && mediaFile(name) ? name : null;
+}
+
+/** The day a piece shows under in the week: when it went out, today if it is the one to post, else its planned day. */
+export function pieceDay(piece: PieceView, due: string | undefined, today: string): string | null {
+	return piece.posted_day ?? (piece.id === due ? today : piece.post_on);
 }

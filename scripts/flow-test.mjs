@@ -731,10 +731,16 @@ try {
 	await load(pieces('Agreed text', { replace_edit: true }));
 	check(pieceText()[0].text === 'Agreed text', 'replace_edit writes over an edited piece');
 	check(rows("SELECT id FROM note WHERE ext_id = 'note-1'").length === 1, 'a note is loaded once');
+	const html = async (page) => (await fetch(origin + page, { headers: { cookie } })).text();
+	check(!(await html('/week')).includes('thumb-cp-1.webp'), 'a piece without a light picture shows its channel');
+	await media('thumb-cp-1.webp', { method: 'PUT', body: png, headers: { ...auth, 'content-type': 'image/webp' } });
+	const weekWithPiece = await html('/week');
+	check(weekWithPiece.includes('/roadmap/cp-1') && weekWithPiece.includes('>Post it<') && weekWithPiece.includes('thumb-cp-1.webp'), 'the late piece shows under today in the week');
+	check((await html('/roadmap')).includes('thumb-cp-1.webp'), 'the roadmap shows light pictures');
 	const postedBefore = rows('SELECT COUNT(*) AS c FROM post_log')[0].c;
 	check((await form('/roadmap/cp-1?/posted', {})).type === 'success' && (await form('/roadmap/cp-1?/posted', {})).type === 'failure', 'a piece posts once');
 	check(rows('SELECT COUNT(*) AS c FROM post_log')[0].c === postedBefore + 1, 'a posted piece lands in the log once');
-	check(!(await (await fetch(`${origin}/learn/bank`, { headers: { cookie } })).text()).includes('Second checkpoint'), 'one piece a day');
+	check(!(await (await fetch(`${origin}/learn/bank`, { headers: { cookie } })).text()).includes('From the Roadmap, ready to post today'), 'one piece a day');
 	await form('/roadmap/cp-1?/unpost', {});
 	check(rows('SELECT COUNT(*) AS c FROM post_log')[0].c === postedBefore, 'taking a post back removes its XP');
 

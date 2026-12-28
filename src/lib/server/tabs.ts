@@ -6,7 +6,7 @@ import { awayTasks, currentDecisions, currentPlan, currentTodos } from './conten
 import { db, getMeta } from './db';
 import { learnProgress } from './learn';
 import { unreadNotes } from './notes';
-import { duePiece, listPieces, thumbOf } from './pieces';
+import { duePiece, listPieces, pieceDay, stillOf } from './pieces';
 import { addDays, startOfWeek } from '$lib/calendar';
 import { morePage, todayPage, weekPage } from './screens';
 
@@ -46,8 +46,8 @@ export function tabsData(userId: string) {
 		day,
 		xp: progress.days.find((d) => d.day === day)?.xp ?? 0,
 		posts: pieces
-			.filter((p) => (p.posted_day ?? p.post_on) === day)
-			.map((p) => ({ id: p.id, title: p.title, channel: p.channel, posted: p.posted_day !== null, due: p.id === due?.id, thumb: thumbOf(p) })),
+			.filter((p) => pieceDay(p, due?.id, progress.today) === day)
+			.map((p) => ({ id: p.id, title: p.title, channel: p.channel, posted: p.posted_day !== null, due: p.id === due?.id, thumb: stillOf(p, 'thumb') })),
 		tasks: week.items.filter((item) => item.date === day)
 	}));
 	// Missions: the parts of the plan with a deadline or an open task, nearest deadline first.
@@ -71,7 +71,7 @@ export function tabsData(userId: string) {
 			date: progress.today,
 			checkpoint: nextCheckpoint(userId),
 			weekDays,
-			due: due && { id: due.id, title: due.title, channel: due.channel, thumb: thumbOf(due) },
+			due: due && { id: due.id, title: due.title, channel: due.channel, thumb: stillOf(due, 'thumb') },
 			days: progress.days,
 			belt,
 			trees,

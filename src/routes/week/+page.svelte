@@ -61,7 +61,7 @@
 					{#each d.tasks as task (task.kind + task.id)}
 						<a class="item task" class:done={task.done} href={task.href}>
 							<span class="dot" aria-hidden="true"></span>
-							<div class="row-main"><p class="row-title">{task.title}</p>{#if task.slipped && task.movedFrom}<p class="row-sub">Moved from {task.movedFrom}</p>{/if}</div>
+							<div class="row-main"><p class="row-title">{task.title}{#if task.done}<span class="visually-hidden">, done</span>{/if}</p>{#if task.slipped && task.movedFrom}<p class="row-sub">Moved from {task.movedFrom}</p>{/if}</div>
 						</a>
 					{/each}
 				</div>
@@ -87,6 +87,7 @@
 </main>
 
 <style>
+	.strip, .dragon { break-inside: avoid; }
 	.strip { margin-top: 24px; }
 	.dragon { margin-top: 24px; padding-bottom: 12px; }
 	.dragon-top { display: flex; align-items: center; gap: 12px; }
@@ -120,5 +121,6 @@
 	.now { flex: none; padding: 6px 12px; border-radius: 99px; background: var(--accent); color: var(--bg); font-size: 14px; font-weight: 500; }
 	.dot { flex: none; width: 8px; height: 8px; margin: 0 27px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 28%, transparent); }
 	.item.done .dot { background: var(--accent); }
+	.item.done .row-title { color: var(--ink-soft); text-decoration: line-through; text-decoration-thickness: 1px; }
 	.item + .item { margin-top: 6px; }
 </style>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eveningNote, morningNote, noteAt, slotAt, type CoachInput } from '../src/lib/learn/coach.ts';
+import { eveningNote, morningNote, noteAt, openQuestion, slotAt, tail, type CoachInput } from '../src/lib/learn/coach.ts';
 import { LESSONS } from '../src/lib/learn/course.ts';
 
 const base: CoachInput = { today: '2027-01-06', focus: null, due: null, ready: [], next: LESSONS[0].id, week: { posts: 1, letters: 0 }, decided: [], hour: 9, journaledToday: false, streak: 3 };
@@ -17,6 +17,16 @@ test('the morning note picks the brief, then a waiting piece, then the next ques
 	assert.equal(quest.url, `/learn/${LESSONS[0].id}`);
 	assert.match(quest.body, /1 of \d posts this week/);
 	assert.equal(morningNote({ ...base, next: null }).url, '/learn');
+});
+
+test('the part of the note Today leaves out is a whole piece of it', () => {
+	const input = { ...base, today: '2026-12-30' };
+	const note = morningNote(input).body;
+	assert.ok(note.endsWith(tail(input)));
+	assert.ok(note.replace(tail(input), '').trim());
+	const question = openQuestion(input);
+	assert.ok(question && note.includes(question));
+	assert.equal(openQuestion({ ...input, decided: [`Decision: ${question}. I choose Monday`] }) === question, false);
 });
 
 test('the evening note stays quiet once the journal is written', () => {

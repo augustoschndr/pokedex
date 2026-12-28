@@ -95,3 +95,5 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 ## Default UI
 
 Every page uses the same furniture, defined at the end of `src/app.css`: labels in the system mono (`.kicker`, `.tag`, `.back-btn`, section `h2`), a `.page-head` index row on tabs, a two-tone `h1` whose grey `.soft` line carries the count or deadline, `.rows` with optional blue `.row-n` numbers, and `.hero-card` for the one action on Today. New pages start from these, not from new styles.
+
+Progress has one place per loop. `WeekStrip` is the day loop, a tree on each day that reached 27 XP, on Today and Week. The black card on Week is the week loop: the dragon stays in stone until the posts, the Letter and the journal days are done. `WornCard` on Today is the month loop, the card you wear. Today does not repeat the week's counts in words, so `coachNote` leaves out the tail that the morning push keeps.

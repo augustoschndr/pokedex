@@ -147,6 +147,8 @@ The phone does not treat `date_label` as the current day. It uses the real date 
 
 Upload each file before the post that names it: `PUT /api/v1/media/<name>` with the bearer token, the file as the body, and its own content type (`image/png`, `image/jpeg`, `image/webp`, `video/mp4`). A missing content type is refused as a form. Names are lowercase-safe file names ending in png, jpg, jpeg, webp or mp4. The limit is `BODY_SIZE_LIMIT`, 8 MB in the image. The same name replaces the file. Files live in `media/` beside the database and are served to the signed-in phone only.
 
+Lists and the Roadmap card show light pictures instead of the full files. For the first file of a piece, also upload `thumb-<name>.webp` (240 × 200, the object without the headline) and `cover-<name>.webp` (1000 × 563), where `<name>` is the file name without its ending: `checkpoint-08.png` has `thumb-checkpoint-08.webp`. A video gets a frame from near its end. Without them a row shows the channel and the card has no picture.
+
 ## Edits win
 
 When Augusto edits a task in the app, later posts of the same id leave its text, meta, labels, day and guide steps alone. Everything else still lands: the tick (`force_status`), `archived: true`, `xp`, and the rest of `guide`. An edited piece is left alone as a whole. The ingest response names what it kept: `"kept": { "todos": ["cf-cal"], "pieces": [] }`. Read the row back first: `edited_at` is set and the words are the current ones. To write over an edit on purpose, because Augusto asked for it, send `replace_edit: true` on that one item. A task put away by hand also stays away until then.
