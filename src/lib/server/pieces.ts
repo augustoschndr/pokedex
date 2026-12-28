@@ -2,8 +2,8 @@ import { isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
 import { db } from './db';
 import { timeZone } from './env';
-import { mediaFile } from './media';
 import { nowIso, nowMs } from './time';
+import { mediaFile } from './media';
 
 /** One post of a thread, with the files that go on it. */
 export type PiecePost = { label?: string; text: string; media: string[] };
