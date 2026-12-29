@@ -14,7 +14,7 @@
 
 	const items = $derived((board?.items ?? []).map((i) => ({ ...i, done: i.seen || (pending[i.id] ?? i.done) })));
 	const points = $derived(items.reduce((sum, i) => sum + (i.done ? i.points : 0), 0));
-	const tree = $derived(points >= TREE_POINTS || (board?.tree && !Object.keys(pending).length));
+	const tree = $derived(points >= TREE_POINTS || board?.kept === true);
 	const groups = $derived(PERIODS.map((name) => ({ name, items: items.filter((i) => i.period === name) })).filter((g) => g.items.length));
 	const isOpen = (name: Period) => toggled[name] ?? (name === board?.now || name === 'All day');
 	const sum = (list: { points: number }[]) => list.reduce((n, i) => n + i.points, 0);
@@ -23,7 +23,7 @@
 <section class="section day-board" aria-label="Your day">
 	{#if board}
 		<div class="top">
-			<GrowingTree {points} won={!!tree} day={board.day} />
+			<GrowingTree {points} won={tree} day={board.day} />
 			<div>
 				<p class="total"><b>{points}</b> of {BOARD_POINTS} points</p>
 				<p class="meta" aria-live="polite">{points === BOARD_POINTS ? 'Every point of the day. The Tree is yours.' : tree ? 'Today’s Tree is yours.' : `${TREE_POINTS - points} more for today’s Tree`}</p>

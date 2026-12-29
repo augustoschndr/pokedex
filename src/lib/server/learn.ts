@@ -40,7 +40,8 @@ export type LearnProgress = {
 export type BoardView = {
 	day: string;
 	points: number;
-	tree: boolean;
+	/** The tree was already grown with XP when the first list came. */
+	kept: boolean;
 	/** A newer list is saved and starts tomorrow. */
 	newer: boolean;
 	/** The part of the day it is now. */
@@ -156,7 +157,7 @@ export function learnProgress(userId: string): LearnProgress {
 		board: list && {
 			day: now,
 			points: nowResult.points ?? 0,
-			tree: nowResult.tree,
+			kept: list.had_tree === true && list.since === now,
 			newer: boards.some((b) => b.since > now),
 			now: periodOf(new Date(nowMs()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: timeZone() })),
 			items: list.items.map((item) => ({

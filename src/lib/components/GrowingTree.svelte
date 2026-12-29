@@ -23,29 +23,33 @@
 		try { last = { ...last, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* starts from the earth */ }
 		if (last.day !== day) last = { day, points: 0, won: false };
 		if (last.points < points || (won && !last.won)) shown = { points: last.points, won: last.won };
-		let seen = false;
+		let seen = false, open = false;
 		// It grows in front of you: on screen, above the menu, with the opening gone.
-		const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (!seen) inView = false; }, { threshold: 0.6, rootMargin: '0px 0px -88px 0px' });
+		const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (open) inView = seen; }, { threshold: 0.4, rootMargin: matchMedia('(min-width: 744px)').matches ? '0px' : '0px 0px -88px 0px' });
 		sight.observe(box);
 		const wait = setInterval(() => {
 			live = true;
-			if (seen && !document.getElementById('boot')) inView = true;
+			open = !document.getElementById('boot');
+			if (!open) return;
+			inView = seen;
+			clearInterval(wait);
 		}, 120);
 		return () => { clearInterval(wait); sight.disconnect(); };
 	});
 
 	$effect(() => {
-		if (!inView || (shown.points === points && shown.won === won)) return;
+		if (!inView) return;
+		try { localStorage.setItem(KEY, JSON.stringify({ day, points, won })); } catch { /* it grows again next time */ }
+		if (shown.points === points && shown.won === won) return;
 		const grew = points > shown.points || (won && !shown.won);
 		const wins = won && !shown.won;
 		shown = { points, won };
-		try { localStorage.setItem(KEY, JSON.stringify({ day, points, won })); } catch { /* it grows again next time */ }
 		if (!grew) return;
 		if (wins) burst++;
 		const by = wins ? 1.8 : 1;
 		plant.animate(
 			[
-				{ transform: 'scale(1)' },
+				// No first frame: a second tick carries on from where the last one was.
 				{ transform: `scale(${1 + 0.05 * by}, ${1 - 0.05 * by})`, offset: 0.22 },
 				{ transform: `scale(${1 - 0.03 * by}, ${1 + 0.05 * by})`, offset: 0.52 },
 				{ transform: `scale(${1 + 0.012 * by}, ${1 - 0.015 * by})`, offset: 0.78 },
