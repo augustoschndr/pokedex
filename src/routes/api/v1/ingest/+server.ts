@@ -2,6 +2,7 @@ import { aboutExists } from '$lib/server/content';
 import { applyIngest, allow, editedByYou, markPushed, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { pushTarget, pushToUser } from '$lib/server/push';
+import { repick } from '$lib/server/day-tasks';
 import { shiftSchedule } from '$lib/server/schedule';
 import { ingestSchema } from '$lib/server/schema';
 import type { RequestHandler } from './$types';
@@ -44,6 +45,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const kept = editedByYou(principal.id, parsed.data);
 	const briefId = applyIngest(principal.id, parsed.data);
 	shiftSchedule(principal.id, Date.now(), { force: true });
+	repick(principal.id);
 	const pushed = (await pushToUser(principal.id, pushTarget(parsed.data, (about) => aboutExists(principal.id, about)))).sent;
 	markPushed(principal.id, briefId);
 	console.log(`ingest brief=${briefId} type=${parsed.data.type} pushed=${pushed}`);

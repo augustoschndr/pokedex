@@ -2,8 +2,11 @@ import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
 import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp, JOURNAL_MAX } from '$lib/learn/course';
 import { LIMITS, resultXp, type Brought } from '$lib/learn/results';
 import { badgesFor, beltFor, dayResult, dragonsOf, fullFrom, longestStreak, type BeltView, type DayResult } from '$lib/learn/belt';
-import { AUTOS, boardOn, canTick, isDone, periodOf, type Auto, type Period } from '$lib/learn/board';
+import { AUTOS, boardOn, canTick, isDone, periodOf, tasksDone, type Auto, type Period } from '$lib/learn/board';
 import { boardsOf, ticksOf } from './board';
+import { tasksOfToday, type DayTask } from './day-tasks';
+import { daysOff } from './rest';
+import { restLeft, weekAsk } from '$lib/learn/rest';
 import { db } from './db';
 import { timeZone } from './env';
 import { checkpointXp } from './checkpoints';
@@ -25,7 +28,11 @@ export type LearnProgress = {
 	/** Today's list, or null until there is one. */
 	board: BoardView | null;
 	today: string;
-	week: { posts: number; letters: number; journal: number; quests: number; trees: number; /** The Monday the dragon starts to ask for trees and quests, or null without a board. */ fullFrom: string | null };
+	/** Work finished today, by name: `todo:<id>`, `piece:<id>`, `decision:<id>`. */
+	worked: string[];
+	/** Days off: is it today, how many are left to take, and the ones taken. */
+	rest: { today: boolean; left: number; spent: string[] };
+	week: { posts: number; letters: number; journal: number; quests: number; trees: number; /** The Monday the dragon starts to ask for trees and quests, or null without a board. */ fullFrom: string | null; /** What this week asks for, less after more than one day off. */ ask: { trees: number; journal: number } };
 	/** Journal lines that record a decision, so the trail can tick them off. */
 	decided: string[];
 	next: string | null;
@@ -40,6 +47,10 @@ export type LearnProgress = {
 export type BoardView = {
 	day: string;
 	points: number;
+	/** The day's three tasks, or null on a list from before them. Fewer than three leaves places open. */
+	tasks: DayTask[] | null;
+	/** Open places filled by other work finished today. */
+	others: number;
 	/** The tree was already grown with XP when the first list came. */
 	kept: boolean;
 	/** A newer list is saved and starts tomorrow. */
@@ -103,11 +114,11 @@ export function learnProgress(userId: string): LearnProgress {
 	// Finished tasks and answered decisions pay too, on the day they were settled. Archived ones keep what they earned.
 	const dayOf = (epoch: number) => isoDateInZone(epoch, timeZone());
 	const tasks = db()
-		.prepare('SELECT area, xp, COALESCE(earned_epoch, status_epoch) AS status_epoch FROM todo WHERE user_id = ? AND done = 1 AND status_epoch IS NOT NULL')
-		.all(userId) as { area: string | null; xp: number | null; status_epoch: number }[];
+		.prepare('SELECT id, area, xp, COALESCE(earned_epoch, status_epoch) AS status_epoch FROM todo WHERE user_id = ? AND done = 1 AND status_epoch IS NOT NULL')
+		.all(userId) as { id: string; area: string | null; xp: number | null; status_epoch: number }[];
 	const answers = db()
-		.prepare("SELECT COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
-		.all(userId) as { answered_epoch: number }[];
+		.prepare("SELECT id, COALESCE(earned_epoch, answered_epoch) AS answered_epoch FROM decision WHERE user_id = ? AND status != 'pending' AND answered_epoch IS NOT NULL")
+		.all(userId) as { id: string; answered_epoch: number }[];
 	const results = (db().prepare('SELECT result_xp_json FROM post_log WHERE user_id = ? AND result_xp_json IS NOT NULL').all(userId) as { result_xp_json: string }[])
 		.flatMap((r) => JSON.parse(r.result_xp_json) as { day: string; xp: number }[]);
 	const reached = checkpointXp(userId);
@@ -140,11 +151,27 @@ export function learnProgress(userId: string): LearnProgress {
 	const seenOn = (day: string) => new Set((Object.keys(seenBy) as Auto[]).filter((auto) => seenBy[auto].has(day)));
 	const xpOn = new Map<string, number>();
 	for (const r of rows) xpOn.set(r.day, (xpOn.get(r.day) ?? 0) + r.xp);
-	const resultOn = (day: string) => dayResult(boards, day, xpOn.get(day) ?? 0, ticks.get(day) ?? new Set(), seenOn(day));
-	const treeDays = [...new Set([...xpOn.keys(), ...ticks.keys()])].filter((day) => resultOn(day).tree);
+	// The work finished on each day, by name, for the day's three tasks.
+	const workOn = new Map<string, Set<string>>();
+	const worked = (day: string, key: string) => workOn.set(day, (workOn.get(day) ?? new Set()).add(key));
+	for (const t of tasks) worked(dayOf(t.status_epoch), `todo:${t.id}`);
+	for (const a of answers) worked(dayOf(a.answered_epoch), `decision:${a.id}`);
+	for (const p of posts) worked(p.day, p.lesson_id.startsWith('piece:') ? p.lesson_id : `post:${p.lesson_id}`);
+	const work = (day: string) => workOn.get(day) ?? new Set<string>();
+	const list = boardOn(boards, now);
+	const three = list?.tasks ? tasksOfToday(userId, work(now)) : null;
+	const resultOn = (day: string) => dayResult(boards, day, xpOn.get(day) ?? 0, ticks.get(day) ?? new Set(), seenOn(day), tasksDone(work(day).size));
+	// Once its day is over a tree is written down, so a task opened again later never takes it back.
+	const grown = new Set(JSON.parse(getMeta(userId, 'tree_days') || '[]') as string[]);
+	const treeDays = [...new Set([...xpOn.keys(), ...ticks.keys(), ...grown])].filter((day) => grown.has(day) || resultOn(day).tree);
+	const over = treeDays.filter((day) => day < now);
+	if (over.some((day) => !grown.has(day))) setMeta(userId, 'tree_days', JSON.stringify(over.sort()), '');
+	const marked = daysOff(userId);
+	// A tree grown on a day off gives that day back, once the day is over and the tree is written down.
+	const off = marked.filter((day) => day >= now || !treeDays.includes(day));
+	const { trees, journal: pages } = weekAsk({ trees: treeDays, journal: journalDays, off: marked }, monday);
 	// A day won by ticks alone pays no XP and still keeps the streak.
 	const activeDays = [...rows.map((r) => r.day), ...treeDays];
-	const list = boardOn(boards, now);
 	const nowResult = resultOn(now);
 	const counts = followerDays(userId);
 	const lastCount = Object.keys(counts).sort().at(-1);
@@ -155,11 +182,13 @@ export function learnProgress(userId: string): LearnProgress {
 		belt: beltFor(xp, posts.length, bestCount(counts), Number(getMeta(userId, 'belt_seen') || 0)),
 		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,
 		trees: treeDays.length,
-		dragons: dragonsOf({ posts: social, letters, journal: journalDays, quests, trees: treeDays }, fullFrom(boards)),
+		dragons: dragonsOf({ posts: social, letters, journal: journalDays, quests, trees: treeDays, off: marked }, fullFrom(boards)),
 		board: list && {
 			day: now,
 			points: nowResult.points ?? 0,
 			kept: list.had_tree === true && list.since === now,
+			tasks: three,
+			others: three ? tasksDone(work(now).size) - three.filter((t) => t.done).length : 0,
 			newer: boards.some((b) => b.since > now),
 			now: periodOf(new Date(nowMs()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: timeZone() })),
 			items: list.items.map((item) => ({
@@ -182,19 +211,22 @@ export function learnProgress(userId: string): LearnProgress {
 			decisions: answers.length,
 			quests: ids.length,
 			checkpoints: reached.length,
-			best: longestStreak(activeDays)
+			best: longestStreak(activeDays, off)
 		}),
-		streak: streak(activeDays, now),
+		streak: streak(activeDays, now, off),
 		todayXp: xpOn.get(now) ?? 0,
-		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: xpOn.get(d) ?? 0, ...resultOn(d) })),
+		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: xpOn.get(d) ?? 0, ...resultOn(d), tree: treeDays.includes(d) })),
 		today: now,
+		worked: [...work(now)],
+		rest: { today: off.includes(now), left: boards.length ? restLeft(boards[0].since, off, now) : 0, spent: off },
 		week: {
 			posts: posts.filter((r) => r.day >= monday && r.lesson_id !== LETTER_ID).length,
 			letters: posts.filter((r) => r.day >= monday && r.lesson_id === LETTER_ID).length,
 			journal: journalDays.filter((day) => day >= monday).length,
 			quests: quests.filter((day) => day >= monday).length,
 			trees: treeDays.filter((day) => day >= monday).length,
-			fullFrom: fullFrom(boards)
+			fullFrom: fullFrom(boards),
+			ask: { trees, journal: pages }
 		},
 		// A decision counts once something follows "I choose".
 		decided: journal.filter((j) => /^Decision: .+\. I choose \S/.test(j.text)).map((j) => j.text),

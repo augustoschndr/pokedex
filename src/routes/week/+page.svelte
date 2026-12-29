@@ -1,17 +1,17 @@
 <script lang="ts">
 	import PostThumb from '$lib/components/PostThumb.svelte';
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
-	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from '$lib/learn/course';
+	import { WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from '$lib/learn/course';
 
 	let { data } = $props();
 	// Trees and quests join from the first whole week with a list.
 	const from = $derived(data.rhythm.fullFrom);
 	const full = $derived(from !== null && data.today >= from);
 	const rhythm = $derived([
-		...(full ? [{ name: 'Trees', one: 'Tree', many: 'Trees', have: Math.min(data.rhythm.trees, WEEKLY_TREES), want: WEEKLY_TREES, href: '/today' }] : []),
+		...(full ? [{ name: 'Trees', one: 'Tree', many: 'Trees', have: Math.min(data.rhythm.trees, data.rhythm.ask.trees), want: data.rhythm.ask.trees, href: '/today' }] : []),
 		{ name: 'Posts', one: 'post', many: 'posts', have: Math.min(data.rhythm.posts, WEEKLY_POSTS), want: WEEKLY_POSTS, href: '/learn/bank' },
 		{ name: 'Letter', one: 'Letter', many: 'Letters', have: Math.min(data.rhythm.letters, WEEKLY_LETTERS), want: WEEKLY_LETTERS, href: '/learn/q-letter' },
-		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, WEEKLY_JOURNAL), want: WEEKLY_JOURNAL, href: '/learn/journal' },
+		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, data.rhythm.ask.journal), want: data.rhythm.ask.journal, href: '/learn/journal' },
 		...(full ? [{ name: 'Quests', one: 'quest', many: 'quests', have: Math.min(data.rhythm.quests, WEEKLY_QUESTS), want: WEEKLY_QUESTS, href: '/learn' }] : [])
 	]);
 	const missing = $derived(rhythm.filter((r) => r.have < r.want).map((r) => `${r.want - r.have} ${r.want - r.have === 1 ? r.one : r.many}`));
@@ -28,6 +28,7 @@
 	</h1>
 
 	<div class="strip"><WeekStrip days={data.days} today={data.today} /></div>
+	{#if from}<a class="text-btn" href="/today/off">Days off</a>{/if}
 
 	<section class="hero-card dragon" aria-label="Rhythm">
 		<div class="dragon-top">

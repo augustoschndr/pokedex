@@ -48,6 +48,10 @@ test('a tree takes the board, and one from before the board stays', () => {
 	assert.equal(dayResult(boards, '2027-01-07', 500, none, new Set()).tree, false);
 	assert.deepEqual(dayResult(boards, '2027-01-07', 0, ticks(8), new Set()), { points: 24, tree: false, part: 24 / 27 });
 	assert.equal(dayResult(boards, '2027-01-07', 0, ticks(9), new Set()).tree, true);
+	// A list from before the three tasks never counts them. A new one does.
+	const three = [{ ...boards[0], items: items.slice(0, 6), tasks: true as const }];
+	assert.equal(dayResult(boards, '2027-01-07', 0, ticks(8), new Set(), 3).points, 24);
+	assert.deepEqual([2, 3].map((n) => dayResult(three, '2027-01-07', 0, ticks(6), new Set(), n).points), [24, 27]);
 });
 
 test('a dragon asks for the whole week', () => {

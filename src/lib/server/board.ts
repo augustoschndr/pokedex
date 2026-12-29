@@ -24,7 +24,7 @@ export function saveBoard(userId: string, items: BoardItem[], byYou: boolean, br
 	if (problem) return problem;
 	const boards = boardsOf(userId);
 	const since = nextStart(userId);
-	const board: Board = { since, items, by_you: byYou };
+	const board: Board = { since, items, by_you: byYou, tasks: true };
 	// A tree today's XP already grew stays, but XP earned after the first list no longer grows one.
 	if (boards.length ? boards[0].since === since && boards[0].had_tree : learnProgress(userId).todayXp >= DAY_GOAL) board.had_tree = true;
 	setMeta(userId, 'boards', JSON.stringify([...boards.filter((b) => b.since < since), board]), briefId);

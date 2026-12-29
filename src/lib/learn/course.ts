@@ -999,8 +999,8 @@ export function assemble(lesson: Lesson, written: Record<string, string>): strin
 	return ship.template.replace(/\{(\w+)\}/g, (_, slot: string) => written[slot]?.trim() || examples[slot] || '');
 }
 
-/** Days in a row with at least one lesson, ending today or yesterday. Dates are YYYY-MM-DD in the app TZ. */
-export function streak(days: string[], today: string): number {
+/** Days in a row with something done, ending today or yesterday. A day off is stepped over: it breaks nothing and adds nothing. Dates are YYYY-MM-DD in the app TZ. */
+export function streak(days: string[], today: string, off: readonly string[] = []): number {
 	const set = new Set(days);
 	const step = (d: string) => {
 		const t = new Date(`${d}T12:00:00Z`);
@@ -1009,8 +1009,8 @@ export function streak(days: string[], today: string): number {
 	};
 	let cursor = set.has(today) ? today : step(today);
 	let n = 0;
-	while (set.has(cursor)) {
-		n++;
+	while (set.has(cursor) || off.includes(cursor)) {
+		if (set.has(cursor)) n++;
 		cursor = step(cursor);
 	}
 	return n;

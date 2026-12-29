@@ -46,6 +46,7 @@ export function tabsData(userId: string) {
 		day,
 		tree: progress.days.find((d) => d.day === day)?.tree ?? false,
 		part: progress.days.find((d) => d.day === day)?.part ?? 0,
+		off: progress.rest.spent.includes(day),
 		posts: pieces
 			.filter((p) => pieceDay(p, due?.id, progress.today) === day)
 			.map((p) => ({ id: p.id, title: p.title, channel: p.channel, posted: p.posted_day !== null, due: p.id === due?.id, thumb: stillOf(p, 'thumb') })),
@@ -74,6 +75,7 @@ export function tabsData(userId: string) {
 			due: due && { id: due.id, title: due.title, channel: due.channel, thumb: stillOf(due, 'thumb') },
 			days: progress.days,
 			board: progress.board,
+			rest: progress.rest,
 			belt,
 			trees,
 			dragons,
