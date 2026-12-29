@@ -166,9 +166,10 @@ export function learnProgress(userId: string): LearnProgress {
 	const treeDays = [...new Set([...xpOn.keys(), ...ticks.keys(), ...grown])].filter((day) => grown.has(day) || resultOn(day).tree);
 	const over = treeDays.filter((day) => day < now);
 	if (over.some((day) => !grown.has(day))) setMeta(userId, 'tree_days', JSON.stringify(over.sort()), '');
-	// A tree grown on a day off gives that day back.
-	const off = daysOff(userId).filter((day) => !treeDays.includes(day));
-	const ask = weekAsk(off, monday);
+	const marked = daysOff(userId);
+	// A tree grown on a day off gives that day back, once the day is over and the tree is written down.
+	const off = marked.filter((day) => day >= now || !treeDays.includes(day));
+	const { trees, journal: pages } = weekAsk({ trees: treeDays, journal: journalDays, off: marked }, monday);
 	// A day won by ticks alone pays no XP and still keeps the streak.
 	const activeDays = [...rows.map((r) => r.day), ...treeDays];
 	const nowResult = resultOn(now);
@@ -181,7 +182,7 @@ export function learnProgress(userId: string): LearnProgress {
 		belt: beltFor(xp, posts.length, bestCount(counts), Number(getMeta(userId, 'belt_seen') || 0)),
 		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,
 		trees: treeDays.length,
-		dragons: dragonsOf({ posts: social, letters, journal: journalDays, quests, trees: treeDays, off }, fullFrom(boards)),
+		dragons: dragonsOf({ posts: social, letters, journal: journalDays, quests, trees: treeDays, off: marked }, fullFrom(boards)),
 		board: list && {
 			day: now,
 			points: nowResult.points ?? 0,
@@ -225,7 +226,7 @@ export function learnProgress(userId: string): LearnProgress {
 			quests: quests.filter((day) => day >= monday).length,
 			trees: treeDays.filter((day) => day >= monday).length,
 			fullFrom: fullFrom(boards),
-			ask
+			ask: { trees, journal: pages }
 		},
 		// A decision counts once something follows "I choose".
 		decided: journal.filter((j) => /^Decision: .+\. I choose \S/.test(j.text)).map((j) => j.text),

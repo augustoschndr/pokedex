@@ -5,6 +5,7 @@ import { startCoach } from '$lib/server/coach';
 import { startSocial } from '$lib/server/publish';
 import { boot } from '$lib/server/db';
 import { secureCookie } from '$lib/server/env';
+import { learnProgress } from '$lib/server/learn';
 import { shiftSchedule } from '$lib/server/schedule';
 import { userTheme } from '$lib/server/theme';
 import { THEME_COOKIE, parseTheme, startupMarkup, themeForRequest, themePaint } from '$lib/theme';
@@ -65,6 +66,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	if (event.locals.user?.onboardingDone) shiftSchedule(event.locals.user.id);
+	// Any change could open yesterday's work again, so yesterday's tree is written down first.
+	if (event.locals.user && event.request.method !== 'GET') learnProgress(event.locals.user.id);
 
 	const response = await resolve(event, {
 		transformPageChunk: ({ html }) => {

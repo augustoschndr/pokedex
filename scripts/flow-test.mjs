@@ -911,6 +911,14 @@ try {
 		check((await form('/today?/task', { id: pick, done: '', day: addIso(zoneToday, -1) })).type === 'failure', 'a page from yesterday opens nothing again');
 		check((await did3('')).type === 'success' && (await points()) === was, 'unticked, the points go');
 		check((await fetch(`${origin}/today/tasks`, { headers: { cookie } })).status === 200, 'the choosing page renders');
+		// Yesterday's tree, never seen since: opening its task again from an old page can't take it back.
+		const treeDay = addIso(zoneToday, -9);
+		const past = new Database(dbPath);
+		past.prepare("UPDATE todo SET done = 1, xp = 30, status_epoch = ?, earned_epoch = ? WHERE id = 'th-5'").run(...Array(2).fill(Date.parse(`${treeDay}T15:00:00Z`)));
+		past.prepare("UPDATE screen_meta SET value = '[]' WHERE key = 'tree_days'").run();
+		past.close();
+		await api('/api/v1/todos/th-5/toggle', { method: 'POST', cookie });
+		check(JSON.parse(rows("SELECT value FROM screen_meta WHERE key = 'tree_days'")[0].value).includes(treeDay), 'a tree is kept when its task is opened again later');
 		// Days off.
 		const off = (day, on = '1') => form('/today/off', { day, off: on });
 		check((await off(addIso(zoneToday, -1))).type === 'failure', 'a day that is over can not be off');

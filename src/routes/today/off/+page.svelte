@@ -17,7 +17,7 @@
 		Today
 	</a>
 	<h1 style="margin-top: 16px">Days off <span class="soft" aria-live="polite">{data.left} {data.left === 1 ? 'day' : 'days'} to take</span></h1>
-	<p class="meta" style="margin-top: 12px">Each week gives you one. Take it on any day, or keep it: what you don’t use adds up. A day off keeps your streak, and if you grow the Tree anyway you get the day back.</p>
+	<p class="meta" style="margin-top: 12px">Each week gives you one. Take it on any day, or keep it: what you don’t use adds up. A day off keeps your streak, and if you grow the Tree anyway you get the day back the next morning.</p>
 	{#if problem}<p class="error" role="alert" style="margin-top: 12px">{problem}</p>{/if}
 
 	{#each data.weeks as week, w (week[0].day)}
