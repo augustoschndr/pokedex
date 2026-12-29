@@ -55,7 +55,7 @@ export const actions: Actions = {
 		if (!locals.user) error(401, 'Unauthorized');
 		const form = await request.formData();
 		const text = form.get('text');
-		if (typeof text !== 'string' || !editJournal(locals.user.id, idOf(form), text)) return fail(400, { message: 'Write something first.' });
+		if (typeof text !== 'string' || !editJournal(locals.user.id, idOf(form), text, String(form.get('was') ?? ''))) return fail(400, { message: 'Nothing was changed. Claude may have typed this page meanwhile.' });
 		return { edited: true };
 	},
 	type: async ({ locals, request }) => {

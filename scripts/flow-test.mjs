@@ -884,7 +884,7 @@ try {
 		const journal = () => db.prepare('SELECT id, text, photos_json, typing FROM journal ORDER BY id DESC').all();
 		const act = (name, body) => fetch(`${origin}/learn/journal?/${name}`, { method: 'POST', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
 		const photo = (bytes, ask) => { const body = new FormData(); body.append('photo', new Blob([bytes], { type: 'image/jpeg' }), 'a.jpg'); if (ask) body.append('type', '1'); return act('photo', body); };
-		const words = (id, text) => new URLSearchParams({ id: String(id), text });
+		const words = (id, text, was = '') => new URLSearchParams({ id: String(id), text, was });
 		const before = journal().length;
 		check((await photo('not a picture', true)).type === 'failure' && journal().length === before, 'a file that is not a picture is refused');
 		check((await photo(picture, false)).type === 'success' && (await photo(picture, true)).type === 'success', 'a photographed page is an entry');
@@ -899,8 +899,10 @@ try {
 		const type = (id, text) => api('/api/v1/journal', { method: 'POST', bearer: token, body: { id, text } });
 		check((await type(quiet.id, 'x')).status === 409 && (await type(asked.id, 'What the page says')).status === 200, 'Claude types that page and no other');
 		check((await type(asked.id, 'again')).status === 409 && journal()[0].text === 'What the page says', 'and only once');
+		check((await act('edit', words(asked.id, ''))).type === 'failure' && journal()[0].text === 'What the page says', 'an empty save from an old screen does not wipe them');
+		check((await act('edit', words(asked.id, 'x'.repeat(20001), 'What the page says'))).type === 'failure', 'too long is refused, never cut');
 		check((await act('edit', words(asked.id, 'My words'))).type === 'success' && journal()[0].text === 'My words', 'you can fix what it typed');
-		check((await act('type', words(quiet.id, ''))).type === 'success' && (await act('edit', words(quiet.id, 'Mine first'))).type === 'success' && (await type(quiet.id, 'late')).status === 409, 'your own words win');
+		check((await act('type', words(quiet.id, ''))).type === 'success' && (await act('edit', words(quiet.id, ''))).type === 'failure' && (await act('edit', words(quiet.id, 'Mine first'))).type === 'success' && (await type(quiet.id, 'late')).status === 409, 'your own words win');
 		check((await act('remove', words(asked.id, ''))).type === 'success' && (await fetch(`${origin}/api/v1/media/${name}`, { headers: { cookie } })).status === 404 && journal().length === before + 1, 'a page torn out takes its photo along');
 		db.close();
 	}

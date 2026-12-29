@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { deserialize, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { CRUMB_XP, JOURNAL_XP } from '$lib/learn/course';
+	import { tick } from 'svelte';
+	import { CRUMB_XP, JOURNAL_MAX, JOURNAL_XP } from '$lib/learn/course';
 	import { keepForm } from '$lib/keep-form';
 
 	let { data } = $props();
@@ -20,8 +21,13 @@
 	let problem = $state('');
 	let shots = $state<{ blob: Blob; url: string }[]>([]);
 	let ask = $state(true);
-	let editing = $state<number | null>(null);
-	let draft = $state('');
+	/** Pages being edited, by entry. They stay when you turn the page. */
+	let drafts = $state<Record<number, { text: string; was: string }>>({});
+	let sent = '';
+	let width = $state(0);
+	let leaf: HTMLElement;
+	let zoom: HTMLDialogElement;
+	let big = $state('');
 	let tearing = $state<number | null>(null);
 	let copied = $state<number | null>(null);
 	/** On a phone the contents take the page's place. */
@@ -32,13 +38,24 @@
 	const date = (d: string, how: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en', { ...how, timeZone: 'UTC' });
 	const firstWords = (d: string) => onPage(d).find((e) => e.text)?.text.split('\n')[0] || (onPage(d).length ? 'A page by hand' : 'Nothing yet');
 
-	function open(d: string) {
+	function open(d: string, fromList = false) {
 		back = d < day;
-		editing = tearing = null;
+		tearing = null;
 		problem = '';
 		picked = d;
 		listing = false;
+		// The button just used is gone or off now, so the page takes the focus.
+		if (fromList || d === days[0] || d === days.at(-1)) void tick().then(() => leaf.querySelector<HTMLElement>('.page:not([inert])')?.focus({ preventScroll: true }));
 	}
+
+	/** Claude's words show up on their own. What you are typing stays. */
+	const waiting = $derived(data.entries.some((e) => e.waiting));
+	const look = () => void (waiting && !document.hidden && !busy && invalidateAll());
+	$effect(() => {
+		if (!waiting) return;
+		const every = setInterval(look, 15_000);
+		return () => clearInterval(every);
+	});
 
 	/** The page turns around the binding. Going back it comes down over this one, going on this one lifts off. It moves with Reduce Motion on too: Baltha asked for that. */
 	function turn(_: Element, { enter }: { enter: boolean }) {
@@ -61,9 +78,12 @@
 			canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
 			return canvas;
 		};
-		const blob = await new Promise<Blob | null>((done) => draw(2000).toBlob(done, 'image/jpeg', 0.86));
+		const url = draw(480).toDataURL('image/jpeg', 0.8);
+		const page = draw(2000);
+		image.close();
+		const blob = await new Promise<Blob | null>((done) => page.toBlob(done, 'image/jpeg', 0.86));
 		if (!blob) throw new Error('no picture');
-		return { blob, url: draw(480).toDataURL('image/jpeg', 0.8) };
+		return { blob, url };
 	}
 
 	async function choose(event: Event & { currentTarget: HTMLInputElement }) {
@@ -71,8 +91,10 @@
 		const files = [...(input.files ?? [])];
 		problem = '';
 		busy = true;
+		const room = 6 - shots.length;
+		if (files.length > room) problem = `Six photos fit in one entry, so ${files.length - room} stayed out. Add them after you save this one.`;
 		try {
-			for (const file of files) if (shots.length < 6) shots.push(await shrink(file));
+			for (const file of files.slice(0, room)) shots.push(await shrink(file));
 		} catch {
 			problem = 'That photo could not be opened here. Try a JPEG or PNG.';
 		}
@@ -108,9 +130,18 @@
 	/** The page grows with what you write. */
 	const grow = (value: string) => (node: HTMLTextAreaElement) => {
 		void value;
+		void width;
 		node.style.height = 'auto';
 		node.style.height = `${node.scrollHeight}px`;
 	};
+
+	/** What you typed while it was saving stays in the box. */
+	const rest = (now: string) => (now.startsWith(sent) ? now.slice(sent.length).trimStart() : now);
+
+	function kept(id: number) {
+		if (drafts[id]?.text === sent) delete drafts[id];
+		else if (drafts[id]) drafts[id].was = sent;
+	}
 
 	async function copy(entry: Entry) {
 		try {
@@ -122,6 +153,8 @@
 	}
 </script>
 
+<svelte:window bind:innerWidth={width} />
+<svelte:document onvisibilitychange={look} />
 <svelte:head><title>Journal · Pokedex</title></svelte:head>
 
 {#snippet arrow(next: boolean)}<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d={next ? 'M7 4l5 5-5 5' : 'M11 4L6 9l5 5'} stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>{/snippet}
@@ -142,27 +175,28 @@
 			<h2>Contents</h2>
 			<ol>
 				{#each days.toReversed() as d (d)}
-					<li><button type="button" aria-current={d === day ? 'page' : undefined} onclick={() => open(d)}><b>{date(d, { day: 'numeric', month: 'short' })}</b><span>{firstWords(d)}</span></button></li>
+					<li><button type="button" aria-current={d === day ? 'page' : undefined} onclick={() => open(d, true)}><b>{date(d, { day: 'numeric', month: 'short' })}</b><span>{firstWords(d)}</span></button></li>
 				{/each}
 			</ol>
 		</section>
 
-		<div class="leaf">
+		<div class="leaf" bind:this={leaf}>
 			{#key day}
 				{@const shown = day}
 				{@const entries = onPage(shown)}
-				<section class="paper page" aria-label={date(shown, { weekday: 'long', day: 'numeric', month: 'long' })} in:turn={{ enter: true }} out:turn={{ enter: false }}>
+				<section class="paper page" tabindex="-1" aria-label={date(shown, { weekday: 'long', day: 'numeric', month: 'long' })} in:turn={{ enter: true }} out:turn={{ enter: false }}>
 					<h2><em>{date(shown, { weekday: 'long' })}</em><span>{date(shown, { day: 'numeric', month: 'long', year: 'numeric' })}</span></h2>
 					{#each entries as entry (entry.id)}
 						<article>
 							{#each entry.photos as photo, i}
-								<a class="photo" href="/api/v1/media/{photo}" target="_blank" rel="noopener"><img src="/api/v1/media/{photo}" alt="Handwritten page{entry.photos.length > 1 ? ` ${i + 1}` : ''}" loading="lazy" /></a>
+								<button class="photo" type="button" aria-label="Look closer" onclick={() => { big = photo; zoom.showModal(); }}><img src="/api/v1/media/{photo}" alt="Handwritten page{entry.photos.length > 1 ? ` ${i + 1}` : ''}" loading="lazy" /></button>
 							{/each}
-							{#if editing === entry.id}
-								<form method="POST" action="?/edit" onsubmit={() => (busy = true)} use:enhance={saved(() => (editing = null))}>
+							{#if drafts[entry.id]}
+								<form method="POST" action="?/edit" onsubmit={() => { busy = true; sent = drafts[entry.id].text; }} use:enhance={saved(() => kept(entry.id))}>
 									<input type="hidden" name="id" value={entry.id} />
-									<textarea class="lines" name="text" aria-label="Words on this page" bind:value={draft} {@attach grow(draft)}></textarea>
-									<div class="acts"><button class="chip dark" disabled={busy}>Save</button><button class="chip" type="button" onclick={() => (editing = null)}>Cancel</button></div>
+									<input type="hidden" name="was" value={drafts[entry.id].was} />
+									<textarea class="lines" name="text" maxlength={JOURNAL_MAX} aria-label="Words on this page" bind:value={drafts[entry.id].text} {@attach grow(drafts[entry.id].text)}></textarea>
+									<div class="acts"><button class="chip dark" disabled={busy || (!drafts[entry.id].text.trim() && !drafts[entry.id].was)}>Save</button><button class="chip" type="button" onclick={() => delete drafts[entry.id]}>Cancel</button></div>
 								</form>
 							{:else}
 								{#if entry.text}<p class="lines">{entry.text}</p>
@@ -171,11 +205,11 @@
 									{#if entry.text}
 										<button class="chip" type="button" onclick={() => copy(entry)}>{copied === entry.id ? 'Copied' : 'Copy'}</button>
 										{#if entry.crumb_day}<span class="done">Posted as a Mindcrumb</span>
-										{:else}<form method="POST" action="?/crumb" use:enhance><input type="hidden" name="id" value={entry.id} /><button class="chip">Posted as Mindcrumb · +{CRUMB_XP} XP</button></form>{/if}
+										{:else}<form method="POST" action="?/crumb" use:enhance={saved(() => {})}><input type="hidden" name="id" value={entry.id} /><button class="chip">Posted as Mindcrumb · +{CRUMB_XP} XP</button></form>{/if}
 									{:else if !entry.waiting}
-										<form method="POST" action="?/type" use:enhance><input type="hidden" name="id" value={entry.id} /><button class="chip">Claude, type it out</button></form>
+										<form method="POST" action="?/type" use:enhance={saved(() => {})}><input type="hidden" name="id" value={entry.id} /><button class="chip">Claude, type it out</button></form>
 									{/if}
-									<button class="chip" type="button" onclick={() => { editing = entry.id; draft = entry.text; }}>{entry.text ? 'Edit' : 'Type it myself'}</button>
+									<button class="chip" type="button" onclick={() => (drafts[entry.id] = { text: entry.text, was: entry.text })}>{entry.text ? 'Edit' : 'Type it myself'}</button>
 									{#if tearing === entry.id}
 										<form method="POST" action="?/remove" use:enhance={saved(() => (tearing = null))}><input type="hidden" name="id" value={entry.id} /><button class="chip danger">Yes, tear it out</button></form>
 										<button class="chip" type="button" onclick={() => (tearing = null)}>Keep it</button>
@@ -188,14 +222,14 @@
 					{#if shown === data.today}
 						{#if shots.length}
 							<div class="shots">
-								{#each shots as shot, i (shot.url)}<div class="shot"><img src={shot.url} alt="Photo {i + 1}" /><button type="button" aria-label="Remove photo {i + 1}" onclick={() => (shots = shots.filter((s) => s !== shot))}><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button></div>{/each}
+								{#each shots as shot, i (shot)}<div class="shot"><img src={shot.url} alt="Photo {i + 1}" /><button type="button" aria-label="Remove photo {i + 1}" onclick={() => (shots = shots.filter((s) => s !== shot))}><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg></button></div>{/each}
 							</div>
 							<label class="ask"><input type="checkbox" bind:checked={ask} /><span>Claude types it out<small>Claude sees this page only, not the rest of your journal.</small></span></label>
 							<button class="pill full" type="button" disabled={busy} onclick={send}>{busy ? 'Saving' : `Put it in the notebook${bonus}`}</button>
 						{:else}
-							<form method="POST" action="?/add" onsubmit={() => (busy = true)} use:enhance={saved(() => (text = ''))}>
+							<form method="POST" action="?/add" onsubmit={() => { busy = true; sent = text; }} use:enhance={saved(() => (text = rest(text)))}>
 								<label class="visually-hidden" for="entry">Today’s entry</label>
-								<textarea id="entry" class="lines write" class:is-more={entries.length > 0} name="text" maxlength="4000" bind:value={text} {@attach grow(`${entries.length}${text}`)} placeholder={entries.length ? 'Anything else today?' : 'What happened, and what did it make you think?'}></textarea>
+								<textarea id="entry" class="lines write" class:is-more={entries.length > 0} name="text" maxlength={JOURNAL_MAX} bind:value={text} {@attach grow(`${entries.length}${text}`)} placeholder={entries.length ? 'Anything else today?' : 'What happened, and what did it make you think?'}></textarea>
 								{#if text.trim() && text.trim() !== data.start.trim()}<button class="pill full" disabled={busy}>{busy ? 'Saving' : `Save${bonus}`}</button>{/if}
 							</form>
 						{/if}
@@ -213,6 +247,11 @@
 		</div>
 	</div>
 </main>
+
+<dialog class="zoom" bind:this={zoom} aria-label="Handwritten page">
+	<button class="pill secondary" type="button" onclick={() => zoom.close()}>Close</button>
+	{#if big}<img src="/api/v1/media/{big}" alt="Handwritten page" />{/if}
+</dialog>
 
 <style>
 	main { --row: 32px; --paper: #fffdf6; --rule: rgba(58, 92, 160, 0.17); --margin: rgba(206, 74, 74, 0.38); --pen: #1d2a4d; --cover: #171513; --edge: rgba(60, 45, 20, 0.16); }
@@ -244,7 +283,12 @@
 	.waiting { color: var(--muted); }
 	article { padding-bottom: 20px; }
 	article + article, article + form { padding-top: 4px; }
-	.photo { display: block; margin: 6px 0 14px; }
+	.page:focus { outline: 0; }
+	.photo { display: block; width: 100%; margin: 6px 0 14px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+	.zoom { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: auto; background: #171513; }
+	.zoom img { display: block; width: max(100%, 760px); }
+	.zoom .pill { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; }
+	@media (min-width: 820px) { .zoom img { width: min(100%, 1200px); margin: 0 auto; } }
 	.photo img { display: block; width: 100%; max-height: 640px; object-fit: contain; object-position: left top; border-radius: 3px; }
 	.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 	.acts .chip { min-height: 40px; padding: 0 12px; border: 1px solid var(--rule); background: transparent; color: var(--pen); font-size: 14px; font-weight: 500; }

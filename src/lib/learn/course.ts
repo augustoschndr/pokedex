@@ -920,6 +920,8 @@ export const WEEKLY_POSTS = 3;
 export const WEEKLY_LETTERS = 1;
 export const WEEKLY_JOURNAL = 5;
 export const JOURNAL_XP = 10;
+/** Letters in one journal entry, room for six handwritten pages. */
+export const JOURNAL_MAX = 20_000;
 /** Quests finished in the week, the Letter's own aside. */
 export const WEEKLY_QUESTS = 3;
 /** Trees in the week. One day of seven may fail. */

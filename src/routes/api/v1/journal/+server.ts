@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { JOURNAL_MAX } from '$lib/learn/course';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { pagesToType, typePage } from '$lib/server/learn';
@@ -25,7 +26,7 @@ export const GET: RequestHandler = ({ request, getClientAddress }) => {
 	return json({ pages: pagesToType(who.id).map((page) => ({ ...page, photos: page.photos.map(publicMediaUrl) })) });
 };
 
-const bodySchema = z.object({ id: z.number().int(), text: z.string().trim().min(1).max(4000) });
+const bodySchema = z.object({ id: z.number().int(), text: z.string().trim().min(1).max(JOURNAL_MAX) });
 
 export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const who = caller(request, getClientAddress, 'ingest:write');

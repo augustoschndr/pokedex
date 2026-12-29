@@ -1,5 +1,5 @@
 import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
-import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
+import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp, JOURNAL_MAX } from '$lib/learn/course';
 import { LIMITS, resultXp, type Brought } from '$lib/learn/results';
 import { badgesFor, beltFor, dayResult, dragonsOf, fullFrom, longestStreak, type BeltView, type DayResult } from '$lib/learn/belt';
 import { AUTOS, boardOn, canTick, isDone, periodOf, type Auto, type Period } from '$lib/learn/board';
@@ -343,11 +343,15 @@ export function markPosted(userId: string, lessonId: string): boolean {
 	return true;
 }
 
+/** Browsers may send a line break as two characters. */
+const entryText = (text: string) => text.replace(/\r\n/g, '\n').trim();
+
 export function addJournal(userId: string, text: string): boolean {
-	if (!text.trim()) return false;
+	const clean = entryText(text);
+	if (!clean || clean.length > JOURNAL_MAX) return false;
 	db()
 		.prepare('INSERT INTO journal (user_id, day, text, created_at) VALUES (?, ?, ?, ?)')
-		.run(userId, today(), text.trim().slice(0, MAX_TEXT), nowIso());
+		.run(userId, today(), clean, nowIso());
 	return true;
 }
 
@@ -362,10 +366,14 @@ export function addJournalPhotos(userId: string, photos: string[], ask: boolean)
 	db().prepare("INSERT INTO journal (user_id, day, text, created_at, photos_json, typing) VALUES (?, ?, '', ?, ?, ?)").run(userId, today(), nowIso(), JSON.stringify(photos), ask ? 'asked' : null);
 }
 
-/** Your own words win: saving them ends the wait for Claude's. */
-export function editJournal(userId: string, id: number, text: string): boolean {
-	const clean = text.trim().slice(0, MAX_TEXT);
-	return db().prepare("UPDATE journal SET text = ?, typing = NULL WHERE id = ? AND user_id = ? AND (? <> '' OR photos_json IS NOT NULL)").run(clean, id, userId, clean).changes > 0;
+/** Your own words win: saving them ends the wait for Claude's. An empty save only clears words you were looking at (`was`), never ones that came in meanwhile. */
+export function editJournal(userId: string, id: number, text: string, was: string): boolean {
+	const clean = entryText(text);
+	if (clean.length > JOURNAL_MAX) return false;
+	const row = db().prepare('SELECT text, photos_json, typing FROM journal WHERE id = ? AND user_id = ?').get(id, userId) as { text: string; photos_json: string | null; typing: string | null } | undefined;
+	if (!row || (!clean && (!row.photos_json || row.typing || entryText(row.text) !== entryText(was)))) return false;
+	db().prepare('UPDATE journal SET text = ?, typing = NULL WHERE id = ?').run(clean, id);
+	return true;
 }
 
 export function askTyping(userId: string, id: number): boolean {
@@ -385,7 +393,7 @@ export function pagesToType(userId: string): { id: number; day: string; photos: 
 
 /** Claude's typing lands only on a page that still waits for it. */
 export function typePage(userId: string, id: number, text: string): boolean {
-	return db().prepare("UPDATE journal SET text = ?, typing = NULL WHERE id = ? AND user_id = ? AND typing = 'asked'").run(text.trim().slice(0, MAX_TEXT), id, userId).changes > 0;
+	return db().prepare("UPDATE journal SET text = ?, typing = NULL WHERE id = ? AND user_id = ? AND typing = 'asked'").run(entryText(text), id, userId).changes > 0;
 }
 
 /** A journal entry published as a Mindcrumb on augustoschneider.com. Pays once. */

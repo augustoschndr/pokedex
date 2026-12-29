@@ -163,7 +163,7 @@ Augusto writes the journal by hand and photographs the page. `GET /api/v1/journa
 { "pages": [{ "id": 31, "day": "2026-12-29", "photos": ["https://pokedex.example/api/v1/media/journal-….jpg?until=…&sig=…"] }] }
 ```
 
-Send the words back with `POST /api/v1/journal` and `ingest:write`: `{ "id": 31, "text": "What the page says" }`. Type what is written, in its own language, keep the line breaks between thoughts, and write `[?]` for a word that can't be read. A page that no longer waits (Augusto typed it, or took it out) answers 409. No push is sent.
+Send the words back with `POST /api/v1/journal` and `ingest:write`: `{ "id": 31, "text": "What the page says" }`. Type what is written, in its own language, keep the line breaks between thoughts, and write `[?]` for a word that can't be read, up to 20,000 characters for all photos of the entry. A page that no longer waits (Augusto typed it, or took it out) answers 409. No push is sent.
 
 ## Notes to Claude
 
