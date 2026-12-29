@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { BOARD_POINTS, PERIODS, TREE_POINTS, type Period } from '$lib/learn/board';
+	import GrowingTree from './GrowingTree.svelte';
 	import type { BoardView } from '$lib/server/learn';
 
 	let { board }: { board: BoardView | null } = $props();
@@ -22,7 +23,7 @@
 <section class="section day-board" aria-label="Your day">
 	{#if board}
 		<div class="top">
-			<img class:is-asleep={!tree} src="/cards/tree-big.webp" alt="" width="88" height="88" />
+			<GrowingTree {points} won={!!tree} day={board.day} />
 			<div>
 				<p class="total"><b>{points}</b> of {BOARD_POINTS} points</p>
 				<p class="meta" aria-live="polite">{points === BOARD_POINTS ? 'Every point of the day. The Tree is yours.' : tree ? 'Today’s Tree is yours.' : `${TREE_POINTS - points} more for today’s Tree`}</p>
@@ -92,8 +93,6 @@
 <style>
 	.top { display: flex; align-items: center; gap: 12px; }
 	.top > div { flex: 1; min-width: 0; }
-	.top img { flex: none; width: 88px; height: 88px; margin: -8px 0 -8px -8px; transition: filter 400ms var(--ease); }
-	.is-asleep { filter: grayscale(1) brightness(1.05) contrast(0.8) opacity(0.55); }
 	.total { font-size: 17px; color: var(--muted); font-variant-numeric: tabular-nums; }
 	.total b { font-size: 40px; font-weight: 400; line-height: 1; letter-spacing: -0.04em; color: var(--ink); }
 	.top .meta { margin-top: 4px; }
