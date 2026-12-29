@@ -445,7 +445,7 @@ try {
 		const [vw, vh] = (process.env.SHOTS_VIEW ?? `${size.width}x1900`).split('x').map(Number);
 		await page.setViewportSize({ width: vw, height: vh });
 		const first = await page.evaluate(() => fetch('/api/v1/todos').then((r) => r.json()).then((d) => (d.todos ?? d.items ?? [])[0]?.id ?? ''));
-		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/review', '/learn/journal', '/roadmap', '/talk', '/belt', '/you/new', `/you/${first}`];
+		const pages = ['/today', '/learn', '/week', '/you', '/more', '/plan', '/study', '/briefs', '/decisions', '/settings', '/learn/bank', '/learn/review', '/learn/journal', '/learn/formats', '/roadmap', '/talk', '/belt', '/you/new', `/you/${first}`];
 		// With motion on, the bar marks a tab on the tap, not after the slide, and the window bar matches the page behind it.
 		await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' });
 		await page.goto(origin + '/today', { waitUntil: 'networkidle' });

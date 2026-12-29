@@ -716,7 +716,7 @@ try {
 		id: 'pieces-1',
 		type: 'ad_hoc',
 		pieces: [
-			{ id: 'cp-1', title: 'First checkpoint', channel: 'X', part: 'Ground', post_on: addIso(zoneToday, -1), posts: [{ text, media: ['cp-1.png'] }, { text: 'Reply' }], ...more },
+			{ id: 'cp-1', title: 'First checkpoint', channel: 'X', format: 'x-story', part: 'Ground', post_on: addIso(zoneToday, -1), posts: [{ text, media: ['cp-1.png'] }, { text: 'Reply' }], ...more },
 			{ id: 'cp-2', title: 'Second checkpoint', part: 'Ground', post_on: zoneToday, posts: [{ label: 'Script 1: Start', text: 'Two' }, { label: 'Caption', text: 'Three' }] }
 		],
 		notes: [{ id: 'note-1', text: 'Your first checkpoint is ready', about: { kind: 'piece', id: 'cp-1' } }]
@@ -742,6 +742,10 @@ try {
 	const weekWithPiece = await html('/week');
 	check(weekWithPiece.includes('/roadmap/cp-1') && weekWithPiece.includes('>Post it<') && weekWithPiece.includes('thumb-cp-1.webp'), 'the late piece shows under today in the week');
 	check((await html('/roadmap')).includes('thumb-cp-1.webp'), 'the roadmap shows light pictures');
+	const formats = await html('/learn/formats');
+	const listed = formats.slice(formats.indexOf('class="jump')).split('</main>')[0];
+	check((await html('/learn')).includes('href="/learn/formats"') && formats.includes('app-shell') && listed.includes('href="/roadmap/cp-1"') && !listed.includes('href="/roadmap/cp-2"'), 'Formats opens from Learn, inside the app, and lists the stories that name one');
+	check((await html('/roadmap/cp-1')).includes('/learn/formats#x-story') && !(await html('/roadmap/cp-2')).includes('/learn/formats#'), 'a piece links to the structure it copies');
 	const postedBefore = rows('SELECT COUNT(*) AS c FROM post_log')[0].c;
 	check((await form('/roadmap/cp-1?/posted', {})).type === 'success' && (await form('/roadmap/cp-1?/posted', {})).type === 'failure', 'a piece posts once');
 	check(rows('SELECT COUNT(*) AS c FROM post_log')[0].c === postedBefore + 1, 'a posted piece lands in the log once');

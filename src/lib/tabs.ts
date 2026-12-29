@@ -3,7 +3,7 @@ export const TAB_HREFS = ['/today', '/learn', '/week', '/you', '/more'] as const
 const MORE_ROOTS = ['/study', '/decisions', '/settings', '/briefs', '/plan', '/roadmap', '/talk', '/belt', '/published'] as const;
 
 /** Pages of Learn that are places to come back to. On a phone they stay full screen, without the bar, like the lessons. */
-const LEARN_ROOTS = ['/learn/bank', '/learn/journal', '/learn/review'] as const;
+const LEARN_ROOTS = ['/learn/bank', '/learn/formats', '/learn/journal', '/learn/review'] as const;
 
 export type TabHref = (typeof TAB_HREFS)[number];
 
