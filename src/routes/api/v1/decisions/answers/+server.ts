@@ -10,7 +10,7 @@ export const GET: RequestHandler = async ({ request, url, getClientAddress }) =>
 	} catch {
 		address = 'unknown';
 	}
-	if (!allow(clientKey(address, 'answers'))) {
+	if (!allow(clientKey(address, 'answers'), 60)) {
 		return json({ ok: false, error: 'rate_limited' }, 429);
 	}
 	const token = readBearer(request);

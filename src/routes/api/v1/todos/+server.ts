@@ -13,7 +13,7 @@ export const GET: RequestHandler = ({ request, url, locals, getClientAddress }) 
 		} catch {
 			address = 'unknown';
 		}
-		if (!allow(clientKey(address, 'todos-read'))) {
+		if (!allow(clientKey(address, 'todos-read'), 60)) {
 			return json({ ok: false, error: 'rate_limited' }, 429);
 		}
 		const principal = principalForToken(token);

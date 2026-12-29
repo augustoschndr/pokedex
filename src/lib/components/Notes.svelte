@@ -5,9 +5,13 @@
 
 	let { notes, about = null, placeholder }: { notes: NoteView[]; about?: NoteAbout | null; placeholder: string } = $props();
 
+	// What the page loaded, until a newer answer arrives.
+	let shown = $derived(notes);
+
 	let text = $state('');
 	let busy = $state(false);
 	let error = $state('');
+	let gone = false;
 
 	const send = (method: string, body: object) =>
 		fetch('/api/v1/notes', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.ok, () => false);
@@ -26,19 +30,47 @@
 	}
 
 	async function takeBack(note: NoteView) {
+		busy = true;
 		error = (await send('DELETE', { id: note.id })) ? '' : 'Claude has already read that one.';
 		await invalidateAll();
+		busy = false;
+	}
+
+	async function openNew(list: NoteView[]) {
+		const last = list.at(-1);
+		return !!last && list.some((n) => n.from === 'claude' && !n.read) && send('PATCH', { up_to: last.id, about });
 	}
 
 	onMount(async () => {
-		const last = notes.at(-1);
-		if (last && notes.some((n) => n.from === 'claude' && !n.read) && (await send('PATCH', { up_to: last.id, about }))) await invalidateAll();
+		if (await openNew(notes)) await invalidateAll();
+	});
+
+	// Only the notes are fetched, so the page around them and anything you are typing stays as it is.
+	async function look() {
+		if (document.hidden || busy) return;
+		const before = shown;
+		const query = about ? `?${new URLSearchParams(about)}` : '';
+		const next = await fetch(`/talk/notes${query}`).then((r) => (r.ok && !r.redirected ? r.json() : null), () => null).catch(() => null);
+		// The page changed or closed meanwhile, so this list is about something else or too old.
+		if (!next || gone || shown !== before) return;
+		shown = next.notes as NoteView[];
+		await openNew(shown);
+	}
+
+	$effect(() => {
+		const every = setInterval(() => void look(), 8_000);
+		return () => {
+			clearInterval(every);
+			gone = true;
+		};
 	});
 </script>
 
-{#if notes.length}
-	<ul class="notes">
-		{#each notes as note (note.id)}
+<svelte:document onvisibilitychange={() => void look()} />
+
+{#if shown.length}
+	<ul class="notes" aria-live="polite">
+		{#each shown as note (note.id)}
 			<li class:is-you={note.from === 'you'}>
 				{#if !about && note.about}<a class="note-about" href={hrefOf(note.about)}>{note.about.title}</a>{/if}
 				<p class="note-text">{note.text}</p>

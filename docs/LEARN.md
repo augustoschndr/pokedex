@@ -83,7 +83,7 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 ## Roadmap, Claude and tasks
 
 - **Roadmap** (`/roadmap`, table `piece`): posts Claude wrote from finished work, with picture or video, copy and save buttons. "I posted it" pays +50 XP, counts in the week and lands in Posted. A video piece carries its parts by name (script, what to film, caption), and a script opens in the Teleprompter.
-- **Claude** (`/talk`, table `note`): notes both ways, on their own or attached to a task or a post. Not a live chat: Claude reads on its next update.
+- **Claude** (`/talk`, table `note`): notes both ways, on their own or attached to a task or a post. With `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` set, writing calls Claude and an open page shows the answer by itself. Without them Claude reads on its next update.
 - **Tasks** can be edited, added and put away ("No longer true"). Milestones in the plan show as **Missions** with their progress.
 
 ## What posts brought and the Sunday review

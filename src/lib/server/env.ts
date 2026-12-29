@@ -78,3 +78,10 @@ export function webhookUrl(): string | null {
 export function webhookSecret(): string | null {
 	return process.env.DECISIONS_WEBHOOK_SECRET?.trim() || process.env.INGEST_TOKEN || null;
 }
+
+/** Claude's scheduled task, called when you write something. Both values or nothing. */
+export function claudeWake(): { url: string; token: string } | null {
+	const url = process.env.CLAUDE_WAKE_URL?.trim();
+	const token = process.env.CLAUDE_WAKE_TOKEN?.trim();
+	return url && token ? { url, token } : null;
+}

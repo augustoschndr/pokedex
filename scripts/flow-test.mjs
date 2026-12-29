@@ -64,12 +64,14 @@ async function api(pathname, { method = 'GET', body, bearer, cookie, sameOrigin 
 }
 
 const hooks = [];
+const wakes = [];
 const webhook = http.createServer((req, res) => {
 	const chunks = [];
 	req.on('data', (chunk) => chunks.push(chunk));
 	req.on('end', () => {
 		const body = Buffer.concat(chunks).toString('utf8');
-		hooks.push({ body, sig: req.headers['x-pokedex-signature'] });
+		if (req.url === '/wake') wakes.push({ body, auth: req.headers.authorization, version: req.headers['anthropic-version'] });
+		else hooks.push({ body, sig: req.headers['x-pokedex-signature'] });
 		res.writeHead(204);
 		res.end();
 	});
@@ -95,6 +97,9 @@ const child = spawn('node', ['build'], {
 		WEBAUTHN_RP_NAME: 'Pokedex',
 		TZ: 'America/Sao_Paulo',
 		DECISIONS_WEBHOOK_URL: `http://127.0.0.1:${hookPort}/hook`,
+		CLAUDE_WAKE_URL: `http://127.0.0.1:${hookPort}/wake`,
+		CLAUDE_WAKE_TOKEN: 'wake-token',
+		CLAUDE_WAKE_QUIET_MS: '300',
 		SEED_DEMO: '0'
 	},
 	stdio: ['ignore', 'pipe', 'pipe']
@@ -539,7 +544,7 @@ try {
 		}
 	};
 	{
-		// These posts sit on top of the 10-call ingest budget. Clear it so the
+		// These posts sit on top of the ingest budget. Clear it so the
 		// later posts, and the 429 check at the end, still run.
 		const scheduleDb = new Database(dbPath);
 		scheduleDb.prepare(`DELETE FROM rate_limit WHERE bucket LIKE 'ingest:%'`).run();
@@ -805,10 +810,20 @@ try {
 	const missions = await (await fetch(`${origin}/plan`, { headers: { cookie } })).text();
 	check(missions.indexOf('First client') < missions.indexOf('Later one') && missions.includes('9 days left'), 'nearest deadline first, and yours wins');
 
+	await new Promise((r) => setTimeout(r, 600));
+	wakes.length = 0;
 	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'The list changed', about: { kind: 'todo', id: 'sort' } } })).status === 200, 'note saved');
 	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'x', about: { kind: 'todo', id: 'nope' } } })).status === 404, 'a note needs a real task');
 	check((await api('/api/v1/notes', { cookie })).status === 401, 'reading notes needs the token');
-	const heard = (await api('/api/v1/notes', { bearer: token })).json.notes.at(-1);
+	check((await api('/api/v1/notes', { method: 'POST', cookie, body: { text: 'And one thing more' } })).status === 200, 'second note saved');
+	await new Promise((r) => setTimeout(r, 900));
+	check(wakes.length === 1 && wakes[0].auth === 'Bearer wake-token' && !!wakes[0].version, 'two notes in a row call Claude once');
+	check(!wakes[0]?.body.includes('list changed'), 'the call does not carry what was written');
+	const open = await api('/talk/notes?kind=todo&id=sort', { cookie });
+	check(open.json.notes.at(-1).text === 'The list changed' && open.json.notes.every((n) => n.about.id === 'sort') && open.json.notes.at(-1).read === false, 'an open page sees its own thread, and looking does not mark it read');
+	check((await api('/talk/notes?kind=nope&id=sort', { cookie })).status === 400, 'an unknown thread is refused');
+	check((await fetch(`${origin}/talk/notes`, { redirect: 'manual' })).status === 303, 'the thread needs a session');
+	const heard = (await api('/api/v1/notes', { bearer: token })).json.notes.at(-2);
 	check(heard.text === 'The list changed' && heard.about.title === 'Agreed task' && heard.read === false, 'Claude reads the note with its task');
 	check((await api('/api/v1/notes', { bearer: token })).json.notes.at(-1).read === true, 'a fetched note is marked read');
 	check((await api('/api/v1/notes', { method: 'DELETE', cookie, body: { id: heard.id } })).status === 409, 'a read note cannot be taken back');
@@ -868,7 +883,7 @@ try {
 	check(again.status === 200, 'ingest still works after delete');
 
 	let saw429 = false;
-	for (let i = 0; i < 12; i++) {
+	for (let i = 0; i < 62; i++) {
 		const limited = await api('/api/v1/ingest', { method: 'POST', bearer: 'nope', body: {} });
 		if (limited.status === 429) saw429 = true;
 	}

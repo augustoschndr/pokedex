@@ -10,7 +10,8 @@ import type { Diagram, StudyBlock } from '$lib/types';
 import { randomId } from './crypto';
 import { db, getMeta } from './db';
 import { deleteMedia } from './media';
-import { addNote, listNotes, type NoteView } from './notes';
+import { addNote, listNotes, type NoteAbout, type NoteView } from './notes';
+import { getPiece } from './pieces';
 import { timeZone } from './env';
 import { formatInZone, nowIso, nowMs } from './time';
 
@@ -195,6 +196,11 @@ function checklistFor(userId: string, parentKind: 'todo' | 'week', parentId: str
 function planLabel(userId: string, ref: string | undefined): TaskView['plan'] {
 	if (!ref) return null;
 	return phaseDirectory(userId).get(ref) ?? null;
+}
+
+/** The task or post a note is about can still be opened. */
+export function aboutExists(userId: string, about: NoteAbout): boolean {
+	return (about.kind === 'piece' ? getPiece(userId, about.id) : getTask(userId, about.kind, about.id)) !== null;
 }
 
 export function getTask(userId: string, kind: 'todo' | 'week', id: string): TaskView | null {

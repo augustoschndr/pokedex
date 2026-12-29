@@ -104,6 +104,7 @@ Do not proxy the record. An optional AAAA to `2a02:4780:41:2e97::1`, also DNS on
 | `SETUP_CODE` | no | Operator override for the first passkey. Remove after enrollment |
 | `DECISIONS_WEBHOOK_URL` | no | Optional receiver for decision answers. `DECISION_WEBHOOK_URL` is an alias |
 | `DECISIONS_WEBHOOK_SECRET` | no | HMAC key. Defaults to `INGEST_TOKEN` |
+| `CLAUDE_WAKE_URL`, `CLAUDE_WAKE_TOKEN` | no | Fire URL and token of Claude's scheduled task, called when you write a note. See [docs/INGEST.md](docs/INGEST.md#notes-to-claude) |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` | no | Post to X and count replies. See [docs/SOCIAL.md](docs/SOCIAL.md) |
 | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` | no | The same for Instagram |
 | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL` | no | Count YouTube comments |

@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { getTask } from '$lib/server/content';
+import { aboutExists } from '$lib/server/content';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { addNote, listNotes, markRead, removeNote } from '$lib/server/notes';
-import { getPiece } from '$lib/server/pieces';
+import { wakeClaude } from '$lib/server/wake';
 import type { RequestHandler } from './$types';
 
 /** Claude's side: the whole conversation. Fetching it marks your notes as read. */
@@ -14,7 +14,7 @@ export const GET: RequestHandler = ({ request, getClientAddress }) => {
 	} catch {
 		address = 'unknown';
 	}
-	if (!allow(clientKey(address, 'notes-read'))) return json({ ok: false, error: 'rate_limited' }, 429);
+	if (!allow(clientKey(address, 'notes-read'), 60)) return json({ ok: false, error: 'rate_limited' }, 429);
 	const token = readBearer(request);
 	const principal = token ? principalForToken(token) : null;
 	if (!principal?.scopes.includes('todos:read')) return json({ ok: false, error: 'unauthorized' }, 401);
@@ -40,9 +40,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	const parsed = bodySchema.safeParse(await readBody(request));
 	if (!parsed.success) return json({ ok: false, error: 'invalid_payload' }, 400);
 	const { text, about } = parsed.data;
-	const known = !about || (about.kind === 'piece' ? getPiece(locals.user.id, about.id) : getTask(locals.user.id, about.kind, about.id));
-	if (!known) return json({ ok: false, error: 'not_found' }, 404);
+	if (about && !aboutExists(locals.user.id, about)) return json({ ok: false, error: 'not_found' }, 404);
 	addNote(locals.user.id, 'you', text, about);
+	wakeClaude();
 	return json({ ok: true });
 };
 

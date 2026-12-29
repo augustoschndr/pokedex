@@ -4,7 +4,7 @@ Hand this to BALTHA. The app is single-user. In the UI Augusto ticks, edits, add
 
 Base URL in production: `https://pokedex.folderr.co`
 
-Send `Authorization: Bearer <INGEST_TOKEN>` and `Content-Type: application/json`. The token is compared in constant time and is never logged. A bad token is `401`. A body that fails validation is `400` with `issues[]` of `{ path, message }`. More than 10 ingest calls in 10 minutes from one IP is `429`.
+Send `Authorization: Bearer <INGEST_TOKEN>` and `Content-Type: application/json`. The token is compared in constant time and is never logged. A bad token is `401`. A body that fails validation is `400` with `issues[]` of `{ path, message }`. More than 60 ingest calls in 10 minutes from one IP is `429`.
 
 Canonical paths are versioned so a later MCP server can wrap them without a second data model:
 
@@ -160,6 +160,8 @@ When Augusto edits a task in the app, later posts of the same id leave its text,
 ```json
 { "notes": [{ "id": 12, "from": "you", "about": { "kind": "todo", "id": "cf-cal", "title": "Do the thing" }, "text": "I do this by hand now.", "at": "2026-12-27T17:30:00-03:00", "read": false }] }
 ```
+
+When `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` are set, a note, a comment on a step, a decision answer or the Sunday review calls that URL about 15 seconds after the last one. The call says only that something is new, never what was written: read `notes`, `todos` and `decisions/answers` for that. The values come from the API trigger of Claude's scheduled task (claude.ai/code/routines). An ingest that carries one note and no tasks or posts opens that note's task or post when the push is tapped.
 
 Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
 

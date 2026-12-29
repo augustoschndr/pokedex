@@ -94,7 +94,7 @@
 		<section class="section">
 			<h2>Next week</h2>
 			{#if form?.planned}
-				<p class="lede">Sent to Claude. Next week's posts land in the <a href="/roadmap">Roadmap</a> after its next update.</p>
+				<p class="lede">Sent to Claude. Next week's posts land in the <a href="/roadmap">Roadmap</a> once it has read this.</p>
 			{:else}
 				<p class="lede">Tell Claude what to post next week. It reads these numbers too, and writes the posts into the Roadmap.</p>
 				<form method="POST" action="?/plan" use:enhance style="margin-top: 16px">

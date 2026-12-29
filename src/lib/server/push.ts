@@ -3,9 +3,10 @@ import { randomId } from './crypto';
 import { db } from './db';
 import { outcomeFromStatus, validVapidSubject } from './push-status';
 import { nowIso } from './time';
+import type { NoteAbout } from './notes';
 import type { IngestPayload } from './schema';
 
-export function pushTarget(payload: IngestPayload): { title: string; body: string; url: string } {
+export function pushTarget(payload: IngestPayload, opens: (about: NoteAbout) => boolean = () => true): { title: string; body: string; url: string } {
 	let url = '/today';
 	if (payload.decisions && payload.decisions.length > 0) url = '/today';
 	else if (payload.today) url = '/today';
@@ -13,7 +14,11 @@ export function pushTarget(payload: IngestPayload): { title: string; body: strin
 	else if (payload.todos) url = '/you';
 	else if (payload.study || payload.reels_rules) url = '/study';
 	else if (payload.pieces) url = '/roadmap';
-	else if (payload.notes) url = '/talk';
+	else if (payload.notes) {
+		// One answer opens the task or post it belongs to.
+		const about = payload.notes.length === 1 ? payload.notes[0].about : null;
+		url = about && opens(about) ? `/${{ todo: 'you', week: 'week', piece: 'roadmap' }[about.kind]}/${encodeURIComponent(about.id)}` : '/talk';
+	}
 	return {
 		title: payload.push?.title ?? payload.title ?? 'Pokedex',
 		body: payload.push?.body ?? 'A new brief is ready',
