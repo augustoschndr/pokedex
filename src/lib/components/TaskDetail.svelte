@@ -39,7 +39,8 @@
 		},
 		onIdle: async () => {
 			await invalidateAll();
-			if (mainOverride !== null && mainOverride === task.done) mainOverride = null;
+			// Next up may have taken you to another page before the save came back.
+			if (mainOverride !== null && mainOverride === task?.done) mainOverride = null;
 		}
 	});
 
@@ -59,7 +60,7 @@
 			},
 			onIdle: async () => {
 				await invalidateAll();
-				const item = task.checklist.find((row) => row.id === id);
+				const item = task?.checklist.find((row) => row.id === id);
 				if (item && id in checkOverrides && checkOverrides[id] === item.done) delete checkOverrides[id];
 			}
 		});

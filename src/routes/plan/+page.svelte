@@ -26,11 +26,13 @@
 {/snippet}
 
 <main>
-	<PageHead n="03" text="{reached.length} of {points.length} reached" />
+	<PageHead n="03" text={points.length ? `${reached.length} of ${points.length} reached` : 'The plan'} />
 	<Segments tab="/you" at="/plan" />
 	<h1>Missions <span class="soft">{data.plan ? 'where the tasks lead' : 'none yet'}</span></h1>
 
-	{#if data.plan}
+	{#if !data.plan}
+		<p class="lede" style="margin-top: 16px">When a brief brings a plan, its results and their deadlines land here.</p>
+	{:else}
 		<div class="dash">
 			<div>
 				{#if next}

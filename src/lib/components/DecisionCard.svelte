@@ -1,12 +1,18 @@
+<script lang="ts" module>
+	/** Words not sent yet, by decision. The card goes away when you skip it, and they should not. */
+	const drafts = new Map<string, string>();
+</script>
+
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { DECISION_CHOICES, optionLabel, type DecisionAction } from '$lib/decisions';
 	import type { DecisionView } from '$lib/server/content';
 
 	let { item, onanswer }: { item: DecisionView; onanswer?: () => void } = $props();
 
-	let open = $state(false);
-	let comment = $state('');
+	let open = $state(untrack(() => drafts.has(item.id)));
+	let comment = $state(untrack(() => drafts.get(item.id) ?? ''));
 	let busy = $state(false);
 	let error = $state('');
 	let picked = $state<string | null>(null);
@@ -26,14 +32,15 @@
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ action, comment: text })
-		});
+		}).catch(() => null);
 		busy = false;
-		if (!response.ok) {
-			error = 'Could not save that choice';
+		if (!response?.ok) {
+			error = response ? 'Could not save that choice. Try again.' : 'No connection. Try again.';
 			return;
 		}
 		picked = action;
 		comment = '';
+		drafts.delete(item.id);
 		open = false;
 		onanswer?.();
 		await invalidateAll();
@@ -59,7 +66,7 @@
 		</div>
 		{#if open}
 			<label class="small muted" for={'comment-' + item.id} style="display:block;margin-top:12px">Comment</label>
-			<textarea id={'comment-' + item.id} class="field" bind:value={comment}></textarea>
+			<textarea id={'comment-' + item.id} class="field" bind:value={comment} oninput={() => drafts.set(item.id, comment)}></textarea>
 			<button class="pill full" style="margin-top: 8px" type="button" disabled={busy} onclick={() => answer('commented')}>
 				Send comment
 			</button>

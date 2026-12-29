@@ -24,7 +24,7 @@
 <svelte:head><title>Decide · Pokedex</title></svelte:head>
 
 <main>
-	<PageHead n="03" text={waiting.length ? `${index + 1} of ${waiting.length}` : 'All answered'} />
+	<PageHead n="03" text={waiting.length ? `${index + 1} of ${waiting.length}` : settled.length ? 'All answered' : 'Nothing yet'} />
 	<Segments tab="/you" at="/decisions" />
 	<h1>Decide <span class="soft">{waiting.length ? 'one at a time' : 'nothing is waiting on you'}</span></h1>
 
@@ -53,6 +53,8 @@
 		</div>
 	{:else if answered}
 		<NextUp />
+	{:else if !settled.length}
+		<p class="lede" style="margin-top: 16px">When Claude needs a yes or a no from you, the question waits here.</p>
 	{/if}
 
 	{#if settled.length}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 
-	/** What to open after finishing something: the post of today, then the tasks in the order of the list. */
+	/** What to open after finishing something: the post of today, then today’s tasks, then what waits for a decision. */
 	let { except = '' }: { except?: string } = $props();
 	const tabs = $derived(page.data.tabs as import("$lib/server/tabs").TabsData | null | undefined);
 	const next = $derived.by(() => {
@@ -10,6 +10,9 @@
 		if (due && due.id !== except) return { title: due.title, sub: `${due.channel ?? 'Post'}, its day is here`, href: `/roadmap/${encodeURIComponent(due.id)}` };
 		const task = tabs.you.items.find((item) => !item.done && item.id !== except && item.date && item.date <= tabs.you.date);
 		if (task) return { title: task.text, sub: 'Today', href: `/you/${encodeURIComponent(task.id)}` };
+		const planned = tabs.week.days.find((d) => d.day === tabs.today.date)?.tasks.find((item) => !item.done && item.id !== except);
+		if (planned) return { title: planned.title, sub: 'Today', href: planned.href };
+		if (tabs.side.decide) return { title: `${tabs.side.decide} to decide`, sub: 'Questions from Claude', href: '/decisions' };
 		return { title: 'Nothing else has today’s date', sub: 'Back to Today', href: '/today' };
 	});
 </script>

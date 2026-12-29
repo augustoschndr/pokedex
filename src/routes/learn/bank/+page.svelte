@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { goto } from '$app/navigation';
 	import NextUp from '$lib/components/NextUp.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import Segments from '$lib/components/Segments.svelte';
@@ -12,6 +14,11 @@
 
 	let won = $state<string | null>(null);
 	let sent = $state(false);
+
+	// The log moved to Posted; an old link to it still arrives here.
+	onMount(() => {
+		if (location.hash === '#posted') void goto('/published', { replaceState: true });
+	});
 
 	async function copy(id: string, text: string) {
 		try {
