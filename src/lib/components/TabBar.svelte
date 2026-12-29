@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
 	import { iconSvgHref } from '$lib/icons';
+	import { cardId } from '$lib/learn/belt';
+	import { YOU } from '$lib/tabs';
 
 	let {
 		path,
@@ -21,10 +23,10 @@
 
 	const tabs = [
 		{ href: '/today', label: 'Today', icon: 'today' },
-		{ href: '/learn', label: 'Learn', icon: 'learn' },
 		{ href: '/week', label: 'Week', icon: 'week' },
 		{ href: '/you', label: 'Tasks', icon: 'tasks' },
-		{ href: '/more', label: 'Library', icon: 'library' }
+		{ href: '/roadmap', label: 'Posts', icon: 'posts' },
+		{ href: '/learn', label: 'Learn', icon: 'learn' }
 	] as const;
 
 	const isAt = (href: string) => path === href || path.startsWith(`${href}/`);
@@ -52,9 +54,9 @@
 					<circle class="shape" cx="12" cy="12" r="8.4" />
 					<path class="cut" d="m8.4 12.3 2.4 2.4 4.8-5.2" />
 				{:else}
-					<rect class="shape top" x="3.4" y="4.4" width="5" height="15.4" rx="1.6" />
-					<rect class="shape top" x="8.4" y="7.4" width="5" height="12.4" rx="1.6" />
-					<rect class="shape top" x="14.7" y="5.2" width="4.8" height="14.4" rx="1.6" transform="rotate(-12 17.1 12.4)" />
+					<path d="M7.4 4.2h9.2" />
+					<rect class="shape" x="3.8" y="7.4" width="16.4" height="12.6" rx="3.4" />
+					<path class="cut" d="m7.4 16.2 3-3.2 2.2 2.2 1.8-1.7 2.3 2.7" />
 				{/if}
 			</svg>
 			<span class="tab-label">{tab.label}</span>
@@ -69,7 +71,7 @@
 			{#if side.brands.length}
 				<p class="side-label">Brands</p>
 				{#each side.brands as brand, i (brand.name)}
-					<a class="side-row" href="/you"><i class="side-dot" data-n={i % 3}></i><span>{brand.name}</span><span class="side-n">{brand.open}</span></a>
+					<a class="side-row" href="/you?brand={encodeURIComponent(brand.name)}"><i class="side-dot" data-n={i % 3}></i><span>{brand.name}</span><span class="side-n">{brand.open}</span></a>
 				{/each}
 			{/if}
 			<a class="side-card" href="/week">
@@ -77,7 +79,8 @@
 				<span class="side-segs" aria-hidden="true">{#each segments as on}<i class:is-on={on}></i>{/each}</span>
 				<p class="side-card-sub">Letter {Math.min(side.rhythm.letters, WEEKLY_LETTERS)} of {WEEKLY_LETTERS}, journal {Math.min(side.rhythm.journal, side.rhythm.ask.journal)} of {side.rhythm.ask.journal}, Trees {Math.min(side.rhythm.trees, side.rhythm.ask.trees)} of {side.rhythm.ask.trees}</p>
 			</a>
-			<a class="side-row side-settings" href="/settings"><svg class="rail-only" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h7M17 7.5h3M4 16.5h3M13 16.5h7" /><circle class="shape" cx="14" cy="7.5" r="2.7" /><circle class="shape" cx="10" cy="16.5" r="2.7" /></svg><span>Settings</span><span class="side-n">{side.streak}-day streak</span></a>
+			<a class="side-row side-me" href="/talk" aria-current={path === '/talk' ? 'page' : undefined}><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path class="shape" d="M20 11.4c0 4-3.6 7.2-8 7.2-1 0-2-.2-2.9-.5L4.8 19.6l1.2-3.5A6.8 6.8 0 0 1 4 11.4c0-4 3.6-7.2 8-7.2s8 3.2 8 7.2Z" /></svg><span>Claude</span>{#if side.unread}<span class="side-n is-new">{side.unread} new</span><span class="tab-dot"></span>{/if}</a>
+			<a class="side-row side-me" href={YOU} aria-current={path === YOU ? 'page' : undefined}><img src="/cards/{cardId(side.belt.now)}-char.webp" alt="" width="24" height="24" /><span>You</span><span class="side-n">{side.streak}-day streak</span></a>
 		</div>
 	{/if}
 </nav>

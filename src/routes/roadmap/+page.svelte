@@ -1,36 +1,59 @@
 <script lang="ts">
+	import PageHead from '$lib/components/PageHead.svelte';
 	import PostThumb from '$lib/components/PostThumb.svelte';
+	import Segments from '$lib/components/Segments.svelte';
 	import { addDays, diffDays, formatShort, startOfWeek } from '$lib/calendar';
 
 	let { data } = $props();
 	const posted = $derived(data.pieces.filter((p) => p.posted_day).length);
 	const next = $derived(data.pieces.find((p) => p.id === data.due) ?? data.pieces.find((p) => !p.posted_day) ?? null);
-	// Seven days at a time, Monday first. Late ones stay in their own week, and pieces without a day come last.
-	const weeks = $derived([...new Set(data.pieces.map((p) => (p.post_on ? startOfWeek(p.post_on) : '')))].map((week) => ({ week, pieces: data.pieces.filter((p) => (p.post_on ? startOfWeek(p.post_on) : '') === week) })));
+	type Piece = (typeof data.pieces)[number];
 	const thisWeek = $derived(startOfWeek(data.today));
+	const weekOf = (p: Piece) => (p.post_on ? startOfWeek(p.post_on) : '');
+	// Seven days at a time, Monday first. A week that is all out folds away under Out, and what is far stays under Later.
+	const weeks = $derived([...new Set(data.pieces.map(weekOf))].map((week) => ({ week, pieces: data.pieces.filter((p) => weekOf(p) === week) })));
+	const over = $derived(weeks.filter((g) => g.pieces.every((p) => p.posted_day) && g.week !== thisWeek));
+	const near = $derived(weeks.filter((g) => !over.includes(g) && g.week && diffDays(thisWeek, g.week) <= 7));
+	const far = $derived(weeks.filter((g) => !over.includes(g) && !near.includes(g)));
+	const sum = (groups: typeof weeks) => groups.reduce((all, g) => all + g.pieces.length, 0);
 	const day = (iso: string) => formatShort(iso).split(', ')[1];
 	const name = (week: string) => {
 		if (!week) return 'No day yet';
 		const away = diffDays(thisWeek, week);
 		return away === 0 ? 'This week' : away === 7 ? 'Next week' : away === -7 ? 'Last week' : `${day(week)} to ${day(addDays(week, 6))}`;
 	};
-	const late = (p: (typeof data.pieces)[number]) => !p.posted_day && p.id !== data.due && !!p.post_on && p.post_on < data.today;
+	const late = (p: Piece) => !p.posted_day && p.id !== data.due && !!p.post_on && p.post_on < data.today;
 	const weekday = (iso: string) => formatShort(iso).split(',')[0];
 </script>
 
-<svelte:head><title>Roadmap · Pokedex</title></svelte:head>
+{#snippet weekOfPosts(group: (typeof weeks)[number])}
+	<section class="section">
+		<h2>{name(group.week)}<span class="count">{group.pieces.filter((p) => p.posted_day).length}/{group.pieces.length}</span></h2>
+		<div class="rows">
+			{#each group.pieces as piece (piece.id)}
+				<a class="row" class:is-out={piece.posted_day} href="/roadmap/{piece.id}">
+					<PostThumb thumb={piece.thumb} channel={piece.channel} size={60} />
+					<div class="row-main">
+						<p class="row-title">{piece.title}</p>
+						<p class="row-sub">{[piece.channel, piece.count > 1 ? `${piece.count} posts` : ''].filter(Boolean).join(' · ')}</p>
+					</div>
+					<span class="row-end" class:is-hot={piece.id === data.due} class:is-late={late(piece)}>
+						{#if piece.posted_day}<svg class="tick" width="20" height="20" viewBox="0 0 20 20" fill="none" role="img" aria-label="Posted"><path d="M4.5 10.5l3.7 3.7 7.3-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						{:else}{piece.id === data.due ? 'Today' : late(piece) ? 'Late' : piece.post_on ? weekday(piece.post_on) : ''}{/if}
+					</span>
+				</a>
+			{/each}
+		</div>
+	</section>
+{/snippet}
 
-<main class="cols">
-	<a class="back-btn" href="/more">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Library
-	</a>
-	<h1 style="margin-top: 16px">Roadmap <span class="soft">{data.pieces.length ? `${posted} of ${data.pieces.length} posted` : 'what you built, told in posts'}</span></h1>
+<main>
+	<PageHead n="04" text="{posted} of {data.pieces.length} out" />
+	<Segments tab="/roadmap" at="/roadmap" />
+	<h1>Roadmap <span class="soft">what you built, told in posts</span></h1>
 
 	{#if data.pieces.length === 0}
 		<p class="lede" style="margin-top: 12px">Nothing here yet. When a piece of work is finished, Claude writes the post and it waits here with its day.</p>
-	{:else}
-		<div class="meter" role="img" aria-label="{posted} of {data.pieces.length} posted"><span style:width="{(posted / data.pieces.length) * 100}%"></span></div>
 	{/if}
 
 	{#if next}
@@ -48,26 +71,21 @@
 		</div>
 	{/if}
 
-	{#each weeks as group (group.week)}
-		<section class="section">
-			<h2>{name(group.week)}<span class="count">{group.pieces.filter((p) => p.posted_day).length}/{group.pieces.length}</span></h2>
-			<div class="rows">
-				{#each group.pieces as piece (piece.id)}
-					<a class="row" class:is-out={piece.posted_day} href="/roadmap/{piece.id}">
-						<PostThumb thumb={piece.thumb} channel={piece.channel} size={60} />
-						<div class="row-main">
-							<p class="row-title">{piece.title}</p>
-							<p class="row-sub">{[piece.channel, piece.count > 1 ? `${piece.count} posts` : ''].filter(Boolean).join(' · ')}</p>
-						</div>
-						<span class="row-end" class:is-hot={piece.id === data.due} class:is-late={late(piece)}>
-							{#if piece.posted_day}<svg class="tick" width="20" height="20" viewBox="0 0 20 20" fill="none" role="img" aria-label="Posted"><path d="M4.5 10.5l3.7 3.7 7.3-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-							{:else}{piece.id === data.due ? 'Today' : late(piece) ? 'Late' : piece.post_on ? weekday(piece.post_on) : ''}{/if}
-						</span>
-					</a>
-				{/each}
-			</div>
-		</section>
-	{/each}
+	<div class="weeks">
+		{#each near as group (group.week)}{@render weekOfPosts(group)}{/each}
+	</div>
+	{#if far.length}
+		<details class="fold-done" open={!near.length}>
+			<summary>Later · {sum(far)}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></summary>
+			<div class="weeks">{#each far as group (group.week)}{@render weekOfPosts(group)}{/each}</div>
+		</details>
+	{/if}
+	{#if over.length}
+		<details class="fold-done">
+			<summary>Out · {sum(over)}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></summary>
+			<div class="weeks">{#each [...over].reverse() as group (group.week)}{@render weekOfPosts(group)}{/each}</div>
+		</details>
+	{/if}
 </main>
 
 <style>
@@ -82,6 +100,7 @@
 		.words .pill-btn { margin-top: auto; }
 		.words .hero-body { margin-bottom: 20px; }
 	}
+	@media (min-width: 1000px) { .weeks { columns: 2; column-gap: 40px; } .weeks > .section { break-inside: avoid; margin: 0 0 32px; } .weeks { margin-top: 24px; } }
 	.section > h2 { display: flex; justify-content: space-between; }
 	.count { font-variant-numeric: tabular-nums; }
 	.is-out .row-title { color: var(--muted); }

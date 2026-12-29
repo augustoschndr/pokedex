@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll, onNavigate } from '$app/navigation';
 	import { onMount, tick } from 'svelte';
 	import LearnPage from '../../routes/learn/+page.svelte';
-	import MorePage from '../../routes/more/+page.svelte';
+	import RoadmapPage from '../../routes/roadmap/+page.svelte';
 	import TodayPage from '../../routes/today/+page.svelte';
 	import WeekPage from '../../routes/week/+page.svelte';
 	import YouPage from '../../routes/you/+page.svelte';
@@ -11,6 +11,7 @@
 		commitDirection,
 		follow,
 		isTab,
+		sectionTab,
 		stepSpring,
 		TAB_HREFS,
 		tabIndex,
@@ -18,6 +19,7 @@
 		type TabHref
 	} from '$lib/tabs';
 	import { ARTS, beltAsk, beltOf, BLACK, cardId } from '$lib/learn/belt';
+	import { markedTab } from '$lib/trail';
 	import CardArt from './CardArt.svelte';
 	import TabBar from './TabBar.svelte';
 	import Won from './Won.svelte';
@@ -36,10 +38,10 @@
 
 	const titles: Record<TabHref, string> = {
 		'/today': 'Today',
-		'/learn': 'Learn',
 		'/week': 'Week',
 		'/you': 'Tasks',
-		'/more': 'Library'
+		'/roadmap': 'Posts',
+		'/learn': 'Learn'
 	};
 
 	let shell = $state<HTMLDivElement | null>(null);
@@ -54,7 +56,20 @@
 	const shown = $derived(parked ?? Math.max(0, tabIndex(path)));
 	const onTab = $derived(isTab(path));
 	const moving = $derived(dragging || animating);
-	const barPath = $derived(heading ?? (onTab ? (TAB_HREFS[shown] ?? path) : (tabRoot(path) ?? path)));
+	// A page keeps the mark on the tab you opened it from. Known only in the browser, so the first paint uses the page's own tab.
+	let marked = $state<string | null>(null);
+	const barPath = $derived(heading ?? (onTab ? (TAB_HREFS[shown] ?? path) : (marked ?? tabRoot(path) ?? path)));
+	/** How a page arrives: forward from the right, back from the left, and still between the views of one tab. */
+	let move = $state<'in' | 'back' | null>(null);
+	onNavigate((navigation) => {
+		const from = navigation.from?.url.pathname ?? '';
+		const to = navigation.to?.url.pathname ?? '';
+		if (from === to) return;
+		move = sectionTab(from) && sectionTab(to) ? null : navigation.type === 'popstate' && (navigation.delta ?? 0) < 0 ? 'back' : 'in';
+	});
+	afterNavigate(() => {
+		marked = markedTab(path);
+	});
 	const title = $derived(isTab(path) ? titles[path] : '');
 
 	// A new belt is announced once, on the first tab you open after earning it.
@@ -112,14 +127,14 @@
 		return shell?.querySelector('.stage')?.clientWidth || window.innerWidth;
 	}
 
-	async function go(href: string) {
+	async function go(href: string, tail = '') {
 		// goto also resolves when another navigation replaced this one, so check where we are.
-		await goto(href, { noScroll: true, keepFocus: true, invalidateAll: false });
+		await goto(href + tail, { noScroll: true, keepFocus: true, invalidateAll: false });
 		await tick();
 		if (heading === href && path !== href) heading = null;
 	}
 
-	async function settle(target: number, velocity: number, href: TabHref | null) {
+	async function settle(target: number, velocity: number, href: TabHref | null, tail = '') {
 		if (href) heading = href;
 		if (href && reduced()) {
 			parked = TAB_HREFS.indexOf(href);
@@ -127,7 +142,7 @@
 			dragging = false;
 			animating = false;
 			try {
-				await go(href);
+				await go(href, tail);
 			} catch {
 				parked = null;
 				heading = null;
@@ -148,7 +163,7 @@
 		offset = 0;
 		animating = false;
 		try {
-			await go(href);
+			await go(href, tail);
 		} catch {
 			parked = null;
 			heading = null;
@@ -156,16 +171,16 @@
 		}
 	}
 
-	async function travelTo(href: string) {
+	async function travelTo(href: string, tail: string) {
 		if (animating || href === pathNow) return;
 		if (!isTab(pathNow) || !isTab(href) || !shell) {
-			await go(href);
+			await go(href, tail);
 			return;
 		}
 		const from = TAB_HREFS.indexOf(pathNow);
 		const to = TAB_HREFS.indexOf(href);
 		const width = paneWidth();
-		await settle((from - to) * width, 0, href);
+		await settle((from - to) * width, 0, href, tail);
 	}
 
 	// The window bar (and Android's status bar) takes the colour behind the tabs, whatever the theme or width.
@@ -319,9 +334,16 @@
 			if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
 			const url = new URL(anchor.href, location.origin);
 			if (url.origin !== location.origin) return;
-			if (!isTab(url.pathname) || url.pathname === pathNow || !isTab(pathNow)) return;
+			if (!isTab(url.pathname) || !isTab(pathNow)) return;
+			if (url.pathname === pathNow) {
+				// The tab you are on takes you back to its top.
+				if (!anchor.closest('.tabbar') || url.search !== location.search) return;
+				event.preventDefault();
+				node?.querySelector('.pager > .pane.is-active')?.scrollTo({ top: 0, behavior: 'smooth' });
+				return;
+			}
 			event.preventDefault();
-			void travelTo(url.pathname);
+			void travelTo(url.pathname, url.search + url.hash);
 		}
 
 		function onEdge(event: TouchEvent) {
@@ -358,8 +380,8 @@
 	{#if title}<title>{title} · Pokedex</title>{/if}
 </svelte:head>
 
-<div class="app-shell" class:is-quiet={!onTab && tabRoot(path) === '/learn'} bind:this={shell}>
-	<div class="stage">
+<div class="app-shell" class:is-quiet={path === '/learn/journal'} bind:this={shell}>
+	<div class="stage" data-move={move}>
 		<div
 			class="pager"
 			class:is-moving={moving}
@@ -384,7 +406,7 @@
 					{:else if href === '/you'}
 						<YouPage data={tabs.you as never} />
 					{:else}
-						<MorePage data={tabs.more as never} />
+						<RoadmapPage data={tabs.roadmap as never} />
 					{/if}
 				</div>
 			{/each}

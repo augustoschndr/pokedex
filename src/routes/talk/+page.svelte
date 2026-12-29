@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import Notes from '$lib/components/Notes.svelte';
 
 	let { data } = $props();
@@ -13,10 +14,7 @@
 <svelte:head><title>Claude · Pokedex</title></svelte:head>
 
 <main>
-	<a class="back-btn" href="/more">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Library
-	</a>
+	<Back href="/more" label="You" />
 	<h1 style="margin-top: 16px">Claude <span class="soft">what you say here changes the plan</span></h1>
 	<p class="meta" style="margin-top: 12px; max-width: 56ch">{data.live ? 'Write here, or on any task or post. Claude is called right away and answers in the same place.' : 'Not a live chat. Claude reads your notes on its next update, usually a weekday morning, and answers here.'}</p>
 	<div class="dash">

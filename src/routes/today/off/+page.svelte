@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 
@@ -12,10 +13,7 @@
 <svelte:head><title>Days off · Pokedex</title></svelte:head>
 
 <main class="rest">
-	<a class="back-btn" href="/today">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Today
-	</a>
+	<Back href="/today" label="Today" />
 	<h1 style="margin-top: 16px">Days off <span class="soft" aria-live="polite">{data.left} {data.left === 1 ? 'day' : 'days'} to take</span></h1>
 	<p class="meta" style="margin-top: 12px">Each week gives you one. Take it on any day, or keep it: what you don’t use adds up. A day off keeps your streak, and if you grow the Tree anyway you get the day back the next morning.</p>
 	{#if problem}<p class="error" role="alert" style="margin-top: 12px">{problem}</p>{/if}

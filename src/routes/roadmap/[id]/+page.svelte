@@ -1,9 +1,11 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { onDestroy, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { formatShort } from '$lib/calendar';
 	import AddMedia from '$lib/components/AddMedia.svelte';
+	import NextUp from '$lib/components/NextUp.svelte';
 	import Notes from '$lib/components/Notes.svelte';
 	import PublishCard from '$lib/components/PublishCard.svelte';
 	import { isVideo, planPost, PLATFORM_NAME, X_LIMIT, xLength } from '$lib/social';
@@ -85,10 +87,7 @@
 
 <main class="piece">
 	<header>
-	<a class="back-btn" href="/roadmap">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Roadmap
-	</a>
+	<Back href="/roadmap" label="Roadmap" />
 	<h1 style="margin-top: 16px">{piece.title}</h1>
 	<div class="chips">
 		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
@@ -164,6 +163,8 @@
 			<PublishCard {piece} publish={data.publish} accounts={data.accounts} last={data.lastAccount} missing={data.missing > 0} />
 		{/if}
 		{#if piece.posted_day}
+			<NextUp except={piece.id} />
+			<a class="row brought" href="/learn/review"><div class="row-main"><p class="row-title">What it brought</p><p class="row-sub">Log its replies, chats and clients</p></div><span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
 			<form class="undo" method="POST" action="?/unpost" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : ''))}><button class="text-btn">It did not go out after all</button></form>
 		{:else if !sending}
 			<form
@@ -208,7 +209,7 @@
 	img, video { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 12px; background: var(--fill); }
 	.post-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 	.see { margin-top: 24px; text-align: center; }
-	.see + .undo { margin-top: 8px; text-align: center; }
+	.undo { margin-top: 8px; text-align: center; }
 	.finish { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 24px; }
 	.edit-label { display: flex; justify-content: space-between; margin: 24px 0 8px; font-size: 14px; font-weight: 500; }
 	.edit-label span { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }

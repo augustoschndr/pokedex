@@ -1,11 +1,13 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { takeCheckPress } from '$lib/check-press';
 	import { createToggleQueue } from '$lib/toggle-queue';
 	import { safeHttpUrl } from '$lib/urls';
 	import { scriptReader } from '$lib/script-reader';
 	import { keepForm } from '$lib/keep-form';
+	import NextUp from '$lib/components/NextUp.svelte';
 	import Notes from '$lib/components/Notes.svelte';
 	import Tags from '$lib/components/Tags.svelte';
 	import TaskForm from '$lib/components/TaskForm.svelte';
@@ -20,6 +22,8 @@
 	let saved = $state<Record<number, string>>({});
 	let draftKey = $state('');
 	let error = $state('');
+	/** Steps whose comment box you opened. A box with words in it is always there. */
+	let writing = $state<Record<number, boolean>>({});
 	let editing = $state(false);
 	const noteTimers = new Map<number, ReturnType<typeof setTimeout>>();
 	const noteGen = new Map<number, number>();
@@ -143,6 +147,7 @@
 		draftKey = key;
 		drafts = {};
 		saved = {};
+		writing = {};
 		for (const timer of noteTimers.values()) clearTimeout(timer);
 		noteTimers.clear();
 	});
@@ -154,12 +159,7 @@
 </script>
 
 <main>
-	<a class="back-btn" href={task.back}>
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-		</svg>
-		Back
-	</a>
+	<Back href={task.back} label={task.kind === 'todo' ? 'Tasks' : 'Week'} />
 	<div class="titles">
 		<p class="kicker">{task.kind === 'todo' ? 'Only you' : 'This week'}</p>
 		<h1>{task.title}</h1>
@@ -198,6 +198,8 @@
 		</span>
 		<span class="tick-label">{done ? 'Done' : 'Mark done'}</span>
 	</button>
+
+	{#if done}<NextUp except={task.id} />{/if}
 
 	{#if task.edit}
 		<div class="task-tools">
@@ -238,7 +240,7 @@
 						<div class="step-body">
 							<p class="guide-title">{step.title}</p>
 							{#if step.detail}<p class="small" style="margin-top: 4px">{step.detail}</p>{/if}
-							<input
+							{#if writing[index] || noteValue(index)}<input
 								class="field step-note"
 								type="text"
 								maxlength="2000"
@@ -249,7 +251,8 @@
 								value={noteValue(index)}
 								oninput={(event) => noteChanged(index, event.currentTarget.value)}
 								onblur={(event) => noteBlur(index, event.currentTarget.value)}
-							/>
+								{@attach (field) => { if (untrack(() => writing[index])) field.focus(); }}
+							/>{:else}<button class="text-btn" type="button" aria-label={`Comment on ${step.title}`} onclick={() => (writing[index] = true)}>Comment</button>{/if}
 						</div>
 					</li>
 				{/each}

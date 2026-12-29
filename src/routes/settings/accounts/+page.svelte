@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { enhance } from '$app/forms';
 	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
 	import { PLATFORM_NAME, type Platform } from '$lib/social';
@@ -27,10 +28,7 @@
 <svelte:head><title>Accounts · Pokedex</title></svelte:head>
 
 <main class="cols">
-	<a class="back-btn" href="/settings">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Settings
-	</a>
+	<Back href="/settings" label="Settings" />
 	<h1 style="margin-top: 16px">Accounts <span class="soft">where your posts go out</span></h1>
 	{#if data.connected}<p class="meta" role="status">Connected: {data.connected}</p>{/if}
 	{#if data.problem}<p class="error" role="alert">Not connected. {data.problem}</p>{/if}

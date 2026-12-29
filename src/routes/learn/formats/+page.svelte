@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import PageHead from '$lib/components/PageHead.svelte';
 	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
+	import Segments from '$lib/components/Segments.svelte';
 	import { CHANNELS } from '$lib/learn/formats';
 
 	let { data } = $props();
@@ -9,14 +11,10 @@
 
 <svelte:head><title>Formats · Pokedex</title></svelte:head>
 
-<main class="step is-wide">
-	<a class="back-btn" href="/learn">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-		</svg>
-		Learn
-	</a>
-	<h1 class="head">Formats <span class="soft">copy the structure, tell your story</span></h1>
+<main>
+	<PageHead n="05" text="{CHANNELS.reduce((all, c) => all + c.formats.length, 0)} to copy" />
+	<Segments tab="/learn" at="/learn/formats" />
+	<h1>Formats <span class="soft">copy the structure, tell your story</span></h1>
 
 	<nav class="jump" aria-label="Channels">
 		{#each CHANNELS as c (c.platform)}
@@ -68,7 +66,6 @@
 </main>
 
 <style>
-	.head { margin-top: 16px; }
 	.jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 	.jump a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: inherit; font-size: 14px; font-weight: 500; text-decoration: none; }
 	.channel { scroll-margin-top: 16px; }

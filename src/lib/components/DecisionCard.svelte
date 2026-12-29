@@ -3,7 +3,7 @@
 	import { DECISION_CHOICES, optionLabel, type DecisionAction } from '$lib/decisions';
 	import type { DecisionView } from '$lib/server/content';
 
-	let { item }: { item: DecisionView } = $props();
+	let { item, onanswer }: { item: DecisionView; onanswer?: () => void } = $props();
 
 	let open = $state(false);
 	let comment = $state('');
@@ -35,6 +35,7 @@
 		picked = action;
 		comment = '';
 		open = false;
+		onanswer?.();
 		await invalidateAll();
 		picked = null;
 	}
