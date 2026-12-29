@@ -1,3 +1,4 @@
+import { boardProblem, MAX_ITEM_POINTS, MAX_ITEMS } from '../learn/board.ts';
 import { z } from 'zod';
 
 /** A flat file name with a known type: no slashes, so it can never leave the media folder. */
@@ -238,6 +239,26 @@ export const ingestSchema = z.object({
 					})
 				)
 				.max(200)
+		})
+		.optional(),
+	board: z
+		.object({
+			items: z
+				.array(
+					z.object({
+						id: id,
+						text: z.string().trim().min(1).max(80),
+						at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().default(null),
+						points: z.number().int().min(1).max(MAX_ITEM_POINTS),
+						auto: z.enum(['task', 'post', 'learn', 'journal']).nullable().default(null)
+					})
+				)
+				.max(MAX_ITEMS)
+				.superRefine((items, ctx) => {
+					const problem = boardProblem(items);
+					if (problem) ctx.addIssue({ code: 'custom', message: problem });
+				}),
+			replace_edit: z.boolean().optional()
 		})
 		.optional(),
 	pieces: z

@@ -2,14 +2,15 @@
 	import { COURSE, LESSONS, LETTER_ID, phaseOn, START_DAY, WEEKLY_JOURNAL } from '$lib/learn/course';
 	import { TONES } from '$lib/learn/tones';
 
-	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
+	import { BOARD_POINTS as GOAL } from '$lib/learn/board';
 	import type { LearnProgress } from '$lib/server/learn';
 
 	type Trail = Omit<LearnProgress, 'belt' | 'followers' | 'trees' | 'dragons' | 'badges'>;
 	let { data }: { data: { progress: Trail | null } } = $props();
 
-	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, weekXp: 0, days: [], today: '', week: { posts: 0, letters: 0, journal: 0 }, decided: [], next: LESSONS[0]?.id ?? null };
+	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], board: null, today: '', week: { posts: 0, letters: 0, journal: 0, quests: 0, trees: 0, fullFrom: null }, decided: [], next: LESSONS[0]?.id ?? null };
 	const progress = $derived(data.progress ?? empty);
+	const points = $derived(progress.board?.points ?? 0);
 	const now = $derived(progress.today ? phaseOn(progress.today) : null);
 	const decided = (q: string) => progress.decided.some((line) => line.includes(q));
 	const date = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -49,15 +50,15 @@
 		</div>
 		<div class="lstat">
 			<b>{progress.xp}</b>
-			<span>XP · {Math.min(progress.todayXp, GOAL)} of {GOAL} today</span>
+			<span>XP · +{progress.todayXp} today</span>
 		</div>
 		<div class="lstat">
 			<b>{progress.ready}</b>
 			<span>ready to post</span>
 		</div>
 	</div>
-	<div class="goal-bar" role="progressbar" aria-label="Daily goal" aria-valuemin="0" aria-valuemax={GOAL} aria-valuenow={Math.min(progress.todayXp, GOAL)}>
-		<span style:width="{Math.min(100, (progress.todayXp / GOAL) * 100)}%"></span>
+	<div class="goal-bar" role="progressbar" aria-label="Today’s points" aria-valuemin="0" aria-valuemax={GOAL} aria-valuenow={points}>
+		<span style:width="{(points / GOAL) * 100}%"></span>
 	</div>
 
 	<section class="section">

@@ -4,8 +4,9 @@
 	import Insignias from '$lib/components/Insignias.svelte';
 	import { formatShort } from '$lib/calendar';
 	import { keepForm } from '$lib/keep-form';
-	import { ARTS, beltAsk, beltOf, BELTS, BLACK, cardId, DAY_GOAL } from '$lib/learn/belt';
-	import { WEEKLY_JOURNAL, WEEKLY_POSTS } from '$lib/learn/course';
+	import { BOARD_POINTS, TREE_POINTS } from '$lib/learn/board';
+	import { ARTS, beltAsk, beltOf, BELTS, BLACK, cardId } from '$lib/learn/belt';
+	import { WEEKLY_JOURNAL, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from '$lib/learn/course';
 	import STAGES from '$lib/learn/stages.json';
 
 	let { data } = $props();
@@ -60,7 +61,7 @@
 			<section class="section">
 				<h2>Insignias</h2>
 				<Insignias trees={data.trees} dragons={data.dragons} />
-				<p class="meta" style="margin-top: 16px">A tree for every day you reach {DAY_GOAL} XP. A dragon for every week with the whole rhythm: {WEEKLY_POSTS} posts, the Letter and {WEEKLY_JOURNAL} journal days.</p>
+				<p class="meta" style="margin-top: 16px">A tree for every day you reach {TREE_POINTS} of your {BOARD_POINTS} points. A dragon for every week with {WEEKLY_TREES} trees, {WEEKLY_POSTS} posts, the Letter, {WEEKLY_JOURNAL} journal days and {WEEKLY_QUESTS} quests.</p>
 			</section>
 
 			<section class="section">

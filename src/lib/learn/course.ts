@@ -920,8 +920,12 @@ export const WEEKLY_POSTS = 3;
 export const WEEKLY_LETTERS = 1;
 export const WEEKLY_JOURNAL = 5;
 export const JOURNAL_XP = 10;
-/** The week's XP goal: the rhythm (3 posts, the Letter and 5 journal days, 250 XP) and one more thing, such as a task. */
-export const WEEK_GOAL = 270;
+/** Letters in one journal entry, room for six handwritten pages. */
+export const JOURNAL_MAX = 20_000;
+/** Quests finished in the week, the Letter's own aside. */
+export const WEEKLY_QUESTS = 3;
+/** Trees in the week. One day of seven may fail. */
+export const WEEKLY_TREES = 6;
 /** A checkpoint is a result, such as a client signed, so it pays the most. */
 export const CHECKPOINT_XP = 100;
 /** A finished task pays by what it asks of you. A brief can set its own number. */

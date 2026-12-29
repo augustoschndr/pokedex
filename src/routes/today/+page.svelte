@@ -2,13 +2,13 @@
 	import { onDestroy } from 'svelte';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
 	import PostThumb from '$lib/components/PostThumb.svelte';
+	import DayBoard from '$lib/components/DayBoard.svelte';
 	import WeekGoal from '$lib/components/WeekGoal.svelte';
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import WornCard from '$lib/components/WornCard.svelte';
 	import { daysTo, diffDays } from '$lib/calendar';
 	import Tags from '$lib/components/Tags.svelte';
-	import { DAY_GOAL as GOAL } from '$lib/learn/belt';
-	import { WEEK_GOAL, WEEKLY_POSTS } from '$lib/learn/course';
+	import { WEEKLY_POSTS, WEEKLY_TREES } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
 	let { data } = $props();
@@ -43,7 +43,7 @@
 		<div class="xp-side">
 			<p class="xp-label">Earned</p>
 			<p class="xp-big">{data.xp}<small> XP</small></p>
-			<p class="xp-delta"><b>+{data.todayXp}</b> today, goal {GOAL}</p>
+			<p class="xp-delta"><b>+{data.todayXp}</b> today</p>
 			<dl class="xp-stats">
 				<div><dt>Streak</dt><dd>{data.streak}<small> {data.streak === 1 ? 'day' : 'days'}</small></dd></div>
 				<div><dt>Posts</dt><dd>{Math.min(data.rhythm.posts, WEEKLY_POSTS)}<small> / {WEEKLY_POSTS}</small></dd></div>
@@ -66,7 +66,7 @@
 
 	<div class="board-card wide-only">
 		<a class="week-link" href="/week" aria-label="Your week"><WeekStrip days={data.weekDays} today={data.date} /></a>
-		<WeekGoal xp={data.weekXp} today={data.date} next={data.checkpoint} />
+		<WeekGoal trees={data.rhythm.trees} today={data.date} next={data.checkpoint} />
 	</div>
 	</div>
 
@@ -81,8 +81,10 @@
 	<div class="belt-row narrow-only"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	<a class="week-strip narrow-only" href="/week">
 		<WeekStrip days={data.weekDays} today={data.date} />
-		<span class="week-line"><span>{data.weekXp} of {WEEK_GOAL} XP this week</span><span>{Math.min(data.rhythm.posts, WEEKLY_POSTS)} of {WEEKLY_POSTS} posts</span></span>
+		<span class="week-line"><span>{Math.min(data.rhythm.trees, WEEKLY_TREES)} of {WEEKLY_TREES} Trees this week</span><span>{Math.min(data.rhythm.posts, WEEKLY_POSTS)} of {WEEKLY_POSTS} posts</span></span>
 	</a>
+
+	<DayBoard board={data.board} />
 
 	<div class="board-rest">
 	{#if focus}
@@ -170,7 +172,7 @@
 			<a class="row" href="/learn/journal">
 				<div class="row-main">
 					<p class="row-title">Journal</p>
-					<p class="row-sub">{coach.journaledToday ? 'Written today' : 'Two lines on what happened today'}</p>
+					<p class="row-sub">{coach.journaledToday ? 'Written today' : 'Two lines, or a photo of your page'}</p>
 				</div>
 				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>

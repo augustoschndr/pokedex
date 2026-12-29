@@ -848,7 +848,65 @@ try {
 		check(!left['2020-01-01'] && left['2020-01-02'] === 900 && left[zoneToday] === 1240, 'the other counts stay');
 		db.close();
 	}
-	for (const page of ['/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
+	{
+		const lines = (names) => names.map((name, i) => ({ id: `b-${i}`, text: name, points: 3, at: i ? '09:00' : null, auto: { 7: 'learn', 8: 'post' }[i] ?? null }));
+		const nine = lines(['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Quest', 'Post']);
+		const boards = () => JSON.parse(rows("SELECT value FROM screen_meta WHERE key = 'boards'")[0].value);
+		const board = (items, more = {}) => api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'board', type: 'ad_hoc', board: { items, ...more } } });
+		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('Set your day'), 'without a list Today asks for one');
+		check((await board(nine.slice(1))).status === 400, 'a list that is not 27 points is refused');
+		check((await board(nine.map((i) => ({ ...i, auto: 'task' })))).status === 400, 'one finished task can not fill a whole list');
+		check((await board(nine)).json.kept.board === false && boards()[0].since === zoneToday, 'the first list starts today');
+		const tick = (id, done = '1', day = zoneToday) => form('/today?/tick', { id, day, done });
+		check((await tick('b-0')).type === 'success' && (await tick('b-1')).type === 'success' && (await tick('b-1', '')).type === 'success', 'a line is ticked and unticked');
+		check(rows('SELECT item_id FROM board_tick').map((r) => r.item_id).join() === 'b-0', 'the tick is kept');
+		check((await tick('b-7')).type === 'failure', 'a quest can not be ticked by hand');
+		check((await form('/learn/q-models?/complete', { right: '0' })).type === 'failure', 'a quest with nothing written does not count');
+		check((await tick('b-2', '1', addIso(zoneToday, -1))).type === 'failure' && (await tick('nope')).type === 'failure', 'only today and only real lines');
+		const save = (items) => {
+			const body = new URLSearchParams();
+			for (const item of items) for (const key of ['id', 'text', 'at', 'points', 'auto']) body.append(key, item[key] ?? '');
+			return fetch(`${origin}/today/board`, { method: 'POST', redirect: 'manual', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
+		};
+		check((await save(nine.slice(1))).type === 'failure', 'the page refuses a list that is not 27 points');
+		check((await save(nine.map((i) => ({ ...i, text: `${i.text} mine` })))).type === 'redirect', 'you can write your own list');
+		check(boards().length === 2 && boards()[1].since === addIso(zoneToday, 1) && boards()[1].by_you && boards()[0].items[0].text === 'One', 'your list starts tomorrow and today keeps its own');
+		check((await board(nine)).json.kept.board === true && boards()[1].items[0].text === 'One mine', 'a brief leaves your list alone');
+		check((await board(nine, { replace_edit: true })).json.kept.board === false && boards()[1].items[0].text === 'One', 'unless you asked for it');
+		check((await api('/api/v1/todos', { bearer: token })).json.board.items.length === 9, 'Claude can read the list');
+		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('of 27 points'), 'Today shows the points');
+		check((await api('/api/v1/me/export', { cookie })).json.board_ticks.length === 1, 'the export has the ticks');
+	}
+	{
+		const db = new Database(dbPath);
+		const sharp = (await import('sharp')).default;
+		const picture = await sharp({ create: { width: 2600, height: 1200, channels: 3, background: '#fff' } }).withExif({ IFD0: { Artist: 'me' } }).jpeg().toBuffer();
+		const journal = () => db.prepare('SELECT id, text, photos_json, typing FROM journal ORDER BY id DESC').all();
+		const act = (name, body) => fetch(`${origin}/learn/journal?/${name}`, { method: 'POST', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
+		const photo = (bytes, ask) => { const body = new FormData(); body.append('photo', new Blob([bytes], { type: 'image/jpeg' }), 'a.jpg'); if (ask) body.append('type', '1'); return act('photo', body); };
+		const words = (id, text, was = '') => new URLSearchParams({ id: String(id), text, was });
+		const before = journal().length;
+		check((await photo('not a picture', true)).type === 'failure' && journal().length === before, 'a file that is not a picture is refused');
+		check((await photo(picture, false)).type === 'success' && (await photo(picture, true)).type === 'success', 'a photographed page is an entry');
+		const [asked, quiet] = journal();
+		const name = JSON.parse(asked.photos_json)[0];
+		const saved = await sharp(Buffer.from(await (await fetch(`${origin}/api/v1/media/${name}`, { headers: { cookie } })).arrayBuffer())).metadata();
+		check(saved.width === 2000 && !saved.exif, 'the photo is made smaller and loses its camera data');
+		check((await fetch(`${origin}/api/v1/media/${name}`)).status === 401, 'nobody else can open it');
+		check((await api('/api/v1/journal')).status === 401, 'the pages to type need the token');
+		const pages = (await api('/api/v1/journal', { bearer: token })).json.pages;
+		check(pages.length === 1 && pages[0].id === asked.id && (await fetch(pages[0].photos[0])).status === 200, 'Claude sees only the page it was asked to type');
+		const type = (id, text) => api('/api/v1/journal', { method: 'POST', bearer: token, body: { id, text } });
+		check((await type(quiet.id, 'x')).status === 409 && (await type(asked.id, 'What the page says')).status === 200, 'Claude types that page and no other');
+		check((await type(asked.id, 'again')).status === 409 && journal()[0].text === 'What the page says', 'and only once');
+		check((await act('edit', words(asked.id, ''))).type === 'failure' && journal()[0].text === 'What the page says', 'an empty save from an old screen does not wipe them');
+		check((await act('edit', words(asked.id, 'x'.repeat(20001), 'What the page says'))).type === 'failure', 'too long is refused, never cut');
+		check((await act('edit', words(asked.id, 'My words'))).type === 'success' && journal()[0].text === 'My words', 'you can fix what it typed');
+		check((await act('type', words(quiet.id, ''))).type === 'success' && (await act('edit', words(quiet.id, ''))).type === 'failure' && (await act('edit', words(quiet.id, 'Mine first'))).type === 'success' && (await type(quiet.id, 'late')).status === 409, 'your own words win');
+		check((await act('remove', words(asked.id, ''))).type === 'success' && (await fetch(`${origin}/api/v1/media/${name}`, { headers: { cookie } })).status === 404 && journal().length === before + 1, 'a page torn out takes its photo along');
+		db.close();
+	}
+	for (const page of ['/learn/journal', '/today/board', '/week', '/learn', '/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
 
 	const exported = await api('/api/v1/me/export', { cookie });
 	check(exported.status === 200 && exported.json.app === 'pokedex', 'export');

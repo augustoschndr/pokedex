@@ -6,7 +6,7 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ locals, params }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	if (!findLesson(params.id)) error(404, 'Not found');
-	return { id: params.id, drafts: lessonDrafts(locals.user.id, params.id), journal: journalEntries(locals.user.id, 4) };
+	return { id: params.id, drafts: lessonDrafts(locals.user.id, params.id), journal: journalEntries(locals.user.id).filter((e) => e.text).slice(0, 4) };
 };
 
 export const actions: Actions = {
@@ -31,6 +31,8 @@ export const actions: Actions = {
 			const value = form.get(`slot_${slot}`);
 			if (typeof value === 'string') written[slot] = value;
 		}
+		// A quest is the piece it leaves: an empty one pays nothing and grows nothing.
+		if (slotsOf(found.lesson).some((slot) => !written[slot]?.trim())) return fail(400, { message: 'Something is not written yet' });
 		recordLesson(locals.user.id, params.id, lessonXp(found.lesson, right), written);
 		redirect(303, '/learn');
 	}

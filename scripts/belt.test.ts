@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, cardId, DAY_GOAL, dragonsOf, longestStreak, treesOf } from '../src/lib/learn/belt.ts';
-import { WEEK_GOAL } from '../src/lib/learn/course.ts';
+import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, cardId, dayResult, dragonsOf, fullFrom, longestStreak } from '../src/lib/learn/belt.ts';
+import { BOARD_POINTS } from '../src/lib/learn/board.ts';
 
 test('a belt needs the XP and the posts, and each one is a step longer', () => {
 	assert.equal(beltFor(5000, 8).now.name, 'White belt');
@@ -14,7 +14,7 @@ test('a belt needs the XP and the posts, and each one is a step longer', () => {
 });
 
 test('every goal is a multiple of 9', () => {
-	for (const goal of [DAY_GOAL, WEEK_GOAL, ...ARTS.map((a) => a.goal), ...Array.from({ length: 49 }, (_, i) => [beltOf(i).xp, beltOf(i).posts]).flat()]) assert.equal(goal % 9, 0, String(goal));
+	for (const goal of [BOARD_POINTS, ...ARTS.map((a) => a.goal), ...Array.from({ length: 49 }, (_, i) => [beltOf(i).xp, beltOf(i).posts]).flat()]) assert.equal(goal % 9, 0, String(goal));
 });
 
 test('a belt already shown is never taken back', () => {
@@ -34,13 +34,33 @@ test('only black asks for followers, and then a new art starts', () => {
 	assert.deepEqual([bestCount({}), bestCount({ '2027-01-01': 1300, '2027-01-08': 1240 })], [0, 1300]);
 });
 
-test('trees count days that reach the goal, dragons count full weeks', () => {
-	assert.equal(treesOf([{ day: '2027-01-04', xp: 20 }, { day: '2027-01-04', xp: 10 }, { day: '2027-01-05', xp: 26 }]), 1);
-	const journal = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-10'];
-	const posts = ['2027-01-04', '2027-01-04', '2027-01-08'];
-	assert.equal(dragonsOf(posts, ['2027-01-10', '2027-01-10'], journal), 1);
-	assert.equal(dragonsOf(posts, ['2027-01-11'], journal), 0);
-	assert.equal(dragonsOf(posts, ['2027-01-10'], journal.slice(1)), 0);
+test('a tree takes the board, and one from before the board stays', () => {
+	const none = new Set<string>();
+	const items = Array.from({ length: 9 }, (_, i) => ({ id: `i${i}`, text: 'x', at: null, points: 3, auto: null }));
+	const boards = [{ since: '2027-01-06', by_you: false, items }];
+	const ticks = (n: number) => new Set(items.slice(0, n).map((i) => i.id));
+	assert.equal(dayResult(boards, '2027-01-05', 27, none, new Set()).tree, true);
+	assert.equal(dayResult(boards, '2027-01-05', 26, none, new Set()).tree, false);
+	// XP earned on the first day no longer grows a tree, but one already grown when the list came stays.
+	assert.equal(dayResult(boards, '2027-01-06', 27, none, new Set()).tree, false);
+	const late = [{ ...boards[0], had_tree: true }];
+	assert.deepEqual(['2027-01-06', '2027-01-07'].map((d) => dayResult(late, d, 27, none, new Set()).tree), [true, false]);
+	assert.equal(dayResult(boards, '2027-01-07', 500, none, new Set()).tree, false);
+	assert.deepEqual(dayResult(boards, '2027-01-07', 0, ticks(8), new Set()), { points: 24, tree: false, part: 24 / 27 });
+	assert.equal(dayResult(boards, '2027-01-07', 0, ticks(9), new Set()).tree, true);
+});
+
+test('a dragon asks for the whole week', () => {
+	const from = (since: string) => fullFrom([{ since, items: [], by_you: false }]);
+	assert.deepEqual([fullFrom([]), from('2027-01-04'), from('2027-01-05'), from('2027-01-10')], [null, '2027-01-04', '2027-01-11', '2027-01-11']);
+	const days = (...n: number[]) => n.map((d) => `2027-01-${String(d).padStart(2, '0')}`);
+	const full = { posts: days(4, 4, 8), letters: days(10, 10), journal: days(4, 5, 6, 7, 10), quests: days(4, 5, 5), trees: days(4, 5, 6, 7, 8, 9) };
+	assert.equal(dragonsOf(full, '2027-01-04'), 1);
+	for (const key of ['posts', 'journal', 'quests', 'trees'] as const) assert.equal(dragonsOf({ ...full, [key]: full[key].slice(1) }, '2027-01-04'), 0, key);
+	assert.equal(dragonsOf({ ...full, letters: days(11) }, '2027-01-04'), 0);
+	// A week before the board never asked for trees or quests.
+	assert.equal(dragonsOf({ ...full, trees: [], quests: [] }, '2027-01-11'), 1);
+	assert.equal(dragonsOf({ ...full, trees: [], quests: [] }, null), 1);
 });
 
 test('achievements climb three levels and the best streak is kept', () => {

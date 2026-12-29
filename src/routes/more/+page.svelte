@@ -13,7 +13,7 @@
 		{
 			name: 'Your writing',
 			rows: [
-				{ href: '/learn/journal', title: 'Journal', sub: 'Every entry, newest first', end: `${data.journalCount}` },
+				{ href: '/learn/journal', title: 'Journal', sub: 'Your notebook, one page a day', end: `${data.journalCount}` },
 				{ href: '/learn/bank', title: 'Bank', sub: 'Written and waiting to go out', end: `${data.ready} ready`, hot: data.ready > 0 },
 				{ href: '/published', title: 'Posts', sub: 'As people see them, with their numbers', end: '' },
 				{ href: '/learn/bank#posted', title: 'Posted', sub: 'Your log, and what each one brought', end: `${data.posted}` },
