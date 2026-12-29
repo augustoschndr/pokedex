@@ -317,7 +317,9 @@ CREATE TABLE IF NOT EXISTS journal (
   day TEXT NOT NULL,
   text TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  crumb_day TEXT
+  crumb_day TEXT,
+  photos_json TEXT,
+  typing TEXT
 );
 
 CREATE TABLE IF NOT EXISTS board_tick (
@@ -472,6 +474,8 @@ export function db(): Database.Database {
 		// What a post brought, logged later. result_day is the day it was first logged: its XP belongs there.
 		for (const column of ['replies', 'convos', 'clients']) ensureColumn(database, 'post_log', column, `${column} INTEGER`);
 		ensureColumn(database, 'post_log', 'result_note', 'result_note TEXT');
+		ensureColumn(database, 'journal', 'photos_json', 'photos_json TEXT');
+		ensureColumn(database, 'journal', 'typing', 'typing TEXT');
 		ensureColumn(database, 'post_log', 'result_day', 'result_day TEXT');
 		// XP paid for results, as [{ day, xp }]: a client logged weeks later pays on the day you logged it.
 		ensureColumn(database, 'post_log', 'result_xp_json', 'result_xp_json TEXT');

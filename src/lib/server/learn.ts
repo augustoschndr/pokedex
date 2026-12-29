@@ -84,6 +84,8 @@ export function dropHigherCounts(userId: string): void {
 
 type JournalRow = { id: number; day: string; text: string; crumb_day: string | null };
 
+export type NotebookEntry = JournalRow & { photos: string[]; /** Claude was asked to type the photo out and has not yet. */ waiting: boolean };
+
 export function journalEntries(userId: string, limit = 200): JournalRow[] {
 	return db()
 		.prepare('SELECT id, day, text, crumb_day FROM journal WHERE user_id = ? ORDER BY id DESC LIMIT ?')
@@ -349,11 +351,48 @@ export function addJournal(userId: string, text: string): boolean {
 	return true;
 }
 
+/** The notebook, newest first, with the photos of your handwritten pages. */
+export function notebook(userId: string): NotebookEntry[] {
+	const rows = db().prepare('SELECT id, day, text, crumb_day, photos_json, typing FROM journal WHERE user_id = ? ORDER BY id DESC').all(userId) as (JournalRow & { photos_json: string | null; typing: string | null })[];
+	return rows.map(({ photos_json, typing, ...row }) => ({ ...row, photos: JSON.parse(photos_json ?? '[]') as string[], waiting: typing === 'asked' }));
+}
+
+/** A page written by hand. The photo is the entry; the words can follow. */
+export function addJournalPhotos(userId: string, photos: string[], ask: boolean): void {
+	db().prepare("INSERT INTO journal (user_id, day, text, created_at, photos_json, typing) VALUES (?, ?, '', ?, ?, ?)").run(userId, today(), nowIso(), JSON.stringify(photos), ask ? 'asked' : null);
+}
+
+/** Your own words win: saving them ends the wait for Claude's. */
+export function editJournal(userId: string, id: number, text: string): boolean {
+	const clean = text.trim().slice(0, MAX_TEXT);
+	return db().prepare("UPDATE journal SET text = ?, typing = NULL WHERE id = ? AND user_id = ? AND (? <> '' OR photos_json IS NOT NULL)").run(clean, id, userId, clean).changes > 0;
+}
+
+export function askTyping(userId: string, id: number): boolean {
+	return db().prepare("UPDATE journal SET typing = 'asked' WHERE id = ? AND user_id = ? AND text = '' AND photos_json IS NOT NULL").run(id, userId).changes > 0;
+}
+
+/** Takes a page out for good. Returns its photos, so the files go too. */
+export function removeJournal(userId: string, id: number): string[] | null {
+	const row = db().prepare('DELETE FROM journal WHERE id = ? AND user_id = ? RETURNING photos_json').get(id, userId) as { photos_json: string | null } | undefined;
+	return row ? (JSON.parse(row.photos_json ?? '[]') as string[]) : null;
+}
+
+/** Only the pages you asked Claude to type. Nothing else in the journal leaves the app. */
+export function pagesToType(userId: string): { id: number; day: string; photos: string[] }[] {
+	return notebook(userId).filter((e) => e.waiting).map(({ id, day, photos }) => ({ id, day, photos }));
+}
+
+/** Claude's typing lands only on a page that still waits for it. */
+export function typePage(userId: string, id: number, text: string): boolean {
+	return db().prepare("UPDATE journal SET text = ?, typing = NULL WHERE id = ? AND user_id = ? AND typing = 'asked'").run(text.trim().slice(0, MAX_TEXT), id, userId).changes > 0;
+}
+
 /** A journal entry published as a Mindcrumb on augustoschneider.com. Pays once. */
 export function markCrumb(userId: string, id: number): boolean {
 	return (
 		db()
-			.prepare('UPDATE journal SET crumb_day = ? WHERE id = ? AND user_id = ? AND crumb_day IS NULL')
+			.prepare("UPDATE journal SET crumb_day = ? WHERE id = ? AND user_id = ? AND crumb_day IS NULL AND text <> ''")
 			.run(today(), id, userId).changes > 0
 	);
 }

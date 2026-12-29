@@ -12,6 +12,7 @@ Canonical paths are versioned so a later MCP server can wrap them without a seco
 - `GET /api/v1/decisions/answers?since=<ISO-8601>`
 - `GET /api/v1/todos?since=<ISO-8601>`
 - `GET /api/v1/notes`
+- `GET /api/v1/journal`, `POST /api/v1/journal`
 - `GET /api/v1/posts?since=<YYYY-MM-DD>`
 - `PUT /api/v1/media/<name>`
 
@@ -154,6 +155,16 @@ Lists and the Roadmap card show light pictures instead of the full files. For th
 
 When Augusto edits a task in the app, later posts of the same id leave its text, meta, labels, day and guide steps alone. Everything else still lands: the tick (`force_status`), `archived: true`, `xp`, and the rest of `guide`. An edited piece is left alone as a whole. The ingest response names what it kept: `"kept": { "todos": ["cf-cal"], "pieces": [] }`. Read the row back first: `edited_at` is set and the words are the current ones. To write over an edit on purpose, because Augusto asked for it, send `replace_edit: true` on that one item. A task put away by hand also stays away until then.
 
+## Pages to type
+
+Augusto writes the journal by hand and photographs the page. `GET /api/v1/journal` with `todos:read` returns only the pages where typing was asked for, never the rest of the journal. The photo links work for an hour:
+
+```json
+{ "pages": [{ "id": 31, "day": "2026-12-29", "photos": ["https://pokedex.example/api/v1/media/journal-….jpg?until=…&sig=…"] }] }
+```
+
+Send the words back with `POST /api/v1/journal` and `ingest:write`: `{ "id": 31, "text": "What the page says" }`. Type what is written, in its own language, keep the line breaks between thoughts, and write `[?]` for a word that can't be read. A page that no longer waits (Augusto typed it, or took it out) answers 409. No push is sent.
+
 ## Notes to Claude
 
 `GET /api/v1/notes` with `todos:read` returns what Augusto wrote, and marks it read, which the phone shows as "Read by Claude":
@@ -162,7 +173,7 @@ When Augusto edits a task in the app, later posts of the same id leave its text,
 { "notes": [{ "id": 12, "from": "you", "about": { "kind": "todo", "id": "cf-cal", "title": "Do the thing" }, "text": "I do this by hand now.", "at": "2026-12-27T17:30:00-03:00", "read": false }] }
 ```
 
-When `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` are set, a note, a comment on a step, a decision answer or the Sunday review calls that URL about 15 seconds after the last one. The call says only that something is new, never what was written: read `notes`, `todos` and `decisions/answers` for that. The values come from the API trigger of Claude's scheduled task (claude.ai/code/routines). An ingest that carries one note and no tasks or posts opens that note's task or post when the push is tapped.
+When `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` are set, a note, a comment on a step, a journal page to type, a decision answer or the Sunday review calls that URL about 15 seconds after the last one. The call says only that something is new, never what was written: read `notes`, `todos` and `decisions/answers` for that. The values come from the API trigger of Claude's scheduled task (claude.ai/code/routines). An ingest that carries one note and no tasks or posts opens that note's task or post when the push is tapped.
 
 Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
 

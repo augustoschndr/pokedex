@@ -877,7 +877,34 @@ try {
 		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('of 27 points'), 'Today shows the points');
 		check((await api('/api/v1/me/export', { cookie })).json.board_ticks.length === 1, 'the export has the ticks');
 	}
-	for (const page of ['/today/board', '/week', '/learn', '/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
+	{
+		const db = new Database(dbPath);
+		const sharp = (await import('sharp')).default;
+		const picture = await sharp({ create: { width: 2600, height: 1200, channels: 3, background: '#fff' } }).withExif({ IFD0: { Artist: 'me' } }).jpeg().toBuffer();
+		const journal = () => db.prepare('SELECT id, text, photos_json, typing FROM journal ORDER BY id DESC').all();
+		const act = (name, body) => fetch(`${origin}/learn/journal?/${name}`, { method: 'POST', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
+		const photo = (bytes, ask) => { const body = new FormData(); body.append('photo', new Blob([bytes], { type: 'image/jpeg' }), 'a.jpg'); if (ask) body.append('type', '1'); return act('photo', body); };
+		const words = (id, text) => new URLSearchParams({ id: String(id), text });
+		const before = journal().length;
+		check((await photo('not a picture', true)).type === 'failure' && journal().length === before, 'a file that is not a picture is refused');
+		check((await photo(picture, false)).type === 'success' && (await photo(picture, true)).type === 'success', 'a photographed page is an entry');
+		const [asked, quiet] = journal();
+		const name = JSON.parse(asked.photos_json)[0];
+		const saved = await sharp(Buffer.from(await (await fetch(`${origin}/api/v1/media/${name}`, { headers: { cookie } })).arrayBuffer())).metadata();
+		check(saved.width === 2000 && !saved.exif, 'the photo is made smaller and loses its camera data');
+		check((await fetch(`${origin}/api/v1/media/${name}`)).status === 401, 'nobody else can open it');
+		check((await api('/api/v1/journal')).status === 401, 'the pages to type need the token');
+		const pages = (await api('/api/v1/journal', { bearer: token })).json.pages;
+		check(pages.length === 1 && pages[0].id === asked.id && (await fetch(pages[0].photos[0])).status === 200, 'Claude sees only the page it was asked to type');
+		const type = (id, text) => api('/api/v1/journal', { method: 'POST', bearer: token, body: { id, text } });
+		check((await type(quiet.id, 'x')).status === 409 && (await type(asked.id, 'What the page says')).status === 200, 'Claude types that page and no other');
+		check((await type(asked.id, 'again')).status === 409 && journal()[0].text === 'What the page says', 'and only once');
+		check((await act('edit', words(asked.id, 'My words'))).type === 'success' && journal()[0].text === 'My words', 'you can fix what it typed');
+		check((await act('type', words(quiet.id, ''))).type === 'success' && (await act('edit', words(quiet.id, 'Mine first'))).type === 'success' && (await type(quiet.id, 'late')).status === 409, 'your own words win');
+		check((await act('remove', words(asked.id, ''))).type === 'success' && (await fetch(`${origin}/api/v1/media/${name}`, { headers: { cookie } })).status === 404 && journal().length === before + 1, 'a page torn out takes its photo along');
+		db.close();
+	}
+	for (const page of ['/learn/journal', '/today/board', '/week', '/learn', '/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
 
 	const exported = await api('/api/v1/me/export', { cookie });
 	check(exported.status === 200 && exported.json.app === 'pokedex', 'export');
