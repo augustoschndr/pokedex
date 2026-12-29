@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { COURSE, LESSONS, LETTER_ID, phaseOn, START_DAY, WEEKLY_JOURNAL } from '$lib/learn/course';
+	import { COURSE, LESSONS, LETTER_ID, phaseOn, START_DAY } from '$lib/learn/course';
 	import { TONES } from '$lib/learn/tones';
 
 	import { BOARD_POINTS as GOAL } from '$lib/learn/board';
@@ -8,7 +8,7 @@
 	type Trail = Omit<LearnProgress, 'belt' | 'followers' | 'trees' | 'dragons' | 'badges'>;
 	let { data }: { data: { progress: Trail | null } } = $props();
 
-	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], board: null, today: '', worked: [], week: { posts: 0, letters: 0, journal: 0, quests: 0, trees: 0, fullFrom: null }, decided: [], next: LESSONS[0]?.id ?? null };
+	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], board: null, today: '', worked: [], rest: { today: false, left: 0, spent: [] }, week: { posts: 0, letters: 0, journal: 0, quests: 0, trees: 0, fullFrom: null, ask: { trees: 6, journal: 5 } }, decided: [], next: LESSONS[0]?.id ?? null };
 	const progress = $derived(data.progress ?? empty);
 	const points = $derived(progress.board?.points ?? 0);
 	const now = $derived(progress.today ? phaseOn(progress.today) : null);
@@ -66,7 +66,7 @@
 		<div class="rows">
 			<a class="row" href="/learn/journal">
 				<span class="row-n" aria-hidden="true">01</span>
-				<div class="row-main"><p class="row-title">Journal</p><p class="row-sub">{progress.week.journal} of {WEEKLY_JOURNAL} days this week</p></div>
+				<div class="row-main"><p class="row-title">Journal</p><p class="row-sub">{progress.week.journal} of {progress.week.ask.journal} days this week</p></div>
 				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>
 			<a class="row" href="/learn/bank">

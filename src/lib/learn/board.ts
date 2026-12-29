@@ -28,11 +28,8 @@ export type Board = { since: string; items: BoardItem[]; by_you: boolean; /** Fi
 /** Lines a routine can still count by itself. */
 export const ROUTINE_AUTOS = ['learn', 'journal'] as const;
 
-/** How many of the day's three are done. A place left open takes any other work finished that day. */
-export function tasksDone(picked: readonly string[], settled: ReadonlySet<string>): number {
-	const mine = picked.filter((key) => settled.has(key)).length;
-	return mine + Math.min(DAY_TASKS - picked.length, settled.size - mine);
-}
+/** How many of the day's three are done. Any finished task, decision or post is one, so nothing you finish is lost. */
+export const tasksDone = (finished: number) => Math.min(DAY_TASKS, finished);
 
 export const canTick = (item: BoardItem) => !item.auto || AUTOS[item.auto].byHand;
 

@@ -6,10 +6,10 @@
 
 	let { data, form } = $props();
 	// svelte-ignore state_referenced_locally
-	let picked = $state([...data.picked]);
+	let picked = $state(data.picked.filter((key) => !data.choices.find((c) => c.key === key)?.done));
 	let busy = $state(false);
 	let offline = $state(false);
-	const left = $derived(DAY_TASKS - picked.length);
+	const left = $derived(Math.max(0, DAY_TASKS - data.finished - picked.length));
 	const when = (date: string | null) => {
 		if (!date) return 'Any day';
 		const days = diffDays(data.day, date);
@@ -25,17 +25,16 @@
 		Today
 	</a>
 	<h1 style="margin-top: 16px">Three tasks <span class="soft">for today</span></h1>
-	<p class="meta" style="margin-top: 12px">Pick what moves the business and the content, small enough to finish today. A place you leave open takes any other task, decision or post you finish.</p>
+	<p class="meta" style="margin-top: 12px">Pick what moves the business and the content, small enough to finish today. This is your plan: any other task, decision or post you finish counts too.</p>
 
 	<form method="POST" onsubmit={() => { busy = true; offline = false; }} use:enhance={keepForm((end) => { busy = false; offline = end === 'offline'; })}>
 		<input type="hidden" name="day" value={data.day} />
 		<ul>
 			{#each data.choices as c (c.key)}
 				{@const on = picked.includes(c.key)}
-				{@const fixed = c.done && data.picked.includes(c.key)}
 				<li>
-					<label class:is-off={!on && left === 0}>
-						{#if fixed}<input type="hidden" name="key" value={c.key} /><input type="checkbox" checked disabled />
+					<label class:is-off={!c.done && !on && left === 0}>
+						{#if c.done}<input type="checkbox" checked disabled />
 						{:else}<input type="checkbox" name="key" value={c.key} bind:group={picked} disabled={!on && left === 0} />{/if}
 						<span class="name">{c.title}<small>{[c.brand, c.done ? 'Done today' : when(c.date)].filter(Boolean).join(' · ')}</small></span>
 					</label>
@@ -44,7 +43,7 @@
 		</ul>
 		<a class="pill secondary full" href="/you/new">Write a new task</a>
 		<div class="end">
-			<p aria-live="polite"><b>{picked.length} of {DAY_TASKS}</b> {left ? `${left} still open` : 'Untick one to change it'}</p>
+			<p aria-live="polite"><b>{DAY_TASKS - left} of {DAY_TASKS}</b> {left ? `${left} still open` : 'Untick one to change it'}</p>
 			<button class="pill" disabled={busy}>{busy ? 'Saving' : 'Save'}</button>
 		</div>
 		{#if offline || form?.message}<p class="error" role="alert">{offline ? 'No connection. Your choice is still here, so try again.' : form?.message}</p>{/if}

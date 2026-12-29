@@ -1,6 +1,7 @@
 import { addDays, startOfWeek } from '../calendar.ts';
 import { BOARD_POINTS, boardOn, scoreOf, TASK_POINTS, TREE_POINTS, type Auto, type Board } from './board.ts';
-import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from './course.ts';
+import { WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS } from './course.ts';
+import { weekAsk } from './rest.ts';
 
 /** XP that grew a tree before the board. Too easy: two tasks did it. */
 export const DAY_GOAL = 27;
@@ -114,7 +115,7 @@ export function dayResult(boards: Board[], day: string, xp: number, ticks: Reado
 /** The first whole week with a board. The week it arrives in keeps the old ask: its first days are already gone. */
 export const fullFrom = (boards: Board[]): string | null => (boards.length ? startOfWeek(addDays(boards[0].since, 6)) : null);
 
-export type WeekLog = { posts: string[]; letters: string[]; journal: string[]; quests: string[]; trees: string[] };
+export type WeekLog = { posts: string[]; letters: string[]; journal: string[]; quests: string[]; trees: string[]; /** Days off taken. */ off?: string[] };
 
 /**
  * Weeks, Monday to Sunday, with everything done: the trees, the posts, the Letter, the journal days and the quests.
@@ -126,19 +127,20 @@ export function dragonsOf(log: WeekLog, from: string | null): number {
 		(week) =>
 			count(log.posts, week) >= WEEKLY_POSTS &&
 			count(log.letters, week) >= WEEKLY_LETTERS &&
-			count(log.journal, week) >= WEEKLY_JOURNAL &&
-			(!from || week < from || (count(log.trees, week) >= WEEKLY_TREES && count(log.quests, week) >= WEEKLY_QUESTS))
+			count(log.journal, week) >= weekAsk(log.off ?? [], week).journal &&
+			(!from || week < from || (count(log.trees, week) >= weekAsk(log.off ?? [], week).trees && count(log.quests, week) >= WEEKLY_QUESTS))
 	).length;
 }
 
-export function longestStreak(days: string[]): number {
+export function longestStreak(days: string[], off: readonly string[] = []): number {
 	const set = new Set(days);
 	let best = 0;
-	for (const day of set) {
-		if (set.has(addDays(day, -1))) continue;
-		let n = 1;
-		while (set.has(addDays(day, n))) n++;
-		best = Math.max(best, n);
+	let n = 0;
+	let last = '';
+	for (const day of [...new Set([...days, ...off])].sort()) {
+		if (last !== addDays(day, -1)) n = 0;
+		if (set.has(day)) best = Math.max(best, ++n);
+		last = day;
 	}
 	return best;
 }

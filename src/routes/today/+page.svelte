@@ -8,7 +8,7 @@
 	import WornCard from '$lib/components/WornCard.svelte';
 	import { daysTo, diffDays } from '$lib/calendar';
 	import Tags from '$lib/components/Tags.svelte';
-	import { WEEKLY_POSTS, WEEKLY_TREES } from '$lib/learn/course';
+	import { WEEKLY_POSTS } from '$lib/learn/course';
 	import { scriptReader } from '$lib/script-reader';
 
 	let { data } = $props();
@@ -66,7 +66,7 @@
 
 	<div class="board-card wide-only">
 		<a class="week-link" href="/week" aria-label="Your week"><WeekStrip days={data.weekDays} today={data.date} /></a>
-		<WeekGoal trees={data.rhythm.trees} today={data.date} next={data.checkpoint} />
+		<WeekGoal trees={data.rhythm.trees} want={data.rhythm.ask.trees} today={data.date} next={data.checkpoint} />
 	</div>
 	</div>
 
@@ -81,10 +81,10 @@
 	<div class="belt-row narrow-only"><WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} /></div>
 	<a class="week-strip narrow-only" href="/week">
 		<WeekStrip days={data.weekDays} today={data.date} />
-		<span class="week-line"><span>{Math.min(data.rhythm.trees, WEEKLY_TREES)} of {WEEKLY_TREES} Trees this week</span><span>{Math.min(data.rhythm.posts, WEEKLY_POSTS)} of {WEEKLY_POSTS} posts</span></span>
+		<span class="week-line"><span>{Math.min(data.rhythm.trees, data.rhythm.ask.trees)} of {data.rhythm.ask.trees} Trees this week</span><span>{Math.min(data.rhythm.posts, WEEKLY_POSTS)} of {WEEKLY_POSTS} posts</span></span>
 	</a>
 
-	<DayBoard board={data.board} />
+	<DayBoard board={data.board} rest={data.rest} />
 
 	<div class="board-rest">
 	{#if focus}

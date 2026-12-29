@@ -1,15 +1,14 @@
 <script lang="ts">
 	import { daysTo, diffDays, weekLeft } from '$lib/calendar';
-	import { WEEKLY_TREES } from '$lib/learn/course';
 
-	let { trees, today, next }: { trees: number; today: string; next: { title: string; due: string | null; phase_id: string; id: string } | null } = $props();
+	let { trees, want, today, next }: { trees: number; want: number; today: string; next: { title: string; due: string | null; phase_id: string; id: string } | null } = $props();
 	const left = $derived(weekLeft(today));
 </script>
 
 <div class="week-goal">
 	<a href="/week">
-		<span class="line"><span class="next"><small>This week</small><b>{trees} of {WEEKLY_TREES} Trees</b></span><span>{trees >= WEEKLY_TREES ? 'All grown' : left === 1 ? 'Last day' : `${left} days left`}</span></span>
-		<span class="goal-bar" aria-hidden="true"><i style:width="{Math.min(100, (trees / WEEKLY_TREES) * 100)}%"></i></span>
+		<span class="line"><span class="next"><small>This week</small><b>{trees} of {want} Trees</b></span><span>{trees >= want ? 'All grown' : left === 1 ? 'Last day' : `${left} days left`}</span></span>
+		<span class="goal-bar" aria-hidden="true"><i style:width="{Math.min(100, (trees / want) * 100)}%"></i></span>
 	</a>
 	{#if next?.due}
 		<a href="/plan/{encodeURIComponent(next.phase_id)}#plan-{next.id}">

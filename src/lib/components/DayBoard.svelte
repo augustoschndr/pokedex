@@ -6,7 +6,9 @@
 	import GrowingTree from './GrowingTree.svelte';
 	import type { BoardView } from '$lib/server/learn';
 
-	let { board }: { board: BoardView | null } = $props();
+	let { board, rest }: { board: BoardView | null; rest: { today: boolean; left: number } } = $props();
+	/** On a day off the list stays shut until you want it. */
+	let play = $state(false);
 
 	/** Taps on their way to the server, so the row and the total answer at once. */
 	let pending = $state<Record<string, boolean>>({});
@@ -45,13 +47,16 @@
 			<GrowingTree {points} won={tree} day={board.day} />
 			<div>
 				<p class="total"><b>{points}</b> of {BOARD_POINTS} points</p>
-				<p class="meta" aria-live="polite">{points === BOARD_POINTS ? 'Every point of the day. The Tree is yours.' : tree ? 'Today’s Tree is yours.' : `${TREE_POINTS - points} more for today’s Tree`}</p>
+				<p class="meta" aria-live="polite">{points === BOARD_POINTS ? 'Every point of the day. The Tree is yours.' : tree ? 'Today’s Tree is yours.' : rest.today ? 'Your day off. Your streak is safe.' : `${TREE_POINTS - points} more for today’s Tree`}</p>
 			</div>
 			{#if !board.tasks}<a class="text-btn" href="/today/board">Edit</a>{/if}
 		</div>
 		<span class="bar" aria-hidden="true"><i style:width="{(points / BOARD_POINTS) * 100}%"></i><u style:left="{(TREE_POINTS / BOARD_POINTS) * 100}%"></u></span>
 		{#if failed}<p class="error" role="alert">{failed}</p>{/if}
 		{#if board.newer}<p class="meta newer">Your new list starts tomorrow.</p>{/if}
+		{#if rest.today && !play && points === 0}
+			<button class="pill secondary full" type="button" style="margin-top: 20px" onclick={() => (play = true)}>Open the day anyway</button>
+		{:else}
 		{#if board.tasks}
 			<div class="half">
 				<div class="half-head"><h2>Business and content</h2><span>{tasksDone * TASK_POINTS}/{DAY_TASKS * TASK_POINTS}</span><a class="text-btn" href="/today/tasks" aria-label="Choose your three tasks">Choose</a></div>
@@ -60,6 +65,7 @@
 						<li class="task" class:is-done={task.done}>
 							{#if task.key.startsWith('todo:')}
 								<form method="POST" action="/today?/task" use:enhance={tap(task.key, task.done)}>
+									<input type="hidden" name="day" value={board.day} />
 									<input type="hidden" name="id" value={task.key.slice(5)} />
 									<input type="hidden" name="done" value={task.done ? '' : '1'} />
 									<button class="tick" aria-pressed={task.done} aria-label="Done: {task.title}">{@render mark(task.done, false)}</button>
@@ -105,6 +111,8 @@
 				</div>
 			{/each}
 		</div>
+		{/if}
+		<a class="off" href="/today/off"><span>{rest.today ? 'Today is a day off' : 'Days off'}</span><span>{rest.left} to take <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
 	{:else}
 		<h2>Your day</h2>
 		<p class="meta" style="margin-top: 8px">Write your routine, {ROUTINE_POINTS} points in all. With three tasks a day it makes {BOARD_POINTS}, and from then on a Tree takes {TREE_POINTS} of them.</p>
@@ -145,6 +153,8 @@
 	.tick:active .mark { transform: scale(0.88); }
 	.task > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; color: inherit; font-size: 17px; line-height: 1.25; text-decoration: none; }
 	.task .name small { display: block; margin: 2px 0 0; }
+	.off { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 8px; border-top: 1px solid var(--line); color: inherit; font-size: 16px; text-decoration: none; }
+	.off > :last-child { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 	.groups { margin-top: 12px; }
 	h3 { font: 500 12px/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; }
 	h3.wide-only, h3 button { justify-content: space-between; align-items: center; }

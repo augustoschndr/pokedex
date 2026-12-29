@@ -33,6 +33,8 @@ export type CoachInput = {
 	hour: number;
 	journaledToday: boolean;
 	streak: number;
+	/** A day off: nothing is asked and no push goes out. */
+	off?: boolean;
 	/** Set on Sundays when the week had posts: how many, and how many still need their numbers. */
 	review?: { posts: number; open: number } | null;
 };
@@ -146,6 +148,7 @@ export function eveningNote(input: CoachInput): CoachNote | null {
 
 /** What the Today screen leads with: the day's one thing, and the journal once the evening comes. */
 export function noteAt(input: CoachInput): CoachNote {
+	if (input.off) return { lead: 'Day off', title: 'Nothing is asked today', body: 'Your streak is safe, and tomorrow starts fresh.', url: '/today/off', cta: 'See your days off' };
 	return (input.hour >= 20 ? eveningNote(input) : null) ?? morningNote(input);
 }
 

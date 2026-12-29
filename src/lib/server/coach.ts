@@ -4,6 +4,7 @@ import { timeZone } from './env';
 import { contentBank, journalEntries, learnProgress, reviewPosts } from './learn';
 import { nextCheckpoint } from './checkpoints';
 import { duePiece } from './pieces';
+import { daysOff } from './rest';
 import { pushToUser } from './push';
 import { todayPage } from './screens';
 import { shiftSchedule } from './schedule';
@@ -42,6 +43,7 @@ export function coachInput(userId: string): CoachInput {
 		hour: hourNow(),
 		journaledToday: journalEntries(userId, 1)[0]?.day === progress.today,
 		streak: progress.streak,
+		off: progress.rest.today,
 		review: sundayReview(userId, progress.today)
 	};
 }
@@ -61,6 +63,7 @@ async function tick(): Promise<void> {
 	const users = db().prepare('SELECT DISTINCT user_id FROM push_subscription').all() as { user_id: string }[];
 	for (const { user_id } of users) {
 		try {
+			if (daysOff(user_id).includes(day)) continue;
 			// Claim the slot first, so two ticks can never send the same nudge.
 			const claimed = db().prepare('INSERT OR IGNORE INTO coach_sent (user_id, day, slot) VALUES (?, ?, ?)').run(user_id, day, slot);
 			if (claimed.changes === 0) continue;

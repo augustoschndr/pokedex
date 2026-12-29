@@ -893,18 +893,30 @@ try {
 			return fetch(`${origin}/today/tasks`, { method: 'POST', redirect: 'manual', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
 		};
 		const did = (await three()).filter((t) => t.done).map((t) => t.key);
-		check((await choose(['todo:nope', ...did])).type === 'failure' && (await choose(did, addIso(zoneToday, -1))).type === 'failure', 'only real tasks and only today');
+		check((await choose(did, addIso(zoneToday, -1))).type === 'failure', 'your three are for today only');
 		const mine = [...did, 'todo:th-3', 'todo:th-1'].slice(0, 3);
-		check((await choose(mine)).type === 'redirect' && (await three()).map((t) => t.key).join() === mine.join(), 'you can choose your own three');
+		check((await choose(['todo:nope', ...mine])).type === 'redirect' && (await three()).map((t) => t.key).sort().join() === [...mine].sort().join(), 'you can choose your own three');
 		await send([task('th-5', zoneToday)]);
-		check((await three()).map((t) => t.key).join() === mine.join(), 'a brief leaves your three alone');
+		check((await three()).map((t) => t.key).sort().join() === [...mine].sort().join(), 'a brief leaves your three alone');
 		const pick = mine.find((k) => !did.includes(k)).slice(5);
 		const was = await points();
-		const did3 = (done) => form('/today?/task', { id: pick, done });
+		const did3 = (done) => form('/today?/task', { id: pick, done, day: zoneToday });
 		check((await did3('1')).type === 'success' && (await did3('1')).type === 'success' && (await points()) === was + 3, 'a finished task is 3 points, and a second tap does not take it back');
-		check((await choose(mine.filter((k) => k !== `todo:${pick}`))).type === 'failure', 'a finished one stays in');
+		await choose([]);
+		check((await three()).some((t) => t.key === `todo:${pick}`), 'a finished one stays in');
+		check((await form('/today?/task', { id: 'th-4', done: '1', day: zoneToday })).type === 'success' && (await points()) === was + 6, 'any other finished task counts too');
+		await send([task('th-6', zoneToday), task('th-7', zoneToday)]);
+		check((await points()) === was + 6, 'a brief takes no points away');
+		await form('/today?/task', { id: 'th-4', done: '', day: zoneToday });
+		check((await form('/today?/task', { id: pick, done: '', day: addIso(zoneToday, -1) })).type === 'failure', 'a page from yesterday opens nothing again');
 		check((await did3('')).type === 'success' && (await points()) === was, 'unticked, the points go');
 		check((await fetch(`${origin}/today/tasks`, { headers: { cookie } })).status === 200, 'the choosing page renders');
+		// Days off.
+		const off = (day, on = '1') => form('/today/off', { day, off: on });
+		check((await off(addIso(zoneToday, -1))).type === 'failure', 'a day that is over can not be off');
+		check((await off(zoneToday)).type === 'success' && (await fetch(`${origin}/today/off`, { headers: { cookie } })).status === 200, 'today can be a day off');
+		check((await off(zoneToday)).type === 'success' && rows("SELECT value FROM screen_meta WHERE key = 'days_off'")[0].value === JSON.stringify([zoneToday]), 'a second tap takes no second day');
+		check((await off(zoneToday, '')).type === 'success' && rows("SELECT value FROM screen_meta WHERE key = 'days_off'")[0].value === '[]', 'and it can be given back');
 		check((await api('/api/v1/me/export', { cookie })).json.board_ticks.length === 1, 'the export has the ticks');
 	}
 	{

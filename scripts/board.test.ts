@@ -37,13 +37,7 @@ test('the tree has no cheap way in', () => {
 	assert.equal(least, 9);
 });
 
-test('the three tasks count what was finished that day', () => {
-	const did = (...keys: string[]) => new Set(keys);
-	assert.equal(tasksDone(['todo:a', 'todo:b', 'piece:c'], did('todo:a', 'todo:x', 'todo:y')), 1);
-	assert.equal(tasksDone(['todo:a', 'todo:b'], did('todo:a', 'todo:x', 'decision:y')), 2);
-	assert.equal(tasksDone([], did('todo:a', 'todo:b', 'post:c', 'todo:d')), 3);
-	assert.equal(tasksDone([], did()), 0);
-});
+test('any finished work counts, up to three', () => assert.deepEqual([0, 2, 5].map(tasksDone), [0, 2, 3]));
 
 test('each day keeps the list it was played with', () => {
 	const boards = [{ since: '2027-01-08', items: [], by_you: true }, { since: '2027-01-04', items: day, by_you: false }];
