@@ -1,7 +1,9 @@
 import { addDays, isoDateInZone } from '$lib/calendar';
 import { boardOn, boardProblem, canTick, type Board, type BoardItem } from '$lib/learn/board';
+import { DAY_GOAL } from '$lib/learn/belt';
 import { db, getMeta, setMeta } from './db';
 import { timeZone } from './env';
+import { learnProgress } from './learn';
 import { nowMs } from './time';
 
 const today = () => isoDateInZone(nowMs(), timeZone());
@@ -10,14 +12,22 @@ export function boardsOf(userId: string): Board[] {
 	return JSON.parse(getMeta(userId, 'boards') || '[]') as Board[];
 }
 
-/** The first list starts today. A later one starts tomorrow, so a day never changes its rules halfway. */
+/** The first list starts today, and can be fixed until its first tick. A later one starts tomorrow, so a day never changes its rules halfway. */
+export function nextStart(userId: string): string {
+	const boards = boardsOf(userId);
+	const played = boards.length > 1 || (boards.length === 1 && (boards[0].since < today() || hasTicks(userId)));
+	return played ? addDays(today(), 1) : today();
+}
+
 export function saveBoard(userId: string, items: BoardItem[], byYou: boolean, briefId = ''): string | null {
 	const problem = boardProblem(items);
 	if (problem) return problem;
 	const boards = boardsOf(userId);
-	const played = boards.length > 1 || (boards.length === 1 && (boards[0].since < today() || hasTicks(userId)));
-	const since = played ? addDays(today(), 1) : today();
-	setMeta(userId, 'boards', JSON.stringify([...boards.filter((b) => b.since < since), { since, items, by_you: byYou }]), briefId);
+	const since = nextStart(userId);
+	const board: Board = { since, items, by_you: byYou };
+	// A tree today's XP already grew stays, but XP earned after the first list no longer grows one.
+	if (boards.length ? boards[0].since === since && boards[0].had_tree : learnProgress(userId).todayXp >= DAY_GOAL) board.had_tree = true;
+	setMeta(userId, 'boards', JSON.stringify([...boards.filter((b) => b.since < since), board]), briefId);
 	return null;
 }
 

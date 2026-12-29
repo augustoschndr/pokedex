@@ -16,6 +16,7 @@ test('a list is saved only when it is worth 27, in lines of 1 to 3', () => {
 	assert.match(boardProblem([{ ...day[0], points: 1.5 }])!, /1 to 3/);
 	assert.match(boardProblem([...day.slice(1), { ...day[0], text: ' ' }])!, /name/);
 	assert.match(boardProblem([...day.slice(1), { ...day[0], id: 'i5' }])!, /share an id/);
+	assert.match(boardProblem(day.map((i) => (i.id === 'i5' ? { ...i, auto: 'task' as const } : i)))!, /Only one line/);
 });
 
 test('the tree has no cheap way in', () => {

@@ -101,22 +101,24 @@ export function beltAsk(b: BeltView): string {
 export type DayResult = { /** Points on the board, or null before there was one. */ points: number | null; tree: boolean; /** How far the tree has grown, 0 to 1. */ part: number };
 
 /**
- * A day's tree. With a board it takes 25 of its 27 points. The days before the first board, and the day it arrived,
- * keep the old rule (27 XP), so a tree is never taken back.
+ * A day's tree. With a board it takes 25 of its 27 points. The days before the first board keep the old rule (27 XP),
+ * and so does a tree already grown when it arrived, so a tree is never taken back.
  */
 export function dayResult(boards: Board[], day: string, xp: number, ticks: ReadonlySet<string>, seen: ReadonlySet<Auto>): DayResult {
 	const board = boardOn(boards, day);
 	if (!board) return { points: null, tree: xp >= DAY_GOAL, part: Math.min(1, xp / DAY_GOAL) };
 	const points = scoreOf(board.items, ticks, seen);
-	const first = boards.every((b) => b.since >= day);
-	return { points, tree: points >= TREE_POINTS || (first && xp >= DAY_GOAL), part: points / BOARD_POINTS };
+	return { points, tree: points >= TREE_POINTS || (board.had_tree === true && board.since === day), part: points / BOARD_POINTS };
 }
+
+/** The first whole week with a board. The week it arrives in keeps the old ask: its first days are already gone. */
+export const fullFrom = (boards: Board[]): string | null => (boards.length ? startOfWeek(addDays(boards[0].since, 6)) : null);
 
 export type WeekLog = { posts: string[]; letters: string[]; journal: string[]; quests: string[]; trees: string[] };
 
 /**
  * Weeks, Monday to Sunday, with everything done: the trees, the posts, the Letter, the journal days and the quests.
- * `from` is the Monday of the first board. Weeks before it never asked for trees or quests.
+ * `from` is the first Monday with a board (`fullFrom`). Weeks before it never asked for trees or quests.
  */
 export function dragonsOf(log: WeekLog, from: string | null): number {
 	const count = (days: string[], week: string) => days.filter((d) => startOfWeek(d) === week).length;

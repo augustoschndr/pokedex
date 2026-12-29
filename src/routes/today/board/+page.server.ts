@@ -1,12 +1,13 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { AUTOS, MAX_ITEMS, type Auto, type BoardItem } from '$lib/learn/board';
-import { boardsOf, saveBoard } from '$lib/server/board';
+import { boardsOf, nextStart, saveBoard } from '$lib/server/board';
 import { randomId } from '$lib/server/crypto';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
-	return { items: boardsOf(locals.user.id).at(-1)?.items ?? [] };
+	const boards = boardsOf(locals.user.id);
+	return { items: boards.at(-1)?.items ?? [], tomorrow: boards.length > 0 && nextStart(locals.user.id) > boards[0].since };
 };
 
 export const actions: Actions = {

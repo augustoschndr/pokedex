@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, cardId, dayResult, dragonsOf, longestStreak } from '../src/lib/learn/belt.ts';
+import { ARTS, badgesFor, beltAsk, beltFor, beltOf, bestCount, cardId, dayResult, dragonsOf, fullFrom, longestStreak } from '../src/lib/learn/belt.ts';
 import { BOARD_POINTS } from '../src/lib/learn/board.ts';
 
 test('a belt needs the XP and the posts, and each one is a step longer', () => {
@@ -41,13 +41,18 @@ test('a tree takes the board, and one from before the board stays', () => {
 	const ticks = (n: number) => new Set(items.slice(0, n).map((i) => i.id));
 	assert.equal(dayResult(boards, '2027-01-05', 27, none, new Set()).tree, true);
 	assert.equal(dayResult(boards, '2027-01-05', 26, none, new Set()).tree, false);
-	assert.equal(dayResult(boards, '2027-01-06', 27, none, new Set()).tree, true);
+	// XP earned on the first day no longer grows a tree, but one already grown when the list came stays.
+	assert.equal(dayResult(boards, '2027-01-06', 27, none, new Set()).tree, false);
+	const late = [{ ...boards[0], had_tree: true }];
+	assert.deepEqual(['2027-01-06', '2027-01-07'].map((d) => dayResult(late, d, 27, none, new Set()).tree), [true, false]);
 	assert.equal(dayResult(boards, '2027-01-07', 500, none, new Set()).tree, false);
 	assert.deepEqual(dayResult(boards, '2027-01-07', 0, ticks(8), new Set()), { points: 24, tree: false, part: 24 / 27 });
 	assert.equal(dayResult(boards, '2027-01-07', 0, ticks(9), new Set()).tree, true);
 });
 
 test('a dragon asks for the whole week', () => {
+	const from = (since: string) => fullFrom([{ since, items: [], by_you: false }]);
+	assert.deepEqual([fullFrom([]), from('2027-01-04'), from('2027-01-05'), from('2027-01-10')], [null, '2027-01-04', '2027-01-11', '2027-01-11']);
 	const days = (...n: number[]) => n.map((d) => `2027-01-${String(d).padStart(2, '0')}`);
 	const full = { posts: days(4, 4, 8), letters: days(10, 10), journal: days(4, 5, 6, 7, 10), quests: days(4, 5, 5), trees: days(4, 5, 6, 7, 8, 9) };
 	assert.equal(dragonsOf(full, '2027-01-04'), 1);

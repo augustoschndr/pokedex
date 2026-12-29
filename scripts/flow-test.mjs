@@ -855,11 +855,13 @@ try {
 		const board = (items, more = {}) => api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'board', type: 'ad_hoc', board: { items, ...more } } });
 		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('Set your day'), 'without a list Today asks for one');
 		check((await board(nine.slice(1))).status === 400, 'a list that is not 27 points is refused');
+		check((await board(nine.map((i) => ({ ...i, auto: 'task' })))).status === 400, 'one finished task can not fill a whole list');
 		check((await board(nine)).json.kept.board === false && boards()[0].since === zoneToday, 'the first list starts today');
 		const tick = (id, done = '1', day = zoneToday) => form('/today?/tick', { id, day, done });
 		check((await tick('b-0')).type === 'success' && (await tick('b-1')).type === 'success' && (await tick('b-1', '')).type === 'success', 'a line is ticked and unticked');
 		check(rows('SELECT item_id FROM board_tick').map((r) => r.item_id).join() === 'b-0', 'the tick is kept');
 		check((await tick('b-7')).type === 'failure', 'a quest can not be ticked by hand');
+		check((await form('/learn/q-models?/complete', { right: '0' })).type === 'failure', 'a quest with nothing written does not count');
 		check((await tick('b-2', '1', addIso(zoneToday, -1))).type === 'failure' && (await tick('nope')).type === 'failure', 'only today and only real lines');
 		const save = (items) => {
 			const body = new URLSearchParams();

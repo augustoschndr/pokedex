@@ -4,12 +4,15 @@
 	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from '$lib/learn/course';
 
 	let { data } = $props();
+	// Trees and quests join from the first whole week with a list.
+	const from = $derived(data.rhythm.fullFrom);
+	const full = $derived(from !== null && data.today >= from);
 	const rhythm = $derived([
-		{ name: 'Trees', one: 'Tree', many: 'Trees', have: Math.min(data.rhythm.trees, WEEKLY_TREES), want: WEEKLY_TREES, href: '/today' },
+		...(full ? [{ name: 'Trees', one: 'Tree', many: 'Trees', have: Math.min(data.rhythm.trees, WEEKLY_TREES), want: WEEKLY_TREES, href: '/today' }] : []),
 		{ name: 'Posts', one: 'post', many: 'posts', have: Math.min(data.rhythm.posts, WEEKLY_POSTS), want: WEEKLY_POSTS, href: '/learn/bank' },
 		{ name: 'Letter', one: 'Letter', many: 'Letters', have: Math.min(data.rhythm.letters, WEEKLY_LETTERS), want: WEEKLY_LETTERS, href: '/learn/q-letter' },
 		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, WEEKLY_JOURNAL), want: WEEKLY_JOURNAL, href: '/learn/journal' },
-		{ name: 'Quests', one: 'quest', many: 'quests', have: Math.min(data.rhythm.quests, WEEKLY_QUESTS), want: WEEKLY_QUESTS, href: '/learn' }
+		...(full ? [{ name: 'Quests', one: 'quest', many: 'quests', have: Math.min(data.rhythm.quests, WEEKLY_QUESTS), want: WEEKLY_QUESTS, href: '/learn' }] : [])
 	]);
 	const missing = $derived(rhythm.filter((r) => r.have < r.want).map((r) => `${r.want - r.have} ${r.want - r.have === 1 ? r.one : r.many}`));
 	const ask = $derived(missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]);
@@ -32,6 +35,7 @@
 				<p class="hero-lead">The week’s challenge</p>
 				<h2>{missing.length ? 'This week’s dragon' : 'The dragon is yours'}</h2>
 				<p class="hero-body">{missing.length ? `${ask} to go.` : 'Everything the week asked for, done.'}</p>
+				{#if from && !full}<p class="hero-body">From {weekday(from)} {Number(from.slice(8))} it also takes {WEEKLY_TREES} Trees and {WEEKLY_QUESTS} quests.</p>{/if}
 			</div>
 			<img class:is-asleep={missing.length} src="/cards/dragon-big.webp" alt="" width="128" height="128" />
 		</div>

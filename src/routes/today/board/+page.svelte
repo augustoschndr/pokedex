@@ -22,7 +22,7 @@
 		Today
 	</a>
 	<h1 style="margin-top: 16px">Your day <span class="soft">{BOARD_POINTS} points in all</span></h1>
-	<p class="meta" style="margin-top: 12px">A Tree takes {TREE_POINTS} of them. Give more points to what is hard for you and moves you forward, up to {MAX_ITEM_POINTS} each.{data.items.length ? ' Once today has a tick, changes start tomorrow.' : ''}</p>
+	<p class="meta" style="margin-top: 12px">A Tree takes {TREE_POINTS} of them. Give more points to what is hard for you and moves you forward, up to {MAX_ITEM_POINTS} each.{data.tomorrow ? ' What you change here starts tomorrow.' : ''}</p>
 
 	<form method="POST" onsubmit={() => { busy = true; offline = false; }} use:enhance={keepForm((end) => { busy = false; offline = end === 'offline'; })}>
 		<ul>

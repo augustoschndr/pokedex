@@ -8,7 +8,7 @@ export const MAX_ITEMS = BOARD_POINTS;
 
 /** What the app sees by itself. `learn` and `journal` leave a trace here, so they can't be ticked by hand. */
 export const AUTOS = {
-	task: { label: 'When a task is finished', href: '/you', byHand: true },
+	task: { label: 'When a task or a decision is done', href: '/you', byHand: true },
 	post: { label: 'When a post goes out', href: '/roadmap', byHand: true },
 	learn: { label: 'When a Learn quest is finished', href: '/learn', byHand: false },
 	journal: { label: 'When the journal is written', href: '/learn/journal', byHand: false }
@@ -17,7 +17,7 @@ export type Auto = keyof typeof AUTOS;
 
 export type BoardItem = { id: string; text: string; /** "05:30", or null for all day. */ at: string | null; points: number; auto: Auto | null };
 /** A version of the list and its first day. Older days keep the list they were played with. */
-export type Board = { since: string; items: BoardItem[]; by_you: boolean };
+export type Board = { since: string; items: BoardItem[]; by_you: boolean; /** First list only: the day it came had already grown its tree with XP. */ had_tree?: boolean };
 
 export const canTick = (item: BoardItem) => !item.auto || AUTOS[item.auto].byHand;
 
@@ -37,6 +37,10 @@ export function boardProblem(items: BoardItem[]): string | null {
 	if (items.some((i) => !i.text.trim())) return 'Every line needs a name.';
 	if (items.some((i) => !Number.isInteger(i.points) || i.points < 1 || i.points > MAX_ITEM_POINTS)) return `Each line is worth 1 to ${MAX_ITEM_POINTS} points.`;
 	if (new Set(items.map((i) => i.id)).size !== items.length) return 'Two lines share an id.';
+	// One finished task must not tick three lines.
+	const autos = items.flatMap((i) => i.auto ?? []);
+	const twice = autos.find((auto, i) => autos.indexOf(auto) !== i);
+	if (twice) return `Only one line can count “${AUTOS[twice].label}”.`;
 	const total = items.reduce((sum, i) => sum + i.points, 0);
 	return total === BOARD_POINTS ? null : `The list adds up to ${total}. A day is ${BOARD_POINTS} points.`;
 }

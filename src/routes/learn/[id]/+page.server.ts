@@ -31,6 +31,8 @@ export const actions: Actions = {
 			const value = form.get(`slot_${slot}`);
 			if (typeof value === 'string') written[slot] = value;
 		}
+		// A quest is the piece it leaves: an empty one pays nothing and grows nothing.
+		if (slotsOf(found.lesson).some((slot) => !written[slot]?.trim())) return fail(400, { message: 'Something is not written yet' });
 		recordLesson(locals.user.id, params.id, lessonXp(found.lesson, right), written);
 		redirect(303, '/learn');
 	}

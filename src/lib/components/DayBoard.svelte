@@ -8,7 +8,7 @@
 
 	/** Taps on their way to the server, so the row and the total answer at once. */
 	let pending = $state<Record<string, boolean>>({});
-	let failed = $state(false);
+	let failed = $state('');
 	let toggled = $state<Partial<Record<Period, boolean>>>({});
 
 	const items = $derived((board?.items ?? []).map((i) => ({ ...i, done: i.seen || (pending[i.id] ?? i.done) })));
@@ -30,7 +30,8 @@
 			<a class="text-btn" href="/today/board">Edit</a>
 		</div>
 		<span class="bar" aria-hidden="true"><i style:width="{(points / BOARD_POINTS) * 100}%"></i><u style:left="{(TREE_POINTS / BOARD_POINTS) * 100}%"></u></span>
-		{#if failed}<p class="error" role="alert">That tick was not saved. Check your connection and tap again.</p>{/if}
+		{#if failed}<p class="error" role="alert">{failed}</p>{/if}
+		{#if board.newer}<p class="meta newer">Your new list starts tomorrow.</p>{/if}
 		<div class="groups">
 			{#each groups as g (g.name)}
 				<div class="group">
@@ -50,10 +51,14 @@
 										use:enhance={() => {
 											const want = !item.done;
 											pending[item.id] = want;
-											failed = false;
+											failed = '';
 											return async ({ result }) => {
-												if (result.type === 'success') await invalidateAll();
-												else failed = true;
+												if (result.type === 'error') failed = 'That tick was not saved. Check your connection and tap again.';
+												else {
+													// Refused: the page is from yesterday, or the list changed on another device.
+													if (result.type === 'failure') failed = 'The day or the list changed. Here is the new one, so tap again.';
+													await invalidateAll();
+												}
 												// A newer tap on the same line is still on its way: leave its answer alone.
 												if (pending[item.id] === want) delete pending[item.id];
 											};
@@ -97,6 +102,7 @@
 	.bar i { display: block; height: 100%; border-radius: 99px; background: #4f8f45; transition: width 240ms var(--ease); }
 	/* Where the tree is. */
 	.bar u { position: absolute; top: -4px; width: 2px; height: 14px; border-radius: 2px; background: var(--ink); }
+	.newer { margin-top: 12px; }
 	.groups { margin-top: 12px; }
 	h3 { font: 500 12px/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-variant-numeric: tabular-nums; }
 	h3.wide-only, h3 button { justify-content: space-between; align-items: center; }
