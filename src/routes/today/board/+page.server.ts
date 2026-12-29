@@ -7,7 +7,8 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	const boards = boardsOf(locals.user.id);
-	return { items: boards.at(-1)?.items ?? [], tomorrow: boards.length > 0 && nextStart(locals.user.id) > boards[0].since };
+	// Tasks and posts have their own place in the day now.
+	return { items: (boards.at(-1)?.items ?? []).filter((i) => i.auto !== 'task' && i.auto !== 'post'), tomorrow: boards.length > 0 && nextStart(locals.user.id) > boards[0].since };
 };
 
 export const actions: Actions = {

@@ -8,7 +8,7 @@
 	type Trail = Omit<LearnProgress, 'belt' | 'followers' | 'trees' | 'dragons' | 'badges'>;
 	let { data }: { data: { progress: Trail | null } } = $props();
 
-	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], board: null, today: '', week: { posts: 0, letters: 0, journal: 0, quests: 0, trees: 0, fullFrom: null }, decided: [], next: LESSONS[0]?.id ?? null };
+	const empty: Trail = { done: [], ready: 0, xp: 0, streak: 0, todayXp: 0, days: [], board: null, today: '', worked: [], week: { posts: 0, letters: 0, journal: 0, quests: 0, trees: 0, fullFrom: null }, decided: [], next: LESSONS[0]?.id ?? null };
 	const progress = $derived(data.progress ?? empty);
 	const points = $derived(progress.board?.points ?? 0);
 	const now = $derived(progress.today ? phaseOn(progress.today) : null);

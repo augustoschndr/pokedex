@@ -1,5 +1,5 @@
 import { addDays, startOfWeek } from '../calendar.ts';
-import { BOARD_POINTS, boardOn, scoreOf, TREE_POINTS, type Auto, type Board } from './board.ts';
+import { BOARD_POINTS, boardOn, scoreOf, TASK_POINTS, TREE_POINTS, type Auto, type Board } from './board.ts';
 import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from './course.ts';
 
 /** XP that grew a tree before the board. Too easy: two tasks did it. */
@@ -104,10 +104,10 @@ export type DayResult = { /** Points on the board, or null before there was one.
  * A day's tree. With a board it takes 25 of its 27 points. The days before the first board keep the old rule (27 XP),
  * and so does a tree already grown when it arrived, so a tree is never taken back.
  */
-export function dayResult(boards: Board[], day: string, xp: number, ticks: ReadonlySet<string>, seen: ReadonlySet<Auto>): DayResult {
+export function dayResult(boards: Board[], day: string, xp: number, ticks: ReadonlySet<string>, seen: ReadonlySet<Auto>, tasks = 0): DayResult {
 	const board = boardOn(boards, day);
 	if (!board) return { points: null, tree: xp >= DAY_GOAL, part: Math.min(1, xp / DAY_GOAL) };
-	const points = scoreOf(board.items, ticks, seen);
+	const points = scoreOf(board.items, ticks, seen) + (board.tasks ? tasks * TASK_POINTS : 0);
 	return { points, tree: points >= TREE_POINTS || (board.had_tree === true && board.since === day), part: points / BOARD_POINTS };
 }
 

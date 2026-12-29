@@ -849,18 +849,18 @@ try {
 		db.close();
 	}
 	{
-		const lines = (names) => names.map((name, i) => ({ id: `b-${i}`, text: name, points: 3, at: i ? '09:00' : null, auto: { 7: 'learn', 8: 'post' }[i] ?? null }));
-		const nine = lines(['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Quest', 'Post']);
+		const lines = (names) => names.map((name, i) => ({ id: `b-${i}`, text: name, points: 3, at: i ? '09:00' : null, auto: { 5: 'learn' }[i] ?? null }));
+		const six = lines(['One', 'Two', 'Three', 'Four', 'Five', 'Quest']);
 		const boards = () => JSON.parse(rows("SELECT value FROM screen_meta WHERE key = 'boards'")[0].value);
 		const board = (items, more = {}) => api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'board', type: 'ad_hoc', board: { items, ...more } } });
 		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('Set your day'), 'without a list Today asks for one');
-		check((await board(nine.slice(1))).status === 400, 'a list that is not 27 points is refused');
-		check((await board(nine.map((i) => ({ ...i, auto: 'task' })))).status === 400, 'one finished task can not fill a whole list');
-		check((await board(nine)).json.kept.board === false && boards()[0].since === zoneToday, 'the first list starts today');
+		check((await board(six.slice(1))).status === 400, 'a list that is not 18 points is refused');
+		check((await board(six.map((i) => ({ ...i, auto: 'learn' })))).status === 400 && (await board(six.map((i, n) => (n ? i : { ...i, auto: 'task' })))).status === 400, 'one quest can not fill a whole list, and tasks have their own place');
+		check((await board(six)).json.kept.board === false && boards()[0].since === zoneToday, 'the first list starts today');
 		const tick = (id, done = '1', day = zoneToday) => form('/today?/tick', { id, day, done });
 		check((await tick('b-0')).type === 'success' && (await tick('b-1')).type === 'success' && (await tick('b-1', '')).type === 'success', 'a line is ticked and unticked');
 		check(rows('SELECT item_id FROM board_tick').map((r) => r.item_id).join() === 'b-0', 'the tick is kept');
-		check((await tick('b-7')).type === 'failure', 'a quest can not be ticked by hand');
+		check((await tick('b-5')).type === 'failure', 'a quest can not be ticked by hand');
 		check((await form('/learn/q-models?/complete', { right: '0' })).type === 'failure', 'a quest with nothing written does not count');
 		check((await tick('b-2', '1', addIso(zoneToday, -1))).type === 'failure' && (await tick('nope')).type === 'failure', 'only today and only real lines');
 		const save = (items) => {
@@ -868,13 +868,43 @@ try {
 			for (const item of items) for (const key of ['id', 'text', 'at', 'points', 'auto']) body.append(key, item[key] ?? '');
 			return fetch(`${origin}/today/board`, { method: 'POST', redirect: 'manual', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
 		};
-		check((await save(nine.slice(1))).type === 'failure', 'the page refuses a list that is not 27 points');
-		check((await save(nine.map((i) => ({ ...i, text: `${i.text} mine` })))).type === 'redirect', 'you can write your own list');
+		check((await save(six.slice(1))).type === 'failure', 'the page refuses a list that is not 18 points');
+		check((await save(six.map((i) => ({ ...i, text: `${i.text} mine` })))).type === 'redirect', 'you can write your own list');
 		check(boards().length === 2 && boards()[1].since === addIso(zoneToday, 1) && boards()[1].by_you && boards()[0].items[0].text === 'One', 'your list starts tomorrow and today keeps its own');
-		check((await board(nine)).json.kept.board === true && boards()[1].items[0].text === 'One mine', 'a brief leaves your list alone');
-		check((await board(nine, { replace_edit: true })).json.kept.board === false && boards()[1].items[0].text === 'One', 'unless you asked for it');
-		check((await api('/api/v1/todos', { bearer: token })).json.board.items.length === 9, 'Claude can read the list');
+		check((await board(six)).json.kept.board === true && boards()[1].items[0].text === 'One mine', 'a brief leaves your list alone');
+		check((await board(six, { replace_edit: true })).json.kept.board === false && boards()[1].items[0].text === 'One', 'unless you asked for it');
+		check((await api('/api/v1/todos', { bearer: token })).json.board.items.length === 6, 'Claude can read the list');
 		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('of 27 points'), 'Today shows the points');
+		// The day's three tasks.
+		const task = (id, day, more = {}) => ({ id, text: `Task ${id}`, area: 'do', done: false, ...(day && { date: day }), ...more });
+		const three = async () => (await api('/api/v1/todos', { bearer: token })).json.day_tasks;
+		const send = (items) => api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'three', type: 'ad_hoc', todos: { items } } });
+		const points = () => fetch(`${origin}/today`, { headers: { cookie } }).then((r) => r.text()).then((t) => Number(t.match(/<b[^>]*>(\d+)<\/b> of 27 points/)?.[1]));
+		// The checks above finished work today: move it to yesterday and pick again.
+		const old = new Database(dbPath);
+		old.exec("UPDATE todo SET status_epoch = status_epoch - 86400000, earned_epoch = earned_epoch - 86400000 WHERE done = 1; DELETE FROM screen_meta WHERE key = 'day_tasks'");
+		old.close();
+		const first = await three();
+		check(first.length <= 3 && first.every((t) => !t.date || t.date <= zoneToday), 'the app picks at most three, none from a later day');
+		check((await send([task('th-1', zoneToday), task('th-2', zoneToday), task('th-3', addIso(zoneToday, 9)), task('th-4', zoneToday)])).status === 200 && !(await three()).some((t) => t.key === 'todo:th-3'), 'work of a later day stays there');
+		const choose = (keys, day = zoneToday) => {
+			const body = new URLSearchParams({ day });
+			for (const key of keys) body.append('key', key);
+			return fetch(`${origin}/today/tasks`, { method: 'POST', redirect: 'manual', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
+		};
+		const did = (await three()).filter((t) => t.done).map((t) => t.key);
+		check((await choose(['todo:nope', ...did])).type === 'failure' && (await choose(did, addIso(zoneToday, -1))).type === 'failure', 'only real tasks and only today');
+		const mine = [...did, 'todo:th-3', 'todo:th-1'].slice(0, 3);
+		check((await choose(mine)).type === 'redirect' && (await three()).map((t) => t.key).join() === mine.join(), 'you can choose your own three');
+		await send([task('th-5', zoneToday)]);
+		check((await three()).map((t) => t.key).join() === mine.join(), 'a brief leaves your three alone');
+		const pick = mine.find((k) => !did.includes(k)).slice(5);
+		const was = await points();
+		const did3 = (done) => form('/today?/task', { id: pick, done });
+		check((await did3('1')).type === 'success' && (await did3('1')).type === 'success' && (await points()) === was + 3, 'a finished task is 3 points, and a second tap does not take it back');
+		check((await choose(mine.filter((k) => k !== `todo:${pick}`))).type === 'failure', 'a finished one stays in');
+		check((await did3('')).type === 'success' && (await points()) === was, 'unticked, the points go');
+		check((await fetch(`${origin}/today/tasks`, { headers: { cookie } })).status === 200, 'the choosing page renders');
 		check((await api('/api/v1/me/export', { cookie })).json.board_ticks.length === 1, 'the export has the ticks');
 	}
 	{

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { AUTOS, BOARD_POINTS, MAX_ITEM_POINTS, TREE_POINTS, type Auto } from '$lib/learn/board';
+	import { AUTOS, BOARD_POINTS, MAX_ITEM_POINTS, ROUTINE_AUTOS, ROUTINE_POINTS, TREE_POINTS, type Auto } from '$lib/learn/board';
 	import { keepForm } from '$lib/keep-form';
 
 	let { data, form } = $props();
@@ -11,18 +11,18 @@
 	let busy = $state(false);
 	let offline = $state(false);
 	const total = $derived(items.reduce((sum, i) => sum + Number(i.points), 0));
-	const gap = $derived(BOARD_POINTS - total);
+	const gap = $derived(ROUTINE_POINTS - total);
 </script>
 
-<svelte:head><title>Your day · Pokedex</title></svelte:head>
+<svelte:head><title>Your routine · Pokedex</title></svelte:head>
 
 <main class="edit-day">
 	<a class="back-btn" href="/today">
 		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
 		Today
 	</a>
-	<h1 style="margin-top: 16px">Your day <span class="soft">{BOARD_POINTS} points in all</span></h1>
-	<p class="meta" style="margin-top: 12px">A Tree takes {TREE_POINTS} of them. Give more points to what is hard for you and moves you forward, up to {MAX_ITEM_POINTS} each.{data.tomorrow ? ' What you change here starts tomorrow.' : ''}</p>
+	<h1 style="margin-top: 16px">Your routine <span class="soft">{ROUTINE_POINTS} points in all</span></h1>
+	<p class="meta" style="margin-top: 12px">What you do every day to grow. With your three tasks the day is worth {BOARD_POINTS}, and a Tree takes {TREE_POINTS}. Give more points to what is hard for you and moves you forward, up to {MAX_ITEM_POINTS} each.{data.tomorrow ? ' What you change here starts tomorrow.' : ''}</p>
 
 	<form method="POST" onsubmit={() => { busy = true; offline = false; }} use:enhance={keepForm((end) => { busy = false; offline = end === 'offline'; })}>
 		<ul>
@@ -36,14 +36,14 @@
 					<div class="more">
 						<label><span>Time</span><input class="field" type="time" name="at" bind:value={item.at} /></label>
 						<label><span>Points</span><select class="field" name="points" bind:value={item.points}>{#each Array(MAX_ITEM_POINTS) as _, p}<option value={p + 1}>{p + 1}</option>{/each}</select></label>
-						<label class="how"><span>Counts</span><select class="field" name="auto" bind:value={item.auto}><option value="">When I tick it</option>{#each Object.entries(AUTOS) as [key, auto] (key)}<option value={key}>{auto.label}</option>{/each}</select></label>
+						<label class="how"><span>Counts</span><select class="field" name="auto" bind:value={item.auto}><option value="">When I tick it</option>{#each ROUTINE_AUTOS as key (key)}<option value={key}>{AUTOS[key].label}</option>{/each}</select></label>
 					</div>
 				</li>
 			{/each}
 		</ul>
 		<button class="pill secondary full" type="button" onclick={() => items.push(blank())}>Add a line</button>
 		<div class="end">
-			<p aria-live="polite"><b>{total} of {BOARD_POINTS}</b> {gap === 0 ? 'Ready to save' : gap > 0 ? `${gap} still to give` : `${-gap} too many`}</p>
+			<p aria-live="polite"><b>{total} of {ROUTINE_POINTS}</b> {gap === 0 ? 'Ready to save' : gap > 0 ? `${gap} still to give` : `${-gap} too many`}</p>
 			<button class="pill" disabled={busy || gap !== 0}>{busy ? 'Saving' : 'Save'}</button>
 		</div>
 		{#if offline || form?.message}<p class="error" role="alert">{offline ? 'No connection. Your list is still here, so try again.' : form?.message}</p>{/if}
