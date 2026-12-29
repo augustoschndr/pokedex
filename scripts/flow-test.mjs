@@ -848,7 +848,34 @@ try {
 		check(!left['2020-01-01'] && left['2020-01-02'] === 900 && left[zoneToday] === 1240, 'the other counts stay');
 		db.close();
 	}
-	for (const page of ['/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
+	{
+		const lines = (names) => names.map((name, i) => ({ id: `b-${i}`, text: name, points: 3, at: i ? '09:00' : null, auto: { 7: 'learn', 8: 'post' }[i] ?? null }));
+		const nine = lines(['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Quest', 'Post']);
+		const boards = () => JSON.parse(rows("SELECT value FROM screen_meta WHERE key = 'boards'")[0].value);
+		const board = (items, more = {}) => api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'board', type: 'ad_hoc', board: { items, ...more } } });
+		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('Set your day'), 'without a list Today asks for one');
+		check((await board(nine.slice(1))).status === 400, 'a list that is not 27 points is refused');
+		check((await board(nine)).json.kept.board === false && boards()[0].since === zoneToday, 'the first list starts today');
+		const tick = (id, done = '1', day = zoneToday) => form('/today?/tick', { id, day, done });
+		check((await tick('b-0')).type === 'success' && (await tick('b-1')).type === 'success' && (await tick('b-1', '')).type === 'success', 'a line is ticked and unticked');
+		check(rows('SELECT item_id FROM board_tick').map((r) => r.item_id).join() === 'b-0', 'the tick is kept');
+		check((await tick('b-7')).type === 'failure', 'a quest can not be ticked by hand');
+		check((await tick('b-2', '1', addIso(zoneToday, -1))).type === 'failure' && (await tick('nope')).type === 'failure', 'only today and only real lines');
+		const save = (items) => {
+			const body = new URLSearchParams();
+			for (const item of items) for (const key of ['id', 'text', 'at', 'points', 'auto']) body.append(key, item[key] ?? '');
+			return fetch(`${origin}/today/board`, { method: 'POST', redirect: 'manual', headers: { cookie, origin, accept: 'application/json', 'x-sveltekit-action': 'true' }, body }).then((r) => r.json());
+		};
+		check((await save(nine.slice(1))).type === 'failure', 'the page refuses a list that is not 27 points');
+		check((await save(nine.map((i) => ({ ...i, text: `${i.text} mine` })))).type === 'redirect', 'you can write your own list');
+		check(boards().length === 2 && boards()[1].since === addIso(zoneToday, 1) && boards()[1].by_you && boards()[0].items[0].text === 'One', 'your list starts tomorrow and today keeps its own');
+		check((await board(nine)).json.kept.board === true && boards()[1].items[0].text === 'One mine', 'a brief leaves your list alone');
+		check((await board(nine, { replace_edit: true })).json.kept.board === false && boards()[1].items[0].text === 'One', 'unless you asked for it');
+		check((await api('/api/v1/todos', { bearer: token })).json.board.items.length === 9, 'Claude can read the list');
+		check((await (await fetch(`${origin}/today`, { headers: { cookie } })).text()).includes('of 27 points'), 'Today shows the points');
+		check((await api('/api/v1/me/export', { cookie })).json.board_ticks.length === 1, 'the export has the ticks');
+	}
+	for (const page of ['/today/board', '/week', '/learn', '/roadmap', '/roadmap/cp-1', '/talk', '/belt', '/you/new', '/you/sort']) check((await fetch(origin + page, { headers: { cookie } })).status === 200, `${page} renders`);
 
 	const exported = await api('/api/v1/me/export', { cookie });
 	check(exported.status === 200 && exported.json.app === 'pokedex', 'export');

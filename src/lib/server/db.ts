@@ -14,6 +14,7 @@ import { nowIso, nowMs } from './time';
 import { keepSchedule } from '$lib/schedule';
 import { addNote } from './notes';
 import { ingestSchema, type IngestPayload } from './schema';
+import { boardIsYours, saveBoard } from './board';
 import sampleBrief from '../../../docs/example-payload.json';
 
 let database: Database.Database | null = null;
@@ -317,6 +318,13 @@ CREATE TABLE IF NOT EXISTS journal (
   text TEXT NOT NULL,
   created_at TEXT NOT NULL,
   crumb_day TEXT
+);
+
+CREATE TABLE IF NOT EXISTS board_tick (
+  user_id TEXT NOT NULL REFERENCES user(id),
+  day TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  PRIMARY KEY (user_id, day, item_id)
 );
 
 CREATE TABLE IF NOT EXISTS piece (
@@ -626,15 +634,17 @@ function parseGuideSteps(guideJson: string | null): unknown[] {
 /** A piece that is going out, may be out, or is partly out. Nothing may change under it. */
 const HALF_OUT = "(status IN ('sending', 'unsure') OR (status = 'failed' AND out > 0))";
 
+const keepsBoard = (userId: string, payload: IngestPayload) => Boolean(payload.board && !payload.board.replace_edit && boardIsYours(userId));
+
 /** Items this brief may not reword, because you edited them in the app or they are going out. Claude gets the list back, so nothing is skipped in silence. */
-export function editedByYou(userId: string, payload: IngestPayload): { todos: string[]; pieces: string[] } {
+export function editedByYou(userId: string, payload: IngestPayload): { todos: string[]; pieces: string[]; board: boolean } {
 	const pick = (table: 'todo' | 'piece', items: { id: string; replace_edit?: boolean }[] = []) => {
 		const edited = db().prepare(`SELECT 1 FROM ${table} WHERE user_id = ? AND id = ? AND edited_epoch IS NOT NULL`);
 		return items.filter((item) => !item.replace_edit && edited.get(userId, item.id)).map((item) => item.id);
 	};
 	const halfOut = db().prepare(`SELECT 1 FROM publish WHERE user_id = ? AND piece_id = ? AND ${HALF_OUT}`);
 	const goingOut = (payload.pieces ?? []).filter((item) => halfOut.get(userId, item.id)).map((item) => item.id);
-	return { todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])] };
+	return { todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])], board: keepsBoard(userId, payload) };
 }
 
 function syncChecklist(
@@ -966,6 +976,8 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 		};
 		replaceGroup('study', 'study_intro');
 		replaceGroup('reels_rules', 'reels_intro');
+
+		if (payload.board && !keepsBoard(userId, payload)) saveBoard(userId, payload.board.items, false, payload.id);
 
 		if (payload.pieces) {
 			const upsert = db().prepare(

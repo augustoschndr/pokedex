@@ -25,7 +25,7 @@ The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/
 | Weekly plan | `weekly` | Friday 16:00 America/Sao_Paulo |
 | Anything else | `ad_hoc` | Whenever |
 
-The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [] } }`. `kept` lists pieces that are going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
+The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [], "board": false } }`. `kept` lists pieces that are going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
 
 ## Test a push
 
@@ -53,6 +53,7 @@ Omitted sections are left as they are. Sending a section replaces that section.
 - `decisions` create or, while still `pending`, update title and detail. An answered decision is left untouched. Post a new `id` for a follow-up. Decisions are never deleted by ingest.
 
 - `pieces` upsert by `id`: finished posts, ready to copy. They show on the Roadmap under `part`, in date order. The oldest one with `post_on` today or earlier leads Today, at most one a day. Each post replaces the whole piece, so send every field. `archived: true` takes one off the Roadmap. A piece Augusto already posted is left untouched. `format` (optional) names the structure it copies from Learn, by id in `src/lib/learn/formats.ts`; it lands on edited and posted pieces too, and stays when left out.
+- `board` is the list the day is played with: `{ "items": [{ "id", "text", "at": "05:30" or null, "points": 1 to 3, "auto": null }] }`. The points must add up to 27, or the brief is refused. `auto` counts a line by itself: `task`, `post`, `learn` or `journal` (the last two can't be ticked by hand). The first list starts today. A later one starts tomorrow, and past days keep the list they were played with. `GET /api/v1/todos` returns the newest one as `board`. Once Augusto has written the list, a brief leaves it alone and answers `kept.board: true`, unless `replace_edit: true`.
 - `notes` are Claude's lines in the conversation. A note id is written once; posting it again changes nothing. `about` ties it to a `todo`, a `week` shot or a `piece`.
 
 Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.

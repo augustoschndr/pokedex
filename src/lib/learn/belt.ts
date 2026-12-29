@@ -1,7 +1,8 @@
 import { addDays, startOfWeek } from '../calendar.ts';
-import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from './course.ts';
+import { BOARD_POINTS, boardOn, scoreOf, TREE_POINTS, type Auto, type Board } from './board.ts';
+import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from './course.ts';
 
-/** XP that makes a day count. One tree. */
+/** XP that grew a tree before the board. Too easy: two tasks did it. */
 export const DAY_GOAL = 27;
 
 /**
@@ -97,18 +98,34 @@ export function beltAsk(b: BeltView): string {
 	return `${list} to ${b.next.name}${b.next.art !== b.now.art ? ` in ${ARTS[b.next.art].name}` : ''}`;
 }
 
-/** Days that reached the goal. */
-export function treesOf(rows: { day: string; xp: number }[]): number {
-	const byDay = new Map<string, number>();
-	for (const r of rows) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.xp);
-	return [...byDay.values()].filter((xp) => xp >= DAY_GOAL).length;
+export type DayResult = { /** Points on the board, or null before there was one. */ points: number | null; tree: boolean; /** How far the tree has grown, 0 to 1. */ part: number };
+
+/**
+ * A day's tree. With a board it takes 25 of its 27 points. The days before the first board, and the day it arrived,
+ * keep the old rule (27 XP), so a tree is never taken back.
+ */
+export function dayResult(boards: Board[], day: string, xp: number, ticks: ReadonlySet<string>, seen: ReadonlySet<Auto>): DayResult {
+	const board = boardOn(boards, day);
+	if (!board) return { points: null, tree: xp >= DAY_GOAL, part: Math.min(1, xp / DAY_GOAL) };
+	const points = scoreOf(board.items, ticks, seen);
+	const first = boards.every((b) => b.since >= day);
+	return { points, tree: points >= TREE_POINTS || (first && xp >= DAY_GOAL), part: points / BOARD_POINTS };
 }
 
-/** Weeks, Monday to Sunday, with the whole rhythm done: the posts, the Letter and the journal days. */
-export function dragonsOf(posts: string[], letters: string[], journalDays: string[]): number {
+export type WeekLog = { posts: string[]; letters: string[]; journal: string[]; quests: string[]; trees: string[] };
+
+/**
+ * Weeks, Monday to Sunday, with everything done: the trees, the posts, the Letter, the journal days and the quests.
+ * `from` is the Monday of the first board. Weeks before it never asked for trees or quests.
+ */
+export function dragonsOf(log: WeekLog, from: string | null): number {
 	const count = (days: string[], week: string) => days.filter((d) => startOfWeek(d) === week).length;
-	return [...new Set(letters.map(startOfWeek))].filter(
-		(week) => count(posts, week) >= WEEKLY_POSTS && count(letters, week) >= WEEKLY_LETTERS && count(journalDays, week) >= WEEKLY_JOURNAL
+	return [...new Set(log.letters.map(startOfWeek))].filter(
+		(week) =>
+			count(log.posts, week) >= WEEKLY_POSTS &&
+			count(log.letters, week) >= WEEKLY_LETTERS &&
+			count(log.journal, week) >= WEEKLY_JOURNAL &&
+			(!from || week < from || (count(log.trees, week) >= WEEKLY_TREES && count(log.quests, week) >= WEEKLY_QUESTS))
 	).length;
 }
 

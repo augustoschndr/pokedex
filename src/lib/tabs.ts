@@ -19,6 +19,7 @@ function owns(path: string, root: string): boolean {
 export function tabRoot(path: string): TabHref | null {
 	if (isTab(path)) return path;
 	if (path === '/week/plan') return '/more';
+	if (owns(path, '/today')) return '/today';
 	if (owns(path, '/week')) return '/week';
 	if (owns(path, '/you')) return '/you';
 	if ((LEARN_ROOTS as readonly string[]).includes(path)) return '/learn';

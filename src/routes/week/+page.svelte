@@ -1,13 +1,15 @@
 <script lang="ts">
 	import PostThumb from '$lib/components/PostThumb.svelte';
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
-	import { WEEK_GOAL, WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
+	import { WEEKLY_JOURNAL, WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from '$lib/learn/course';
 
 	let { data } = $props();
 	const rhythm = $derived([
+		{ name: 'Trees', one: 'Tree', many: 'Trees', have: Math.min(data.rhythm.trees, WEEKLY_TREES), want: WEEKLY_TREES, href: '/today' },
 		{ name: 'Posts', one: 'post', many: 'posts', have: Math.min(data.rhythm.posts, WEEKLY_POSTS), want: WEEKLY_POSTS, href: '/learn/bank' },
 		{ name: 'Letter', one: 'Letter', many: 'Letters', have: Math.min(data.rhythm.letters, WEEKLY_LETTERS), want: WEEKLY_LETTERS, href: '/learn/q-letter' },
-		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, WEEKLY_JOURNAL), want: WEEKLY_JOURNAL, href: '/learn/journal' }
+		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, WEEKLY_JOURNAL), want: WEEKLY_JOURNAL, href: '/learn/journal' },
+		{ name: 'Quests', one: 'quest', many: 'quests', have: Math.min(data.rhythm.quests, WEEKLY_QUESTS), want: WEEKLY_QUESTS, href: '/learn' }
 	]);
 	const missing = $derived(rhythm.filter((r) => r.have < r.want).map((r) => `${r.want - r.have} ${r.want - r.have === 1 ? r.one : r.many}`));
 	const ask = $derived(missing.length > 1 ? `${missing.slice(0, -1).join(', ')} and ${missing.at(-1)}` : missing[0]);
@@ -27,9 +29,9 @@
 	<section class="hero-card dragon" aria-label="Rhythm">
 		<div class="dragon-top">
 			<div>
-				<p class="hero-lead">{data.xp} of {WEEK_GOAL} XP</p>
+				<p class="hero-lead">The week’s challenge</p>
 				<h2>{missing.length ? 'This week’s dragon' : 'The dragon is yours'}</h2>
-				<p class="hero-body">{missing.length ? `${ask} to go.` : 'Posts, Letter and journal, all done.'}</p>
+				<p class="hero-body">{missing.length ? `${ask} to go.` : 'Everything the week asked for, done.'}</p>
 			</div>
 			<img class:is-asleep={missing.length} src="/cards/dragon-big.webp" alt="" width="128" height="128" />
 		</div>
@@ -104,7 +106,8 @@
 	/* Asleep until the week is whole: the same figure in stone. */
 	.is-asleep { filter: grayscale(1) brightness(0.8) contrast(0.92); }
 	@media (max-width: 359px) { .dragon-top img { width: 96px; height: 96px; } }
-	.beats { display: grid; grid-template-columns: 3fr 2.6fr 4.6fr; gap: 12px; margin-top: 20px; }
+	.beats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin-top: 20px; }
+	.beat:first-child { grid-column: 1 / -1; }
 	.beat { display: block; min-height: 44px; padding-top: 4px; color: inherit; text-decoration: none; touch-action: manipulation; transition: opacity 110ms var(--ease); }
 	.beat:active, .item:active { opacity: 0.55; }
 	.pips { display: flex; gap: 4px; }

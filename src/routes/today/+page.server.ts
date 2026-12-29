@@ -1,9 +1,19 @@
-import { redirect } from '@sveltejs/kit';
-import type { PageServerLoad } from './$types';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { tickBoard } from '$lib/server/board';
+import type { Actions, PageServerLoad } from './$types';
 
 // The layout already loaded every tab; reuse it rather than query twice.
 export const load: PageServerLoad = async ({ parent }) => {
 	const { tabs } = await parent();
 	if (!tabs) throw redirect(303, '/login');
 	return tabs.today;
+};
+
+export const actions: Actions = {
+	tick: async ({ locals, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		const form = await request.formData();
+		if (!tickBoard(locals.user.id, String(form.get('day')), String(form.get('id')), form.get('done') === '1')) return fail(400);
+		return { ticked: true };
+	}
 };

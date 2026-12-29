@@ -1,7 +1,9 @@
 import { addDays, isoDateInZone, startOfWeek } from '$lib/calendar';
 import { assemble, CRUMB_XP, DECISION_XP, findLesson, JOURNAL_XP, kindOf, LESSONS, LETTER_ID, POST_XP, slotsOf, streak, taskXp } from '$lib/learn/course';
 import { LIMITS, resultXp, type Brought } from '$lib/learn/results';
-import { badgesFor, beltFor, dragonsOf, longestStreak, treesOf, type BeltView } from '$lib/learn/belt';
+import { badgesFor, beltFor, dayResult, dragonsOf, longestStreak, type BeltView, type DayResult } from '$lib/learn/belt';
+import { AUTOS, boardOn, canTick, isDone, periodOf, type Auto, type Period } from '$lib/learn/board';
+import { boardsOf, ticksOf } from './board';
 import { db } from './db';
 import { timeZone } from './env';
 import { checkpointXp } from './checkpoints';
@@ -18,12 +20,12 @@ export type LearnProgress = {
 	xp: number;
 	streak: number;
 	todayXp: number;
-	/** XP since Monday. */
-	weekXp: number;
-	/** XP earned on each of the last 14 days, oldest first, today last. */
-	days: { day: string; xp: number }[];
+	/** XP and tree of each of the last 14 days, oldest first, today last. */
+	days: ({ day: string; xp: number } & DayResult)[];
+	/** Today's list, or null until there is one. */
+	board: BoardView | null;
 	today: string;
-	week: { posts: number; letters: number; journal: number };
+	week: { posts: number; letters: number; journal: number; quests: number; trees: number };
 	/** Journal lines that record a decision, so the trail can tick them off. */
 	decided: string[];
 	next: string | null;
@@ -33,6 +35,15 @@ export type LearnProgress = {
 	trees: number;
 	dragons: number;
 	badges: ReturnType<typeof badgesFor>;
+};
+
+export type BoardView = {
+	day: string;
+	points: number;
+	tree: boolean;
+	/** The part of the day it is now. */
+	now: Period;
+	items: { id: string; text: string; at: string | null; period: Period; points: number; done: boolean; /** Seen by the app, so it can't be unticked. */ seen: boolean; /** Where to do it, when a tick is not enough. */ href: string | null }[];
 };
 
 const MAX_TEXT = 4000;
@@ -114,6 +125,18 @@ export function learnProgress(userId: string): LearnProgress {
 	const xp = rows.reduce((sum, r) => sum + r.xp, 0);
 	const letters = posts.filter((r) => r.lesson_id === LETTER_ID).map((r) => r.day);
 	const social = posts.filter((r) => r.lesson_id !== LETTER_ID).map((r) => r.day);
+	const quests = done.filter((r) => r.lesson_id !== LETTER_ID).map((r) => r.day);
+	const boards = boardsOf(userId);
+	const ticks = ticksOf(userId);
+	const settled = [...tasks.map((t) => dayOf(t.status_epoch)), ...answers.map((a) => dayOf(a.answered_epoch))];
+	const seenBy: Record<Auto, Set<string>> = { task: new Set(settled), post: new Set(social), learn: new Set(quests), journal: new Set(journalDays) };
+	const seenOn = (day: string) => new Set((Object.keys(seenBy) as Auto[]).filter((auto) => seenBy[auto].has(day)));
+	const xpOn = new Map<string, number>();
+	for (const r of rows) xpOn.set(r.day, (xpOn.get(r.day) ?? 0) + r.xp);
+	const resultOn = (day: string) => dayResult(boards, day, xpOn.get(day) ?? 0, ticks.get(day) ?? new Set(), seenOn(day));
+	const treeDays = [...new Set([...xpOn.keys(), ...ticks.keys()])].filter((day) => resultOn(day).tree);
+	const list = boardOn(boards, now);
+	const nowResult = resultOn(now);
 	const counts = followerDays(userId);
 	const lastCount = Object.keys(counts).sort().at(-1);
 	return {
@@ -122,8 +145,24 @@ export function learnProgress(userId: string): LearnProgress {
 		xp,
 		belt: beltFor(xp, posts.length, bestCount(counts), Number(getMeta(userId, 'belt_seen') || 0)),
 		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,
-		trees: treesOf(rows),
-		dragons: dragonsOf(social, letters, journalDays),
+		trees: treeDays.length,
+		dragons: dragonsOf({ posts: social, letters, journal: journalDays, quests, trees: treeDays }, boards.length ? startOfWeek(boards[0].since) : null),
+		board: list && {
+			day: now,
+			points: nowResult.points ?? 0,
+			tree: nowResult.tree,
+			now: periodOf(new Date(nowMs()).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: timeZone() })),
+			items: list.items.map((item) => ({
+				id: item.id,
+				text: item.text,
+				at: item.at,
+				period: periodOf(item.at),
+				points: item.points,
+				done: isDone(item, ticks.get(now) ?? new Set(), seenOn(now)),
+				seen: item.auto !== null && seenBy[item.auto].has(now),
+				href: item.auto && !canTick(item) ? AUTOS[item.auto].href : null
+			}))
+		},
 		badges: badgesFor({
 			posts: posts.length,
 			letters: letters.length,
@@ -139,14 +178,15 @@ export function learnProgress(userId: string): LearnProgress {
 			rows.map((r) => r.day),
 			now
 		),
-		weekXp: rows.filter((r) => r.day >= monday).reduce((sum, r) => sum + r.xp, 0),
-		todayXp: rows.filter((r) => r.day === now).reduce((sum, r) => sum + r.xp, 0),
-		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: rows.filter((r) => r.day === d).reduce((sum, r) => sum + r.xp, 0) })),
+		todayXp: xpOn.get(now) ?? 0,
+		days: Array.from({ length: 14 }, (_, i) => addDays(now, i - 13)).map((d) => ({ day: d, xp: xpOn.get(d) ?? 0, ...resultOn(d) })),
 		today: now,
 		week: {
 			posts: posts.filter((r) => r.day >= monday && r.lesson_id !== LETTER_ID).length,
 			letters: posts.filter((r) => r.day >= monday && r.lesson_id === LETTER_ID).length,
-			journal: journalDays.filter((day) => day >= monday).length
+			journal: journalDays.filter((day) => day >= monday).length,
+			quests: quests.filter((day) => day >= monday).length,
+			trees: treeDays.filter((day) => day >= monday).length
 		},
 		// A decision counts once something follows "I choose".
 		decided: journal.filter((j) => /^Decision: .+\. I choose \S/.test(j.text)).map((j) => j.text),

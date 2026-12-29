@@ -40,11 +40,12 @@ export function tabsData(userId: string) {
 	const { belt, trees, dragons } = progress;
 	const due = duePiece(userId);
 	const week = weekPage(userId);
-	// Monday to Sunday: the XP that grew a tree, the posts of the Roadmap and the tasks of the brief.
+	// Monday to Sunday: how far each day's tree has grown, the posts of the Roadmap and the tasks of the brief.
 	const monday = startOfWeek(progress.today);
 	const weekDays = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((day) => ({
 		day,
-		xp: progress.days.find((d) => d.day === day)?.xp ?? 0,
+		tree: progress.days.find((d) => d.day === day)?.tree ?? false,
+		part: progress.days.find((d) => d.day === day)?.part ?? 0,
 		posts: pieces
 			.filter((p) => pieceDay(p, due?.id, progress.today) === day)
 			.map((p) => ({ id: p.id, title: p.title, channel: p.channel, posted: p.posted_day !== null, due: p.id === due?.id, thumb: stillOf(p, 'thumb') })),
@@ -67,12 +68,12 @@ export function tabsData(userId: string) {
 			ready: progress.ready,
 			xp: progress.xp,
 			todayXp: progress.todayXp,
-			weekXp: progress.weekXp,
 			date: progress.today,
 			checkpoint: nextCheckpoint(userId),
 			weekDays,
 			due: due && { id: due.id, title: due.title, channel: due.channel, thumb: stillOf(due, 'thumb') },
 			days: progress.days,
+			board: progress.board,
 			belt,
 			trees,
 			dragons,
@@ -82,7 +83,7 @@ export function tabsData(userId: string) {
 			open
 		},
 		learn: { progress },
-		week: { ...week, days: weekDays, rhythm: progress.week, xp: progress.weekXp, phase },
+		week: { ...week, days: weekDays, rhythm: progress.week, phase },
 		you: { ...todos, decisions: pending, missions, date: progress.today, away: awayTasks(userId) },
 		more: {
 			...morePage(userId),

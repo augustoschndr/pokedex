@@ -1298,6 +1298,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 	const drafts = db().prepare('SELECT * FROM lesson_draft WHERE user_id = ? ORDER BY lesson_id, slot').all(userId);
 	const posted = db().prepare('SELECT * FROM post_log WHERE user_id = ? ORDER BY posted_at').all(userId);
 	const journal = db().prepare('SELECT * FROM journal WHERE user_id = ? ORDER BY created_at').all(userId);
+	const boardTicks = db().prepare('SELECT day, item_id FROM board_tick WHERE user_id = ? ORDER BY day').all(userId);
 	const pieces = db().prepare('SELECT * FROM piece WHERE user_id = ? ORDER BY post_on, sort_order').all(userId);
 	const notes = db().prepare('SELECT * FROM note WHERE user_id = ? ORDER BY id').all(userId);
 	const coachSent = db().prepare('SELECT day, slot FROM coach_sent WHERE user_id = ? ORDER BY day').all(userId);
@@ -1327,6 +1328,7 @@ export function exportAll(userId: string): Record<string, unknown> {
 		lesson_drafts: drafts,
 		posts: posted,
 		journal,
+		board_ticks: boardTicks,
 		pieces,
 		notes,
 		coach_sent: coachSent,
@@ -1343,6 +1345,7 @@ export function deleteUserData(userId: string, keepPasskey: boolean): void {
 			'lesson_draft',
 			'post_log',
 			'journal',
+			'board_tick',
 			'coach_sent',
 			'social_account',
 			'post_link',

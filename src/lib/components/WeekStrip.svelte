@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { DAY_GOAL } from '$lib/learn/belt';
-
-	let { days, today }: { days: { day: string; xp: number }[]; today: string } = $props();
+	let { days, today }: { days: { day: string; tree: boolean; part: number }[]; today: string } = $props();
 	const letter = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' });
-	const grown = $derived(days.filter((d) => d.xp >= DAY_GOAL).length);
+	const grown = $derived(days.filter((d) => d.tree).length);
 </script>
 
 <!-- One tree per day that reached the goal. A day under way fills from the bottom, a day to come is a dashed ring. -->
@@ -12,8 +10,8 @@
 		<span class="d" class:is-today={d.day === today} class:is-ahead={d.day > today}>
 			<span class="wd">{letter(d.day)}</span>
 			<span class="spot">
-				{#if d.xp >= DAY_GOAL}<img src="/cards/tree.webp" alt="" width="40" height="40" />
-				{:else}<span class="seed">{#if d.xp > 0}<i style:height="{(d.xp / DAY_GOAL) * 100}%"></i>{/if}</span>{/if}
+				{#if d.tree}<img src="/cards/tree.webp" alt="" width="40" height="40" />
+				{:else}<span class="seed">{#if d.part > 0}<i style:height="{d.part * 100}%"></i>{/if}</span>{/if}
 			</span>
 			<span class="n">{Number(d.day.slice(8))}</span>
 		</span>
