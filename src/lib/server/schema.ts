@@ -250,6 +250,7 @@ export const ingestSchema = z.object({
 				part: z.string().min(1).max(80).optional(),
 				post_on: daySchema.optional(),
 				note: text.optional(),
+				format: id.optional(),
 				posts: z
 					.array(z.object({ label: z.string().trim().min(1).max(40).optional(), text: z.string().min(1).max(4000), media: z.array(z.string().regex(MEDIA_NAME)).max(4).default([]) }))
 					.min(1)

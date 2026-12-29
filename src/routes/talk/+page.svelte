@@ -18,7 +18,7 @@
 		Library
 	</a>
 	<h1 style="margin-top: 16px">Claude <span class="soft">what you say here changes the plan</span></h1>
-	<p class="meta" style="margin-top: 12px; max-width: 56ch">Not a live chat. Claude reads your notes on its next update, usually a weekday morning, and answers here.</p>
+	<p class="meta" style="margin-top: 12px; max-width: 56ch">{data.live ? 'Write here, or on any task or post. Claude is called right away and answers in the same place.' : 'Not a live chat. Claude reads your notes on its next update, usually a weekday morning, and answers here.'}</p>
 	<div class="dash">
 	<div class="talk"><Notes notes={data.notes} placeholder="What changed? What is stuck? What should we do next?" /></div>
 

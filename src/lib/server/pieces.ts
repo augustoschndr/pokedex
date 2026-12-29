@@ -18,6 +18,8 @@ export type PieceView = {
 	part: string | null;
 	post_on: string | null;
 	note: string | null;
+	/** Which structure in Learn it copies, by format id. */
+	format: string | null;
 	posts: PiecePost[];
 	posted_day: string | null;
 	edited: boolean;
@@ -26,7 +28,7 @@ export type PieceView = {
 type Row = Omit<PieceView, 'posts' | 'edited'> & { posts_json: string; edited_epoch: number | null };
 
 const view = ({ posts_json, edited_epoch, ...row }: Row): PieceView => ({ ...row, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
-const COLUMNS = 'id, title, brand, channel, part, post_on, note, posts_json, posted_day, edited_epoch';
+const COLUMNS = 'id, title, brand, channel, part, post_on, note, format, posts_json, posted_day, edited_epoch';
 
 /** Everything Claude wrote for you to post, in the order it goes out. */
 export function listPieces(userId: string): PieceView[] {

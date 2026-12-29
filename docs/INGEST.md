@@ -4,7 +4,7 @@ Hand this to BALTHA. The app is single-user. In the UI Augusto ticks, edits, add
 
 Base URL in production: `https://pokedex.folderr.co`
 
-Send `Authorization: Bearer <INGEST_TOKEN>` and `Content-Type: application/json`. The token is compared in constant time and is never logged. A bad token is `401`. A body that fails validation is `400` with `issues[]` of `{ path, message }`. More than 10 ingest calls in 10 minutes from one IP is `429`.
+Send `Authorization: Bearer <INGEST_TOKEN>` and `Content-Type: application/json`. The token is compared in constant time and is never logged. A bad token is `401`. A body that fails validation is `400` with `issues[]` of `{ path, message }`. More than 60 ingest calls in 10 minutes from one IP is `429`.
 
 Canonical paths are versioned so a later MCP server can wrap them without a second data model:
 
@@ -52,7 +52,7 @@ Omitted sections are left as they are. Sending a section replaces that section.
 - `study` replaces only the study blocks. `reels_rules` replaces only the Reels rules blocks. They do not clear each other. An empty `blocks` array clears that group.
 - `decisions` create or, while still `pending`, update title and detail. An answered decision is left untouched. Post a new `id` for a follow-up. Decisions are never deleted by ingest.
 
-- `pieces` upsert by `id`: finished posts, ready to copy. They show on the Roadmap under `part`, in date order. The oldest one with `post_on` today or earlier leads Today, at most one a day. Each post replaces the whole piece, so send every field. `archived: true` takes one off the Roadmap. A piece Augusto already posted is left untouched.
+- `pieces` upsert by `id`: finished posts, ready to copy. They show on the Roadmap under `part`, in date order. The oldest one with `post_on` today or earlier leads Today, at most one a day. Each post replaces the whole piece, so send every field. `archived: true` takes one off the Roadmap. A piece Augusto already posted is left untouched. `format` (optional) names the structure it copies from Learn, by id in `src/lib/learn/formats.ts`; it lands on edited and posted pieces too, and stays when left out.
 - `notes` are Claude's lines in the conversation. A note id is written once; posting it again changes nothing. `about` ties it to a `todo`, a `week` shot or a `piece`.
 
 Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
@@ -160,6 +160,8 @@ When Augusto edits a task in the app, later posts of the same id leave its text,
 ```json
 { "notes": [{ "id": 12, "from": "you", "about": { "kind": "todo", "id": "cf-cal", "title": "Do the thing" }, "text": "I do this by hand now.", "at": "2026-12-27T17:30:00-03:00", "read": false }] }
 ```
+
+When `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` are set, a note, a comment on a step, a decision answer or the Sunday review calls that URL about 15 seconds after the last one. The call says only that something is new, never what was written: read `notes`, `todos` and `decisions/answers` for that. The values come from the API trigger of Claude's scheduled task (claude.ai/code/routines). An ingest that carries one note and no tasks or posts opens that note's task or post when the push is tapped.
 
 Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
 

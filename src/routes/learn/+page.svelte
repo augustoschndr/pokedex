@@ -73,6 +73,11 @@
 				<div class="row-main"><p class="row-title">Bank</p><p class="row-sub">Written and waiting to go out</p></div>
 				<span class="row-end" class:is-hot={progress.ready > 0}>{progress.ready} ready</span>
 			</a>
+			<a class="row" href="/learn/formats">
+				<span class="row-n" aria-hidden="true">03</span>
+				<div class="row-main"><p class="row-title">Formats</p><p class="row-sub">Structures to copy on X, Instagram and YouTube</p></div>
+				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+			</a>
 		</div>
 	</section>
 

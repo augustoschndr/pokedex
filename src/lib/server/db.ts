@@ -329,6 +329,7 @@ CREATE TABLE IF NOT EXISTS piece (
   part TEXT,
   post_on TEXT,
   note TEXT,
+  format TEXT,
   posts_json TEXT NOT NULL,
   posted_day TEXT,
   edited_epoch INTEGER,
@@ -457,6 +458,7 @@ export function db(): Database.Database {
 		// When you last changed the task in the app. Set, it keeps later briefs from writing over your words.
 		ensureColumn(database, 'todo', 'edited_epoch', 'edited_epoch INTEGER');
 		ensureColumn(database, 'plan_milestone', 'due', 'due TEXT');
+		ensureColumn(database, 'piece', 'format', 'format TEXT');
 		ensureColumn(database, 'checkpoint', 'paid_on', 'paid_on TEXT');
 		ensureColumn(database, 'todo', 'scheduled_on', 'scheduled_on TEXT');
 		// What a post brought, logged later. result_day is the day it was first logged: its XP belongs there.
@@ -976,7 +978,9 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
          WHERE piece.posted_day IS NULL AND (piece.edited_epoch IS NULL OR ?)
            AND NOT EXISTS (SELECT 1 FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND ${HALF_OUT})`
 			);
-			payload.pieces.forEach((item, index) =>
+			// The format names a structure, not your words, so it lands on edited and posted pieces too. Left out, it stays.
+			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
+			payload.pieces.forEach((item, index) => {
 				upsert.run(
 					userId,
 					item.id,
@@ -991,8 +995,9 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 					item.archived ? 1 : 0,
 					now,
 					item.replace_edit ? 1 : 0
-				)
-			);
+				);
+				if (item.format) shape.run(item.format, userId, item.id);
+			});
 		}
 
 		for (const item of payload.notes ?? []) addNote(userId, 'claude', item.text, item.about ?? null, item.id);

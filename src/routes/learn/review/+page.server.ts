@@ -4,6 +4,7 @@ import { linkForm, logResultForm, reviewPosts } from '$lib/server/learn';
 import { addDays } from '$lib/calendar';
 import { addNote } from '$lib/server/notes';
 import { accounts } from '$lib/server/social';
+import { wakeClaude } from '$lib/server/wake';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
@@ -29,6 +30,7 @@ export const actions: Actions = {
 		if (typeof text !== 'string' || !text.trim()) return fail(400, { message: 'Write what you want to post' });
 		// Claude reads it with the week's numbers (GET /api/v1/posts) and writes next week's Roadmap.
 		addNote(locals.user.id, 'you', `Sunday review, next week:\n${text.trim().slice(0, 3900)}`, null);
+		wakeClaude();
 		return { planned: true };
 	}
 };

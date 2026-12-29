@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { saveStepComment } from '$lib/server/content';
 import { json } from '$lib/server/http';
+import { wakeClaude } from '$lib/server/wake';
 import type { RequestHandler } from './$types';
 
 const bodySchema = z.object({
@@ -28,5 +29,6 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		parsed.data.text
 	);
 	if (!saved) return json({ ok: false, error: 'not_found' }, 404);
+	if (parsed.data.text.trim()) wakeClaude();
 	return json({ ok: true, step: saved.step });
 };

@@ -10,10 +10,12 @@
 	import { scriptReader } from '$lib/script-reader';
 	import Won from '$lib/components/Won.svelte';
 	import { keepForm } from '$lib/keep-form';
+	import { CHANNELS } from '$lib/learn/formats';
 	import { POST_XP } from '$lib/learn/course';
 
 	let { data } = $props();
 	const piece = $derived(data.piece);
+	const format = $derived(CHANNELS.flatMap((c) => c.formats).find((f) => f.id === piece.format));
 	const many = $derived(piece.posts.length > 1);
 	/** Parts with a name, such as Script and Caption, belong to one post; without names they are a thread. */
 	const heading = (i: number) => piece.posts[i].label ?? (many ? `${i + 1} of ${piece.posts.length}` : '');
@@ -94,6 +96,7 @@
 		{#if piece.channel}<span class="chip">{piece.channel}</span>{/if}
 		{#if thread}<span class="chip">Thread of {piece.posts.length}</span>{/if}
 	</div>
+	{#if format}<a class="built" href="/learn/formats#{format.id}">Built as {format.name.toLowerCase()}<span aria-hidden="true">→</span></a>{/if}
 	{#if piece.note && !piece.posted_day}
 		<div class="card check-first"><p class="guide-title">Check before you post</p><p class="meta">{piece.note}</p></div>
 	{/if}
@@ -188,6 +191,7 @@
 {#if won}<Won tag="+{POST_XP} XP" sub={piece.title} onclose={() => (won = false)}>Posted for <em class="serif">real</em></Won>{/if}
 
 <style>
+	.built { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--muted); font-size: 14px; }
 	.piece { max-width: 640px !important; }
 	/* The post on the left, what you do with it on the right, in reach without scrolling to the end. */
 	@media (min-width: 1000px) {
