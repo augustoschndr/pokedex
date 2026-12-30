@@ -9,7 +9,8 @@
 	// 3D takes over when it is ready, and if it can't, the still one stays.
 	// He moves with Reduce Motion on too: Baltha asked for that.
 	// shortcut: one world and the beginner's look for every belt; each later look is made only once its card is won.
-	let { belt, name }: { belt: BeltView; name: string } = $props();
+	// The still picture wears white until then too, whatever the belt.
+	let { belt, name, full = $bindable(false) }: { belt: BeltView; name: string; /** On a phone the world takes the whole screen, and gives it back once the window has closed. */ full?: boolean } = $props();
 
 	const WORLD = '/avatar/turkey';
 	const art = $derived(ARTS[belt.now.art]);
@@ -33,8 +34,6 @@
 	let move = $state<string | null>(null);
 	/** Standing inside the world, with the words out of the way. */
 	let inside = $state(false);
-	/** On a phone the world takes the whole screen, and gives it back once the window has closed. */
-	let full = $state(false);
 	let rest = $state(0);
 	let leave = $state<HTMLButtonElement>(), enter = $state<HTMLButtonElement>();
 	const on = $derived(him && !lost);
@@ -46,7 +45,7 @@
 			return { top: spot.offsetTop, foot: canvas.clientHeight - floor };
 		};
 		// iOS can take the drawing away from an app in the background. The still one fills in until it is back.
-		canvas.addEventListener('webglcontextlost', () => (lost = true));
+		canvas.addEventListener('webglcontextlost', () => { lost = true; if (inside) go(false); });
 		canvas.addEventListener('webglcontextrestored', () => (lost = false));
 		const wait = setTimeout(async () => {
 			try {
@@ -90,17 +89,25 @@
 	let closing: ReturnType<typeof setTimeout>;
 	async function go(to: boolean) {
 		clearTimeout(closing);
-		if (to && !full) {
+		if (to && !full && matchMedia('(max-width: 743px)').matches) {
 			rest = scene.offsetHeight;
-			if (matchMedia('(max-width: 743px)').matches) scene.parentElement?.scrollIntoView({ block: 'start' });
+			scene.parentElement?.scrollIntoView({ block: 'start' });
 			full = true;
 		}
 		inside = to;
 		him?.open(to);
-		if (!to) closing = setTimeout(() => (full = false), 700);
+		// The words fade in first: a hidden button can't take the focus.
+		if (!to) closing = setTimeout(() => { full = false; enter?.focus({ preventScroll: true }); }, 700);
 		await tick();
-		(to ? leave : enter)?.focus({ preventScroll: true });
+		if (to) leave?.focus({ preventScroll: true });
 	}
+
+	// The menu under the full screen can't be reached while it is covered.
+	$effect(() => {
+		const menu = document.querySelector('.tabbar');
+		menu?.toggleAttribute('inert', full);
+		return () => menu?.removeAttribute('inert');
+	});
 
 	// ---------------------------------------------- share what you see, 1080 by 1920
 	let file = $state.raw<File | null>(null);
@@ -196,8 +203,8 @@
 
 		{#if on}
 			{#if own}<button class="share" onclick={openShare} aria-label="Share a picture of him"><ShareIcon size={28} /></button>{/if}
-			{#if inside}<button class="leave" bind:this={leave} onclick={() => go(false)}>Step out</button>{/if}
 		{/if}
+		{#if inside}<button class="leave" bind:this={leave} onclick={() => go(false)}>Step out</button>{/if}
 	</div>
 </div>
 

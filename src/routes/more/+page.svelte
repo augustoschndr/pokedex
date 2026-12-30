@@ -2,6 +2,7 @@
 	import Avatar from '$lib/components/Avatar.svelte';
 
 	let { data } = $props();
+	let full = $state(false);
 
 	const groups = $derived([
 		{
@@ -27,8 +28,8 @@
 
 <main>
 	<div class="dash">
-		<Avatar belt={data.belt} name={data.user?.displayName ?? 'You'} />
-		<div>
+		<Avatar belt={data.belt} name={data.user?.displayName ?? 'You'} bind:full />
+		<div inert={full}>
 			<div class="lstats" role="group" aria-label="So far">
 				<div class="lstat"><b>{data.streak}</b><span>day streak</span></div>
 				<div class="lstat"><b>{data.xp}</b><span>XP</span></div>
