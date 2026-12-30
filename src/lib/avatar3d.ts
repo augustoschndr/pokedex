@@ -219,8 +219,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	let time = 0, still = 0, blinkAt = 2.2, blink = 0, order = 0, landed = 0, wasUp = false, shot: { w: number; h: number; top: number; foot: number } | null = null;
 	let move: { name: string; t: number } | null = null, drag: { x: number; y: number; x0: number; t: number; far: number } | null = null, pose = zero();
 	const look = { x: 0, y: 0, tx: 0, ty: 0 }, turn = { a: 0, v: 0, held: 0 }, win = { open: 0, to: 0, v: 0 }, view = [0, 0, W, H], puffs: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
-	const ring = { now: [1, 1, 1], to: [1, 1, 1] }, waist = { now: [1, 1, 1], to: [1, 1, 1] };
-	const ease = (o: typeof ring, dt: number, u: THREE.Vector3) => { for (let i = 0; i < 3; i++) o.now[i] = mix(o.now[i], o.to[i], 1 - Math.exp(-dt * 9)); u.set(o.now[0], o.now[1], o.now[2]); };
+	const ring = { now: [1, 1, 1], to: [1, 1, 1] };
 	function end() { if (move) onmove(null); move = null; }
 	function play(name = MOVE_NAMES[order % MOVE_NAMES.length]) {
 		if (!MOVES[name]) return;
@@ -293,7 +292,8 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		blink = Math.max(0, blink - dt);
 		win.v += ((win.to - win.open) * 60 - win.v * 14.5) * dt; // a spring, so it can be turned back half way
 		win.open += win.v * dt;
-		ease(ring, dt, world.belt.value); ease(waist, dt, look3.belt.value);
+		for (let i = 0; i < 3; i++) ring.now[i] = mix(ring.now[i], ring.to[i], 1 - Math.exp(-dt * 9));
+		world.belt.value.fromArray(ring.now); look3.belt.value.fromArray(ring.now);
 
 		// the camera is never quite still, so the distances always read
 		const op = clamp(win.open), shut = 1 - op, fast = clamp(turn.v / 9, -1, 1);
@@ -385,8 +385,8 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 
 	const api = {
 		play,
-		/** The belt around the window, and the one he wears. A belt he hasn't won only shows around the window. */
-		wear(ringHex: string, waistHex: string, now = false) { ring.to = rgb(ringHex); waist.to = rgb(waistHex); if (now) { ring.now = [...ring.to]; waist.now = [...waist.to]; } },
+		/** The belt he wears, which is also the one around the window. */
+		wear(hex: string, now = false) { ring.to = rgb(hex); if (now) ring.now = [...ring.to]; },
 		open(to: boolean) { win.to = to ? 1 : 0; },
 		start() { fit(); resize.observe(canvas); sight.observe(canvas); },
 		/** The moment you see, 1080 by 1920, without the words. */

@@ -53,7 +53,7 @@
 				if (gone) return;
 				const made = await mountAvatar(canvas, WORLD, room, (name) => (move = name));
 				if (gone) return made.stop();
-				made.wear(BELTS[at].color, BELTS[Math.min(at, belt.now.step)].color, true);
+				made.wear(BELTS[Math.min(at, belt.now.step)].color, true);
 				made.start();
 				him = made;
 			} catch {
@@ -74,8 +74,8 @@
 	const step = () => (row.children[1] as HTMLElement).offsetLeft - (row.children[0] as HTMLElement).offsetLeft;
 	function wear(i: number) {
 		picked = i;
-		// Only a belt he has won goes around his waist. The next ones show around the window and nowhere else.
-		him?.wear(BELTS[i].color, BELTS[Math.min(i, belt.now.step)].color);
+		// Only the Avatars you have are shown. A belt not won yet is a closed window.
+		if (i <= belt.now.step) him?.wear(BELTS[i].color);
 	}
 	function onscroll() {
 		const i = Math.min(BELTS.length - 1, Math.max(0, Math.round(row.scrollLeft / step())));
@@ -168,17 +168,20 @@
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && inside && !sheet.open) go(false); }} />
 
 <div class="avatar">
-	<div class="scene" class:is-inside={inside} class:is-full={full} style:--rest="{rest}px" bind:this={scene}>
+	<div class="scene" class:is-shut={!own} class:is-inside={inside} class:is-full={full} style:--rest="{rest}px" bind:this={scene}>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_interactive_element_to_noninteractive_role -->
-		<canvas bind:this={canvas} class:is-on={on} tabindex={on ? 0 : -1} role="img" aria-label="Your Avatar in {art.from}. Press Enter for a move, or the arrow keys to turn him."></canvas>
+		<canvas bind:this={canvas} class:is-on={on} tabindex={on && own ? 0 : -1} aria-hidden={!own} role="img" aria-label="Your Avatar in {art.from}. Press Enter for a move, or the arrow keys to turn him."></canvas>
 		<div class="top"><Back href="/today" label="Today" /></div>
-		<div class="spot" bind:this={spot}><img class:is-over={on} src="{WORLD}-still.webp" alt="" width="800" height="905" /></div>
-		<p class="move" class:is-on={move} aria-hidden="true">{move ?? ''}</p>
+		<div class="spot" bind:this={spot}><img class:is-over={on} src="{WORLD}-still.webp" alt="" width="800" height="905" />
+			<!-- The same place and size as the belt in the picture. -->
+			<svg class="shut" viewBox="0 0 800 905" fill="none" aria-hidden="true"><circle cx="392" cy="390" r="330" /><circle class="stitch" cx="392" cy="390" r="330" /><path d="M356 374v-30a36 36 0 0 1 72 0v30M338 374h108v84H338z" /></svg>
+		</div>
+		<p class="move" class:is-on={move && own} aria-hidden="true">{move ?? ''}</p>
 
 		<div class="panel" inert={inside}>
 			<div class="words" aria-live="polite">
 				<p class="level">{BELTS[at].name} belt</p>
-				<h1><span class="who">{name}</span> <span class="soft">{own ? STAGES[belt.now.art][at][0].toLowerCase() : 'still a surprise'}</span></h1>
+				<h1><span class="who">{name}</span> <span class="soft">{own ? STAGES[belt.now.art][at][0].toLowerCase() : 'still locked'}</span></h1>
 				<p class="world">World {belt.now.art + 1} of {ARTS.length}, {art.from}, {art.name.toLowerCase()}</p>
 			</div>
 			<ol class="belts" aria-label="Swipe through the belts" bind:this={row} {onscroll} {@attach () => { row.scrollLeft = belt.now.step * step(); }}>
@@ -197,7 +200,7 @@
 			</ol>
 			<div class="drawer">
 				<p>{line}</p>
-				{#if on}<button bind:this={enter} onclick={() => go(true)}>Step inside</button>{/if}
+				{#if on && own}<button bind:this={enter} onclick={() => go(true)}>Step inside</button>{/if}
 			</div>
 		</div>
 
@@ -226,10 +229,16 @@
 	.is-inside::after { opacity: 1; }
 	.top { position: relative; z-index: 2; align-self: flex-start; padding: calc(16px + var(--sat)) var(--pad) 0; }
 	.is-inside .top { visibility: hidden; }
-	.spot { flex: 1 0 260px; height: 0; pointer-events: none; }
+	.spot { position: relative; flex: 1 0 260px; height: 0; pointer-events: none; }
 	/* The still picture sits where the 3D draws him, to the pixel. */
 	.spot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 	.spot img.is-over { visibility: hidden; }
+	.shut { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; stroke: var(--muted); stroke-width: 12; stroke-linejoin: round; stroke-linecap: round; }
+	.shut circle { fill: var(--fill); stroke: color-mix(in srgb, var(--ink) 16%, var(--bg)); stroke-width: 36; }
+	.shut .stitch { fill: none; stroke: var(--bg); stroke-width: 2; stroke-dasharray: 10 8; stroke-linecap: butt; }
+	canvas, .spot img, .shut { transition: opacity 200ms var(--ease); }
+	.is-shut :is(canvas, .spot img) { opacity: 0; pointer-events: none; }
+	.is-shut .shut { opacity: 1; }
 	.move { position: absolute; z-index: 1; left: 50%; top: calc(20px + var(--sat)); padding: 6px 14px; border-radius: 99px; background: rgba(23, 21, 19, 0.9); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translate(-50%, -6px); transition: opacity 200ms var(--ease), transform 200ms var(--ease); pointer-events: none; }
 	.is-inside .move { top: calc(64px + var(--sat)); }
 	.move:empty { background: none; }
