@@ -154,6 +154,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	/** Changes his picture. A clip fades in, a turned view replaces the last one. */
 	function show(next: Look, fade = true) {
 		if (next === shown) return;
+		if (next === idle.look) still = 0; // his breath starts now, and the 3 seconds with it
 		if (fade && paint.fade.value > 0.5) { paint.mapA.value = shown.map; paint.atA.value.fromArray(shown.at); paint.boxA.value.fromArray(shown.box); paint.matteA.value = shown.matte; }
 		shown = next;
 		paint.mapB.value = next.map; paint.atB.value.fromArray(next.at); paint.boxB.value.fromArray(next.box); paint.matteB.value = next.matte;
@@ -206,7 +207,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	const run = (c: Clip) => {
 		fetchClip(c);
 		// also before the file is there: this is what a tap allows
-		c.video.play().then(() => { if (c !== idle) held = false; }, (error) => {
+		c.video.play().then(() => { held = false; }, (error) => {
 			if (error.name === 'AbortError') return;
 			if (error.name === 'NotAllowedError') held = true;
 			else { URL.revokeObjectURL(c.video.src); c.video.removeAttribute('src'); c.drawn = false; }
@@ -231,7 +232,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 
 	// ------------------------------------------------ state
 	let time = 0, still = 0, order = 0, landed = 0, wasUp = false, shot: { w: number; h: number; top: number; foot: number } | null = null;
-	let move: { name: string; clip: Clip; t: number; told: boolean } | null = null, drag: { x: number; y: number; x0: number; t: number; far: number } | null = null;
+	let move: { name: string; clip: Clip; t: number; told: boolean } | null = null, drag: { x: number; y: number; x0: number; t: number; far: number; turns?: boolean } | null = null;
 	const look = { x: 0, y: 0, tx: 0, ty: 0 }, turn = { a: 0, v: 0, held: 0 }, win = { open: 0, to: 0, v: 0 }, view = [0, 0, W, H], puffs: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
 	const ring = { now: [1, 1, 1], to: [1, 1, 1] };
 	function end() { if (!move) return; move.clip.video.pause(); move = null; onmove(null); nextUp(); }
@@ -239,7 +240,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	const nextUp = () => { const next = MOVES[MOVE_NAMES[order % MOVE_NAMES.length]]; clip(next.file, next.tall); };
 	/** `touched`: he was tapped, which also lets the other clips play from then on. */
 	function play(name = MOVE_NAMES[order % MOVE_NAMES.length], touched = false) {
-		if (!MOVES[name]) return;
+		if (!MOVES[name] || move?.name === name) return;
 		if (move) move.clip.video.pause();
 		order = MOVE_NAMES.indexOf(name) + 1;
 		turn.a = turn.v = still = 0;
@@ -247,7 +248,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		move = { name, clip: clip(MOVES[name].file, MOVES[name].tall), t: 0, told: false };
 		rewind(move.clip);
 		run(move.clip);
-		if (touched) run(idle);
+		if (touched) run(idle); else fetchClip(idle);
 		if (touched && held) for (const m of Object.values(MOVES)) { const c = clip(m.file, m.tall); if (c !== move.clip) c.video.play().then(() => { if (move?.clip !== c) c.video.pause(); }, () => undefined); }
 	}
 
@@ -261,11 +262,11 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 			wasUp = up;
 			// a clip that never comes, or is not allowed to play, does not hold him
 			if (move.clip.video.ended || move.t > (ready(move.clip) ? 9 : 4)) end();
-		} else if (!drag && Math.abs(wrap(turn.a)) < 0.05) {
-			// one breath takes the 3 seconds, so he is back in the first pose when the move starts
+		} else if (Math.abs(wrap(turn.a)) < 0.05) {
+			// one breath takes the 3 seconds, so he is back in the first pose when the move starts; past two, the breath is stuck
 			still += dt;
 			const { currentTime: t, duration } = idle.video;
-			if (still >= 2.6 && !held && (Math.min(t, duration - t) < 0.15 || shown !== idle.look || still > 3.5)) play();
+			if (!drag && !held && (shown === idle.look ? (still > 1 && Math.min(t, duration - t) < 0.15) || still > 6.5 : still > 3)) play();
 		}
 		if (!asked && (time > 2 || ready(idle))) fetchRest();
 		landed *= Math.exp(-dt * 9);
@@ -315,6 +316,8 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		paint.fade.value = Math.min(1, paint.fade.value + dt / (views.includes(shown) ? 0.14 : 0.24));
 		if (paint.fade.value === 1) for (const c of Object.values(clips)) if (c.look !== shown && c !== move?.clip) rewind(c);
 		if (shown === idle.look && idle.video.paused && !held && !manual) run(idle);
+		// put to sleep by the phone in the middle of a move: he goes on
+		if (move && move.t > 0.5 && move.clip.video.paused && !move.clip.video.ended && !manual) run(move.clip);
 		const track = (move && MOVES[move.name].waist) || [], n = at * 24 - 0.5, key = track.findIndex(([f]) => f > n), [f0, y0] = track[key - 1] ?? [0, 0], [f1, y1] = track[key] ?? [1, 0];
 		paint.waist.value = key > 0 ? mix(y0, y1, (n - f0) / (f1 - f0)) : 0;
 		const lift = up ? Math.sin(((at - air![0]) / (air![1] - air![0])) * Math.PI) : 0, round = (turned = mix(turned, side ? 1 : 0, 1 - Math.exp(-dt * 14)));
@@ -354,7 +357,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		tapped = tap && drag.far <= 8;
 		if (performance.now() - drag.t > 90) turn.v = 0;
 		drag = null;
-		turn.held = still = 0;
+		turn.held = 0;
 		canvas.style.cursor = '';
 		if (e.pointerType !== 'mouse') look.tx = look.ty = 0;
 	};
@@ -366,8 +369,9 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 			if (!drag) return;
 			const now = performance.now(), dx = e.clientX - drag.x;
 			drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.x0, e.clientY - drag.y));
-			if (drag.far > 8) { end(); const a = (dx * TAU) / Math.min(canvas.clientWidth, 460); turn.a += a; turn.v = clamp(mix(turn.v, a / Math.max((now - drag.t) / 1000, 0.008), 0.4), -16, 16); canvas.style.cursor = 'grabbing'; }
-			drag.x = e.clientX; drag.t = now; still = turn.held = 0;
+			// up and down scrolls the page, and he goes on with what he does
+			if (drag.turns ||= Math.abs(e.clientX - drag.x0) > 8) { still = 0; end(); const a = (dx * TAU) / Math.min(canvas.clientWidth, 460); turn.a += a; turn.v = clamp(mix(turn.v, a / Math.max((now - drag.t) / 1000, 0.008), 0.4), -16, 16); canvas.style.cursor = 'grabbing'; }
+			drag.x = e.clientX; drag.t = now; turn.held = 0;
 		},
 		pointerup: drop(true),
 		pointercancel: drop(false),
