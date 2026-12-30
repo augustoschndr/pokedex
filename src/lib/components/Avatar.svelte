@@ -264,8 +264,8 @@
 	.belts img { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
 
 	/* Dark in both themes, like the one black card on every screen. */
-	.drawer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; margin: 16px var(--pad) 0; padding: 12px 12px 12px 20px; border-radius: 24px; background: #171513; color: #fff; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
-	:global([data-theme='dark']) .drawer { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); }
+	.drawer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; margin: 16px var(--pad) 8px; padding: 12px 12px 12px 20px; border-radius: 24px; background: #171513; color: #fff; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+	:global([data-theme='dark']) .drawer { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); } /* inside: the scene cuts off what sticks out */
 	.drawer p { text-wrap: balance; }
 	.drawer p:only-child { margin-right: 8px; }
 	.drawer button, .leave, .send { flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: #f0b840; color: #171513; font-weight: 600; white-space: nowrap; touch-action: manipulation; transition: transform 140ms var(--ease); }
@@ -287,7 +287,7 @@
 
 	/* A short phone: the whole "Step inside" container stays above the tab bar. */
 	@media (max-width: 743px) and (max-height: 700px) {
-		.spot { flex-basis: 278px; }
+		.spot { flex-basis: 270px; }
 	}
 	@media (max-width: 743px) {
 		/* The words keep their place while the scene grows to the whole screen. */
