@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Back from '$lib/components/Back.svelte';
-	import WornCard from '$lib/components/WornCard.svelte';
+	import Avatar from '$lib/components/Avatar.svelte';
 
 	let { data } = $props();
+	let full = $state(false);
 
 	const groups = $derived([
 		{
@@ -10,7 +10,7 @@
 			rows: [
 				{ href: '/learn/journal', title: 'Journal', sub: `${data.journaled} days this week`.replace(/^1 days/, '1 day'), end: `${data.journalCount} ${data.journalCount === 1 ? 'page' : 'pages'}` },
 				{ href: '/talk', title: 'Claude', sub: 'Your notes and the answers', end: data.unread ? `${data.unread} new` : '', hot: data.unread > 0 },
-				{ href: '/belt', title: 'Belts and achievements', sub: 'Every card, tree and dragon', end: '' }
+				{ href: '/belt', title: 'Belts and achievements', sub: `${data.trees} ${data.trees === 1 ? 'tree' : 'trees'}, ${data.dragons} ${data.dragons === 1 ? 'dragon' : 'dragons'} and every card`, end: '' }
 			]
 		},
 		{
@@ -27,18 +27,14 @@
 <svelte:head><title>You · Pokedex</title></svelte:head>
 
 <main>
-	<Back href="/today" label="Today" />
-	<h1 class="head">You <span class="soft">and how far you have come</span></h1>
 	<div class="dash">
-		<div>
-			<WornCard belt={data.belt} trees={data.trees} dragons={data.dragons} />
+		<Avatar belt={data.belt} name={data.user?.displayName ?? 'You'} bind:full />
+		<div inert={full}>
 			<div class="lstats" role="group" aria-label="So far">
 				<div class="lstat"><b>{data.streak}</b><span>day streak</span></div>
 				<div class="lstat"><b>{data.xp}</b><span>XP</span></div>
 				<div class="lstat"><b>{data.rest.left}</b><span>{data.rest.left === 1 ? 'day' : 'days'} off to take</span></div>
 			</div>
-		</div>
-		<div>
 			{#each groups as group (group.name)}
 				<section class="section">
 					<h2>{group.name}</h2>
@@ -60,7 +56,6 @@
 </main>
 
 <style>
-	.head { margin: 16px 0 28px; }
-	.lstats { margin-top: 28px; }
-	@media (min-width: 820px) { .dash > div > .section:first-child { margin-top: 0; } }
+	.lstats { margin-top: 12px; }
+	@media (min-width: 820px) { .dash, .lstats { margin-top: 0; } }
 </style>
