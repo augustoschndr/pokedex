@@ -27,7 +27,7 @@ const MOVES: Record<string, { file: string; tall?: number; air?: [number, number
 	'Ties his belt': { file: 'tie' },
 	'Looks around': { file: 'look' },
 	'Tries to balance': { file: 'balance' },
-	'Small hop': { file: 'hop', tall: 1.125, air: [0.58, 1.12], waist: [[5, 0], [7, 0.015], [8, 0.032], [10, 0.059], [12, 0.061], [13, 0.051], [14, -0.057], [16, -0.073], [18, -0.09], [20, -0.097], [24, -0.093], [25, -0.084], [26, -0.061], [27, -0.016], [28, -0.016], [29, 0.035], [30, 0.048], [35, 0.058], [37, 0.046], [39, 0.039], [41, 0.017], [43, 0.007], [68, 0.004], [70, 0]] },
+	'Small hop': { file: 'hop', tall: 1.125, air: [0.61, 1.38], waist: [[5, 0], [7, 0.015], [8, 0.032], [10, 0.059], [12, 0.061], [13, 0.051], [16, -0.057], [18, -0.073], [20, -0.09], [23, -0.097], [30, -0.093], [31, -0.084], [32, -0.061], [33, -0.016], [35, 0.035], [36, 0.048], [41, 0.058], [43, 0.046], [45, 0.039], [47, 0.017], [49, 0.007], [74, 0.004], [76, 0]] },
 	'Where do I go?': { file: 'where' }
 };
 export const MOVE_NAMES = Object.keys(MOVES);
@@ -70,7 +70,8 @@ c.rgb=mix(c.rgb,belt*(.2+lum*.95)*c.a,cloth);gl_FragColor=c;}`;
 const CUT = { gull: [129.62, 337.95, 229.93, 411.5], sap: [527.75, 764.88, 734.53, 1174.84], bag: [409.96, 1084.83, 559.64, 1224.74] } as const;
 
 type Sheet = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; at: Float32Array };
-type Clip = { video: HTMLVideoElement; look: Look; url: string; coming?: boolean };
+/** `drawn`: the picture the clip is at now is in its texture. */
+type Clip = { video: HTMLVideoElement; look: Look; url: string; coming?: boolean; drawn: boolean };
 /** A picture of him: the texture, where in it, which part of him, and how far right his shape is. */
 type Look = { map: THREE.Texture; at: number[]; box: number[]; matte: number };
 type Bend = (x: number, y: number, out: [number, number]) => void;
@@ -149,11 +150,11 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		for (let i = 1; i < uv.length; i += 2) uv[i] = uv[i] * 1.125 - 0.125;
 		bend(body, (x, y, out) => { out[0] = x; out[1] = y; });
 	}
-	let shown = standing;
+	let shown = standing, turned = 0;
 	/** Changes his picture. A clip fades in, a turned view replaces the last one. */
 	function show(next: Look, fade = true) {
 		if (next === shown) return;
-		if (fade) { paint.mapA.value = shown.map; paint.atA.value.fromArray(shown.at); paint.boxA.value.fromArray(shown.box); paint.matteA.value = shown.matte; }
+		if (fade && paint.fade.value > 0.5) { paint.mapA.value = shown.map; paint.atA.value.fromArray(shown.at); paint.boxA.value.fromArray(shown.box); paint.matteA.value = shown.matte; }
 		shown = next;
 		paint.mapB.value = next.map; paint.atB.value.fromArray(next.at); paint.boxB.value.fromArray(next.box); paint.matteB.value = next.matte;
 		if (fade) paint.fade.value = 0;
@@ -174,7 +175,12 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		const map = new THREE.VideoTexture(video);
 		map.flipY = false; map.generateMipmaps = false;
 		textures.push(map);
-		const made: Clip = (clips[file] = { video, url: `${base}-${file}.mp4`, look: { map, at: [0, 0, 0.5, 1], box: [0, 1 - tall, 1, tall], matte: 0.5 } });
+		const made: Clip = (clips[file] = { video, url: `${base}-${file}.mp4?v=2`, look: { map, at: [0, 0, 0.5, 1], box: [0, 1 - tall, 1, tall], matte: 0.5 }, drawn: false });
+		const drawn = () => { if (!video.seeking && video.readyState >= 2) map.needsUpdate = made.drawn = true; };
+		for (const event of ['seeked', 'timeupdate']) video.addEventListener(event, drawn);
+		video.requestVideoFrameCallback?.(drawn);
+		// a look at the first picture before it is needed, so the move starts at once
+		video.addEventListener('loadeddata', () => { if (video.paused) video.currentTime = 0.001; });
 		fetchClip(made);
 		return made;
 	}
@@ -192,7 +198,9 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		} catch { /* asked for again the next time he needs it */ }
 		c.coming = false;
 	}
-	const idle = clip('idle'), ready = ({ video }: Clip) => video.readyState >= 2 && !video.paused;
+	const idle = clip('idle'), ready = ({ video, drawn }: Clip) => drawn && video.readyState >= 2;
+	/** Back to the first picture: the pose every clip starts and ends in, so whatever plays next goes on from there. */
+	function rewind(c: Clip) { c.video.pause(); if (c.video.currentTime) { c.drawn = false; c.video.currentTime = 0; } }
 	/** A phone that saves its battery only plays after a touch. Until then he stands still, in a world that moves. */
 	let held = false;
 	const run = (c: Clip) => {
@@ -201,7 +209,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		c.video.play().then(() => { if (c !== idle) held = false; }, (error) => {
 			if (error.name === 'AbortError') return;
 			if (error.name === 'NotAllowedError') held = true;
-			else { URL.revokeObjectURL(c.video.src); c.video.removeAttribute('src'); }
+			else { URL.revokeObjectURL(c.video.src); c.video.removeAttribute('src'); c.drawn = false; }
 			if (move?.clip === c) end();
 		});
 	};
@@ -237,8 +245,9 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		turn.a = turn.v = still = 0;
 		wasUp = false;
 		move = { name, clip: clip(MOVES[name].file, MOVES[name].tall), t: 0, told: false };
-		move.clip.video.currentTime = 0;
-		run(move.clip); run(idle);
+		rewind(move.clip);
+		run(move.clip);
+		if (touched) run(idle);
 		if (touched && held) for (const m of Object.values(MOVES)) { const c = clip(m.file, m.tall); if (c !== move.clip) c.video.play().then(() => { if (move?.clip !== c) c.video.pause(); }, () => undefined); }
 	}
 
@@ -247,12 +256,17 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		const air = move && MOVES[move.name].air, at = move ? move.clip.video.currentTime : 0, up = !!air && at > air[0] && at < air[1];
 		if (move) {
 			move.t += dt;
-			if (!move.told && ready(move.clip)) { move.told = true; onmove(move.name); }
+			if (!move.told && shown === move.clip.look) { move.told = true; onmove(move.name); }
 			if (wasUp && !up) { landed = 1; for (let i = 0; i < 12; i++) puffs.push({ x: FEET[0] + (i - 5.5) * 24, y: 1276 + Math.random() * 12, vx: (i - 5.5) * 15, vy: -12 - Math.random() * 26, t: 0 }); }
 			wasUp = up;
 			// a clip that never comes, or is not allowed to play, does not hold him
 			if (move.clip.video.ended || move.t > (ready(move.clip) ? 9 : 4)) end();
-		} else if (!drag && Math.abs(wrap(turn.a)) < 0.05) { still += dt; if (still >= 3 && !held) play(); }
+		} else if (!drag && Math.abs(wrap(turn.a)) < 0.05) {
+			// one breath takes the 3 seconds, so he is back in the first pose when the move starts
+			still += dt;
+			const { currentTime: t, duration } = idle.video;
+			if (still >= 2.6 && !held && (Math.min(t, duration - t) < 0.15 || shown !== idle.look || still > 3.5)) play();
+		}
 		if (!asked && (time > 2 || ready(idle))) fetchRest();
 		landed *= Math.exp(-dt * 9);
 		// turned by hand he keeps the finger's speed, then faces you again
@@ -295,16 +309,18 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 
 		// him: turned by hand, in a move, or standing
 		const side = Math.round((wrap(-turn.a) / TAU) * VIEWS + VIEWS) % VIEWS;
-		if (side && views[side]) show(views[side], !views.includes(shown));
-		else if (move && ready(move.clip)) show(move.clip.look);
+		if (turn.a && views[side]) show(views[side], !views.includes(shown));
+		else if (move && ready(move.clip) && at > 0) show(move.clip.look);
 		else if (!move || shown !== move.clip.look) show(ready(idle) ? idle.look : views.includes(shown) || shown === standing ? standing : shown);
-		paint.fade.value = Math.min(1, paint.fade.value + dt / 0.14);
+		paint.fade.value = Math.min(1, paint.fade.value + dt / (views.includes(shown) ? 0.14 : 0.24));
+		if (paint.fade.value === 1) for (const c of Object.values(clips)) if (c.look !== shown && c !== move?.clip) rewind(c);
+		if (shown === idle.look && idle.video.paused && !held && !manual) run(idle);
 		const track = (move && MOVES[move.name].waist) || [], n = at * 24 - 0.5, key = track.findIndex(([f]) => f > n), [f0, y0] = track[key - 1] ?? [0, 0], [f1, y1] = track[key] ?? [1, 0];
 		paint.waist.value = key > 0 ? mix(y0, y1, (n - f0) / (f1 - f0)) : 0;
-		const lift = up ? Math.sin(((at - air![0]) / (air![1] - air![0])) * Math.PI) : 0, round = side ? 1 : 0;
+		const lift = up ? Math.sin(((at - air![0]) / (air![1] - air![0])) * Math.PI) : 0, round = (turned = mix(turned, side ? 1 : 0, 1 - Math.exp(-dt * 14)));
 		disc(0, 628, 1163, 62, 9, 0.13, 0.05, 0.09, shut * 0.34); disc(1, 500, 1208, 92, 12, 0.13, 0.05, 0.09, shut * 0.44);
-		disc(2, round ? 345 : 240, round ? 1258 : 1290, (round ? 165 : 74) * (1 - lift * 0.3), round ? 34 : 17, 0.13, 0.05, 0.09, (round ? 0.4 : 0.62) * (1 - lift * 0.5));
-		disc(3, 432, 1244, 86 * (1 - lift * 0.3), 16, 0.13, 0.05, 0.09, round ? 0 : 0.58 * (1 - lift * 0.5));
+		disc(2, mix(240, 345, round), mix(1290, 1258, round), mix(74, 165, round) * (1 - lift * 0.3), mix(17, 34, round), 0.13, 0.05, 0.09, mix(0.62, 0.4, round) * (1 - lift * 0.5));
+		disc(3, 432, 1244, 86 * (1 - lift * 0.3), 16, 0.13, 0.05, 0.09, (1 - round) * 0.58 * (1 - lift * 0.5));
 		for (let i = puffs.length; i--;) { const p = puffs[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 0.6) puffs.splice(i, 1); }
 		for (let i = 0; i < 14; i++) { const p = puffs[i]; if (p) disc(4 + i, p.x, p.y, 14 + p.t * 46, 8 + p.t * 26, 0.98, 0.84, 0.66, 0.5 * (1 - p.t / 0.6)); else discs[4 + i].mesh.visible = false; }
 		renderer.render(scene, cam);
