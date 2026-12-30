@@ -1,8 +1,7 @@
-import { ARTS } from '$lib/learn/belt';
 import { phaseOn } from '$lib/learn/course';
 import { coachNote } from './coach';
 import { nextCheckpoint } from './checkpoints';
-import { awayTasks, currentDecisions, currentPlan, currentTodos } from './content';
+import { awayTasks, currentDecisions, currentTodos, scheduledItems } from './content';
 import { db, getMeta } from './db';
 import { learnProgress } from './learn';
 import { unreadNotes } from './notes';
@@ -10,7 +9,7 @@ import { duePiece, listPieces, pieceDay, stillOf } from './pieces';
 import { addDays, startOfWeek } from '$lib/calendar';
 import { morePage, todayPage, weekPage } from './screens';
 
-function count(table: 'journal' | 'post_log', userId: string): number {
+function count(table: 'journal', userId: string): number {
 	return (db().prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE user_id = ?`).get(userId) as { c: number }).c;
 }
 
@@ -36,7 +35,6 @@ export function tabsData(userId: string) {
 	}));
 	const unread = unreadNotes(userId);
 	const pieces = listPieces(userId);
-	const roadmap = { posted: pieces.filter((p) => p.posted_day).length, total: pieces.length };
 	const { belt, trees, dragons } = progress;
 	const due = duePiece(userId);
 	const week = weekPage(userId);
@@ -52,15 +50,11 @@ export function tabsData(userId: string) {
 			.map((p) => ({ id: p.id, title: p.title, channel: p.channel, posted: p.posted_day !== null, due: p.id === due?.id, thumb: stillOf(p, 'thumb') })),
 		tasks: week.items.filter((item) => item.date === day)
 	}));
-	// Missions: the parts of the plan with a deadline or an open task, nearest deadline first.
-	const missions = (currentPlan(userId)?.phases ?? [])
-		.flatMap((p) => (p.milestones.length ? p.milestones.map((m) => ({ ...m, href: `/plan/${p.id}#plan-${m.id}` })) : [{ ...p, due: null, reached_on: null, href: `/plan/${p.id}` }]))
-		.filter((m) => !m.reached_on && (m.due || (m.total > 0 && m.done < m.total)))
-		.sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'))
-		.map(({ id, title, done, total, due, href }) => ({ id, title, done, total, due, href }));
+	// The day each task has now, the same one the Week shows it under.
+	const when = new Map(scheduledItems(userId).filter((item) => item.kind === 'todo').map((item) => [item.id, item]));
 	const open = openTodos.length + pending.length;
 	return {
-		side: { open, decide: pending.length, brands, rhythm: progress.week, streak: progress.streak, belt, beltSeen: Number(getMeta(userId, 'belt_seen') || 0) },
+		side: { open, decide: pending.length, ready: progress.ready, unread, brands, rhythm: progress.week, streak: progress.streak, belt, beltSeen: Number(getMeta(userId, 'belt_seen') || 0) },
 		today: {
 			screen: todayPage(userId),
 			coach: coachNote(userId),
@@ -86,15 +80,30 @@ export function tabsData(userId: string) {
 		},
 		learn: { progress },
 		week: { ...week, days: weekDays, rhythm: progress.week, phase },
-		you: { ...todos, decisions: pending, missions, date: progress.today, away: awayTasks(userId) },
+		you: {
+			...todos,
+			items: todos.items.map((item) => ({ ...item, date: when.get(item.id)?.date ?? null, since: when.get(item.id)?.movedFrom ?? null })),
+			decisions: pending.length,
+			date: progress.today, away: awayTasks(userId)
+		},
+		roadmap: {
+			today: progress.today,
+			due: due?.id ?? null,
+			ready: progress.ready,
+			pieces: pieces.map(({ posts, ...rest }) => ({ ...rest, thumb: stillOf({ ...rest, posts }, 'thumb'), cover: stillOf({ ...rest, posts }, 'cover'), count: posts.some((post) => post.label) ? 1 : posts.length }))
+		},
 		more: {
 			...morePage(userId),
 			unread,
-			roadmap,
-			belt: `${belt.now.name}, ${ARTS[belt.now.art].name}`,
+			belt,
+			trees,
+			dragons,
+			xp: progress.xp,
+			streak: progress.streak,
+			rest: progress.rest,
 			journalCount: count('journal', userId),
-			ready: progress.ready,
-			posted: count('post_log', userId)
+			journaled: progress.week.journal,
+			posts: progress.week.posts
 		}
 	};
 }

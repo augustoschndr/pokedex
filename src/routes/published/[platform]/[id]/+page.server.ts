@@ -1,6 +1,7 @@
-import { error, fail } from '@sveltejs/kit';
-import { logResultForm, postLog } from '$lib/server/learn';
+import { error } from '@sveltejs/kit';
+import { postLog } from '$lib/server/learn';
 import { publishedPosts } from '$lib/server/published';
+import { resultActions } from '$lib/server/result-actions';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) => {
@@ -10,10 +11,4 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	return { post, log: post.postId ? (postLog(locals.user.id).find((l) => l.id === post.postId) ?? null) : null };
 };
 
-export const actions: Actions = {
-	result: async ({ locals, request }) => {
-		if (!locals.user) error(401, 'Unauthorized');
-		if (!logResultForm(locals.user.id, await request.formData())) return fail(400, { message: 'Check the numbers' });
-		return { logged: true };
-	}
-};
+export const actions: Actions = { result: resultActions.result };

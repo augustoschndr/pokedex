@@ -17,8 +17,10 @@
 		iconSvgHref,
 		manifestHref
 	} from '$lib/icons';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { showsTabs } from '$lib/tabs';
+	import { record } from '$lib/trail';
 	import { ensurePushSubscription } from '$lib/push';
 	import { applyTheme } from '$lib/theme';
 	import { onMount } from 'svelte';
@@ -29,6 +31,8 @@
 		capture: () => detail()?.scrollTop ?? 0,
 		restore: (top: number) => detail()?.scrollTo(0, top)
 	};
+
+	afterNavigate(({ to }) => record(to?.url.pathname ?? location.pathname));
 
 	let { data, children } = $props();
 	const path = $derived(page.url.pathname);

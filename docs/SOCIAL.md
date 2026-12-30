@@ -66,7 +66,7 @@ If a profile is missing on Meta's screen, it is a personal account or it belongs
 
 ## Your posts
 
-**Library, Posts** shows every post on your connected accounts the way a profile does: picture, views, likes and replies. Posts made outside Pokedex are there too. On top is Claude's reading, and what the numbers say by themselves. "2.1× usual" compares a post's views with the middle post of the same account, from four posts on, once a post is two days old.
+**Posts, Posted** shows every post on your connected accounts the way a profile does: picture, views, likes and replies. Posts made outside Pokedex are there too. On top is Claude's reading, and what the numbers say by themselves. Below is your log, where you say what each post brought. "2.1× usual" compares a post's views with the middle post of the same account, from four posts on, once a post is two days old.
 
 Pictures are copied to Pokedex in a small size, as the platforms' addresses expire. A post you delete there disappears here at the next read (on X only when it is from the last 8 days), and disconnecting an account removes its posts from this page.
 

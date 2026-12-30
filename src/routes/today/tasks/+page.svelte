@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { enhance } from '$app/forms';
 	import { diffDays } from '$lib/calendar';
 	import { keepForm } from '$lib/keep-form';
@@ -20,10 +21,7 @@
 <svelte:head><title>Your three tasks · Pokedex</title></svelte:head>
 
 <main class="choose">
-	<a class="back-btn" href="/today">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Today
-	</a>
+	<Back href="/today" label="Today" />
 	<h1 style="margin-top: 16px">Three tasks <span class="soft">for today</span></h1>
 	<p class="meta" style="margin-top: 12px">Pick what moves the business and the content, small enough to finish today. This is your plan: any other task, decision or post you finish counts too.</p>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import DecisionCard from '$lib/components/DecisionCard.svelte';
+	import PageHead from '$lib/components/PageHead.svelte';
 	import PostThumb from '$lib/components/PostThumb.svelte';
 	import DayBoard from '$lib/components/DayBoard.svelte';
 	import WeekGoal from '$lib/components/WeekGoal.svelte';
@@ -25,7 +26,7 @@
 </script>
 
 <main class="today">
-	<p class="page-head"><span>(01)</span><span>{screen?.dateLabel ?? 'Today'}</span></p>
+	<PageHead n="01" text={screen?.dateLabel ?? 'Today'} />
 	<div class="board-top">
 	<div class="hero-card">
 		<p class="hero-lead">{coach.lead}</p>
@@ -136,10 +137,10 @@
 		<section class="section">
 			<h2>Decide</h2>
 			<div class="stack" style="margin-top: 12px">
-				{#each screen.decisions as item (item.id)}
-					<DecisionCard {item} />
-				{/each}
+				<!-- One question at a time; answering it brings the next. -->
+				{#key screen.decisions[0].id}<DecisionCard item={screen.decisions[0]} />{/key}
 			</div>
+			{#if screen.decisions.length > 1}<a class="row" href="/decisions"><div class="row-main"><p class="row-title">{screen.decisions.length - 1} more to decide</p></div><span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>{/if}
 		</section>
 	{/if}
 
@@ -176,20 +177,6 @@
 				</div>
 				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
 			</a>
-			<a class="row" href="/talk">
-				<div class="row-main">
-					<p class="row-title">Claude</p>
-					<p class="row-sub">Say what changed or what is stuck</p>
-				</div>
-				<span class="row-end" class:is-hot={data.unread > 0}>{data.unread ? `${data.unread} new` : ''} <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-			</a>
-			<a class="row" href="/learn/bank">
-				<div class="row-main">
-					<p class="row-title">Bank</p>
-					<p class="row-sub">Pieces written and waiting to go out</p>
-				</div>
-				<span class="row-end" class:is-hot={data.ready > 0}>{data.ready} ready <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-			</a>
 		</div>
 	</section>
 	{#if data.open > 0}
@@ -197,11 +184,11 @@
 			<h2>Open tasks</h2>
 			<div class="kinds">
 				{#each data.areas as a (a.area)}
-					<a href="/you"><b>{a.open}</b><span>{areaName[a.area as keyof typeof areaName]}</span></a>
+					<a href="/you?area={a.area}"><b>{a.open}</b><span>{areaName[a.area as keyof typeof areaName]}</span></a>
 				{/each}
 			</div>
 			{#each data.brands as brand (brand.name)}
-				<a class="bar-row" href="/you">
+				<a class="bar-row" href="/you?brand={encodeURIComponent(brand.name)}">
 					<span class="bar-name">{brand.name}</span><span class="bar-n">{brand.open}</span>
 					<span class="bar" aria-hidden="true"><i style:width="{(brand.open / mostOpen) * 100}%"></i></span>
 				</a>

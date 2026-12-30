@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageHead from '$lib/components/PageHead.svelte';
 	import PostThumb from '$lib/components/PostThumb.svelte';
 	import WeekStrip from '$lib/components/WeekStrip.svelte';
 	import { WEEKLY_LETTERS, WEEKLY_POSTS, WEEKLY_QUESTS, WEEKLY_TREES } from '$lib/learn/course';
@@ -9,7 +10,7 @@
 	const full = $derived(from !== null && data.today >= from);
 	const rhythm = $derived([
 		...(full ? [{ name: 'Trees', one: 'Tree', many: 'Trees', have: Math.min(data.rhythm.trees, data.rhythm.ask.trees), want: data.rhythm.ask.trees, href: '/today' }] : []),
-		{ name: 'Posts', one: 'post', many: 'posts', have: Math.min(data.rhythm.posts, WEEKLY_POSTS), want: WEEKLY_POSTS, href: '/learn/bank' },
+		{ name: 'Posts', one: 'post', many: 'posts', have: Math.min(data.rhythm.posts, WEEKLY_POSTS), want: WEEKLY_POSTS, href: '/roadmap' },
 		{ name: 'Letter', one: 'Letter', many: 'Letters', have: Math.min(data.rhythm.letters, WEEKLY_LETTERS), want: WEEKLY_LETTERS, href: '/learn/q-letter' },
 		{ name: 'Journal days', one: 'journal day', many: 'journal days', have: Math.min(data.rhythm.journal, data.rhythm.ask.journal), want: data.rhythm.ask.journal, href: '/learn/journal' },
 		...(full ? [{ name: 'Quests', one: 'quest', many: 'quests', have: Math.min(data.rhythm.quests, WEEKLY_QUESTS), want: WEEKLY_QUESTS, href: '/learn' }] : [])
@@ -21,7 +22,7 @@
 </script>
 
 <main class="cols week">
-	<p class="page-head"><span>(03)</span><span>{data.dateLabel || 'Week'}</span></p>
+	<PageHead n="02" text={data.dateLabel || 'Week'} />
 	<h1>
 		This week
 		{#if data.phase}<span class="soft">{data.phase.daysLeft} {data.phase.daysLeft === 1 ? 'day' : 'days'} left in {data.phase.title}</span>{/if}
@@ -99,7 +100,7 @@
 	/* The week itself on the left, what is in it on the right. */
 	@media (min-width: 820px) {
 		.week { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: repeat(4, auto) 1fr; column-gap: 24px; align-items: start; columns: auto; }
-		.week > :is(.page-head, h1) { grid-column: 1 / -1; }
+		.week > :global(.page-head), .week > h1 { grid-column: 1 / -1; }
 		.week > .strip { margin-top: 0; }
 		.week > .days { grid-column: 2; grid-row: 3 / span 3; }
 		.dragon { margin-bottom: 16px; }

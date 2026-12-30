@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { enhance } from '$app/forms';
 	import CardArt from '$lib/components/CardArt.svelte';
 	import Insignias from '$lib/components/Insignias.svelte';
@@ -39,10 +40,7 @@
 <svelte:head><title>Belt · Pokedex</title></svelte:head>
 
 <main>
-	<a class="back-btn" href="/more">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Library
-	</a>
+	<Back href="/more" label="You" />
 	<h1 style="margin-top: 16px">{belt.now.name}, {ARTS[belt.now.art].name} <span class="soft">{beltAsk(belt)}</span></h1>
 
 	<div class="dash">

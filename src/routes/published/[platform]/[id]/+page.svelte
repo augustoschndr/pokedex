@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { formatShort } from '$lib/calendar';
 	import ResultForm from '$lib/components/ResultForm.svelte';
 	import { compact, PLATFORM_NAME } from '$lib/social';
@@ -18,10 +19,7 @@
 <svelte:head><title>{PLATFORM_NAME[post.platform]} post · Pokedex</title></svelte:head>
 
 <main>
-	<a class="back-btn" href="/published" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Posts
-	</a>
+	<Back href="/published" label="Posted" />
 	<h1 class="who">{post.account} <span class="soft">{PLATFORM_NAME[post.platform]}, {formatShort(post.day)}</span></h1>
 
 	<article class:has-picture={post.picture}>

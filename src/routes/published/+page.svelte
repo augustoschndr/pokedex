@@ -1,21 +1,27 @@
 <script lang="ts">
 	import { formatShort } from '$lib/calendar';
 	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
+	import PageHead from '$lib/components/PageHead.svelte';
 	import PostStats from '$lib/components/PostStats.svelte';
+	import ResultForm from '$lib/components/ResultForm.svelte';
+	import Segments from '$lib/components/Segments.svelte';
+	import { broughtLine } from '$lib/learn/results';
 	import { compact, PLATFORM_NAME } from '$lib/social';
 
 	let { data } = $props();
 	const m = $derived(data.month);
 </script>
 
-<svelte:head><title>Posts · Pokedex</title></svelte:head>
+<svelte:head><title>Posted · Pokedex</title></svelte:head>
 
 <main>
-	<a class="back-btn" href="/more" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Back
-	</a>
-	<h1 style="margin-top: 16px">Posts <span class="soft">as people see them</span></h1>
+	<PageHead n="04" text="{data.log.length} posted" />
+	<Segments tab="/roadmap" at="/published" />
+	<h1>Posted <span class="soft">and what it brought</span></h1>
+
+	{#if data.log.length}
+		<a class="row review" href="/learn/review"><div class="row-main"><p class="row-title">Sunday review</p><p class="row-sub">What worked, and what to post next week</p></div><span class="row-end" class:is-hot={data.open > 0}>{data.open ? `${data.open} to log` : ''}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
+	{/if}
 
 	{#if !data.names.length}
 		<p class="lede" style="margin-top: 12px">Connect X, Instagram or YouTube and every post you published shows here, with its picture and its numbers.</p>
@@ -81,9 +87,37 @@
 			{/if}
 		</section>
 	{/if}
+
+	{#if data.log.length}
+		<section class="section" id="posted">
+			<h2>Your log · {data.log.length}</h2>
+			<ul class="log">
+				{#each data.log as post (post.id)}
+					<li>
+						<details>
+							<summary>
+								<span class="row-main"><span class="row-title">{post.title}</span><span class="row-sub">{formatShort(post.day)}</span></span>
+								<span class="row-end" class:is-hot={!post.brought}>{post.brought ? broughtLine(post.brought) : 'Log results'}</span>
+							</summary>
+							<pre>{post.text}</pre>
+							<ResultForm {post} connected={data.names.length > 0} />
+						</details>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 </main>
 
 <style>
+	.review { margin-top: 20px; border-top: 1px solid var(--line); }
+	.log { margin: 0; padding: 0; list-style: none; }
+	.log li { border-bottom: 1px solid var(--line); }
+	.log summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 12px 0; cursor: pointer; list-style: none; }
+	.log summary::-webkit-details-marker { display: none; }
+	.log :is(.row-title, .row-sub) { display: block; }
+	.log details[open] { padding-bottom: 16px; }
+	.log pre { margin: 0 0 16px; font-family: var(--font); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.connect { margin-top: 16px; }
 	.on { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 	.on .chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }

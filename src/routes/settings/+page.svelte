@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import HomeGuide from '$lib/components/HomeGuide.svelte';
@@ -191,12 +192,7 @@
 <svelte:head><title>Settings · Pokedex</title></svelte:head>
 
 <main class="cols">
-	<a class="back-btn" href="/more">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-		</svg>
-		Library
-	</a>
+	<Back href="/more" label="You" />
 	<h1 style="margin-top: 8px">Settings <span class="soft">{data.name}</span></h1>
 	<p class="small muted meta-line">{data.passkeys} passkey · {data.push} notification device</p>
 

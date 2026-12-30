@@ -3,6 +3,8 @@
 	import { TONES } from '$lib/learn/tones';
 
 	import { BOARD_POINTS as GOAL } from '$lib/learn/board';
+	import PageHead from '$lib/components/PageHead.svelte';
+	import Segments from '$lib/components/Segments.svelte';
 	import type { LearnProgress } from '$lib/server/learn';
 
 	type Trail = Omit<LearnProgress, 'belt' | 'followers' | 'trees' | 'dragons' | 'badges'>;
@@ -28,7 +30,8 @@
 </script>
 
 <main class="learn">
-	<p class="page-head"><span>(02)</span><span>Quests · {progress.done.length} of {total}</span></p>
+	<PageHead n="05" text="{progress.done.length} of {total} quests" />
+	<Segments tab="/learn" at="/learn" />
 	<h1>Learn <span class="soft">post like the greats, in your story</span></h1>
 
 	<div class="dash">
@@ -60,27 +63,6 @@
 	<div class="goal-bar" role="progressbar" aria-label="Today’s points" aria-valuemin="0" aria-valuemax={GOAL} aria-valuenow={points}>
 		<span style:width="{(points / GOAL) * 100}%"></span>
 	</div>
-
-	<section class="section">
-		<h2>Your writing</h2>
-		<div class="rows">
-			<a class="row" href="/learn/journal">
-				<span class="row-n" aria-hidden="true">01</span>
-				<div class="row-main"><p class="row-title">Journal</p><p class="row-sub">{progress.week.journal} of {progress.week.ask.journal} days this week</p></div>
-				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-			</a>
-			<a class="row" href="/learn/bank">
-				<span class="row-n" aria-hidden="true">02</span>
-				<div class="row-main"><p class="row-title">Bank</p><p class="row-sub">Written and waiting to go out</p></div>
-				<span class="row-end" class:is-hot={progress.ready > 0}>{progress.ready} ready</span>
-			</a>
-			<a class="row" href="/learn/formats">
-				<span class="row-n" aria-hidden="true">03</span>
-				<div class="row-main"><p class="row-title">Formats</p><p class="row-sub">Structures to copy on X, Instagram and YouTube</p></div>
-				<span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
-			</a>
-		</div>
-	</section>
 
 	{#if now}
 		<section class="section deadline" aria-label="Deadline and decisions">

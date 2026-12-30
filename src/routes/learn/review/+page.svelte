@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { enhance } from '$app/forms';
 	import ResultForm from '$lib/components/ResultForm.svelte';
 	import { broughtLine } from '$lib/learn/results';
@@ -14,13 +15,8 @@
 
 <svelte:head><title>Sunday review · Pokedex</title></svelte:head>
 
-<main class="step is-wide">
-	<a class="back-btn" href="/learn/bank" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-			<path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-		</svg>
-		Back
-	</a>
+<main>
+	<Back href="/published" label="Posted" />
 	<h1 style="margin-top: 16px">Sunday review <span class="soft">{range}</span></h1>
 	<p class="lede" style="margin-top: 12px">Posting is half the game. This is the other half: what each post brought, so next week repeats what worked.</p>
 
@@ -29,8 +25,6 @@
 		<div class="lstat" class:is-hot={t.convos > 0}><b>{t.convos}</b><span>{t.convos === 1 ? 'chat' : 'chats'}</span></div>
 		<div class="lstat" class:is-hot={t.clients > 0}><b>{t.clients}</b><span>{t.clients === 1 ? 'client' : 'clients'}</span></div>
 	</div>
-
-	{#if data.connected}<a class="row posts-link" href="/published"><div class="row-main"><p class="row-title">Your posts</p><p class="row-sub">As people see them, with views, likes and replies</p></div><span class="row-end">Open</span></a>{/if}
 
 	{#if data.week.length === 0}
 		<p class="lede" style="margin-top: 32px">No posts in the last 7 days. Open the Bank or the Roadmap and send one out first.</p>
@@ -129,7 +123,6 @@
 <style>
 	.lstats { margin-top: 24px; }
 	.card-grid { margin-top: 12px; }
-	.posts-link { margin-top: 16px; border-top: 1px solid var(--line); }
 	.lstat.is-hot b { color: var(--accent); }
 	ol.rows, ul.log { list-style: none; padding: 0; }
 	.log li { border-bottom: 1px solid var(--line); }

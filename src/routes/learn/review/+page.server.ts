@@ -1,8 +1,9 @@
 import { error, fail } from '@sveltejs/kit';
 import { weekReview } from '$lib/learn/results';
-import { linkForm, logResultForm, reviewPosts } from '$lib/server/learn';
+import { reviewPosts } from '$lib/server/learn';
 import { addDays } from '$lib/calendar';
 import { addNote } from '$lib/server/notes';
+import { resultActions } from '$lib/server/result-actions';
 import { accounts } from '$lib/server/social';
 import { wakeClaude } from '$lib/server/wake';
 import type { Actions, PageServerLoad } from './$types';
@@ -14,16 +15,7 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
-	result: async ({ locals, request }) => {
-		if (!locals.user) error(401, 'Unauthorized');
-		if (!logResultForm(locals.user.id, await request.formData())) return fail(400, { message: 'Check the numbers' });
-		return { logged: true };
-	},
-	link: async ({ locals, request }) => {
-		if (!locals.user) error(401, 'Unauthorized');
-		const problem = await linkForm(locals.user.id, await request.formData());
-		return problem ? fail(400, { message: problem }) : { linked: true };
-	},
+	...resultActions,
 	plan: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		const text = (await request.formData()).get('text');

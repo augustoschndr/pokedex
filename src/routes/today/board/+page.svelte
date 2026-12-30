@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { enhance } from '$app/forms';
 	import { AUTOS, BOARD_POINTS, MAX_ITEM_POINTS, ROUTINE_AUTOS, ROUTINE_POINTS, TREE_POINTS, type Auto } from '$lib/learn/board';
 	import { keepForm } from '$lib/keep-form';
@@ -17,10 +18,7 @@
 <svelte:head><title>Your routine · Pokedex</title></svelte:head>
 
 <main class="edit-day">
-	<a class="back-btn" href="/today">
-		<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M11 4L6 9l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-		Today
-	</a>
+	<Back href="/today" label="Today" />
 	<h1 style="margin-top: 16px">Your routine <span class="soft">{ROUTINE_POINTS} points in all</span></h1>
 	<p class="meta" style="margin-top: 12px">What you do every day to grow. With your three tasks the day is worth {BOARD_POINTS}, and a Tree takes {TREE_POINTS}. Give more points to what is hard for you and moves you forward, up to {MAX_ITEM_POINTS} each.{data.tomorrow ? ' What you change here starts tomorrow.' : ''}</p>
 

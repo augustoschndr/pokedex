@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { aimedVelocity, commitDirection, follow, neighbor, stepSpring, tabRoot } from '../src/lib/tabs.ts';
 
 test('tabs move one step and stop at the ends', () => {
-	assert.equal(neighbor('/today', 1), '/learn');
+	assert.equal(neighbor('/today', 1), '/week');
 	assert.equal(neighbor('/today', -1), null);
-	assert.equal(neighbor('/learn', 1), '/week');
-	assert.equal(neighbor('/more', 1), null);
+	assert.equal(neighbor('/week', 1), '/you');
+	assert.equal(neighbor('/learn', 1), null);
 	assert.equal(neighbor('/you', -1), '/week');
 	assert.equal(neighbor('/settings', 1), null);
 });
@@ -28,9 +28,14 @@ test('a long drag or a flick changes tabs', () => {
 test('detail routes stay on the tab that owns them', () => {
 	assert.equal(tabRoot('/you/cf-cal'), '/you');
 	assert.equal(tabRoot('/learn/q-origin'), null);
-	assert.equal(tabRoot('/learn/journal'), '/learn');
-	assert.equal(tabRoot('/week/plan'), '/more');
-	assert.equal(tabRoot('/plan/phase-logbook'), '/more');
+	assert.equal(tabRoot('/learn/journal'), '/more');
+	assert.equal(tabRoot('/week/plan'), '/you');
+	assert.equal(tabRoot('/plan/phase-logbook'), '/you');
+	assert.equal(tabRoot('/decisions'), '/you');
+	assert.equal(tabRoot('/learn/bank'), '/roadmap');
+	assert.equal(tabRoot('/learn/review'), '/roadmap');
+	assert.equal(tabRoot('/published/x/1'), '/roadmap');
+	assert.equal(tabRoot('/learn/formats'), '/learn');
 	assert.equal(tabRoot('/settings'), '/more');
 	assert.equal(tabRoot('/briefs/abc'), '/more');
 });

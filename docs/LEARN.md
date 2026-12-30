@@ -61,7 +61,17 @@ A quest's piece is never published by the app; Roadmap pieces can be (see [SOCIA
 
 ## Coach and the five tabs
 
-Tabs are Today, Learn, Week, Tasks and Library. Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the Roadmap post due today, else the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
+Tabs are Today, Week, Tasks, Posts and Learn (`src/lib/tabs.ts`). Three of them hold several views of the same work, with one switch under the top line:
+
+- **Tasks**: To do (`/you`, by day, with a brand filter in the address), Decide (`/decisions`, one question at a time) and Missions (`/plan`).
+- **Posts**: Roadmap (`/roadmap`), Bank (`/learn/bank`) and Posted (`/published`), with the Sunday review behind Posted.
+- **Learn**: Quests (`/learn`) and Formats (`/learn/formats`).
+
+Claude (`/talk`) and You (`/more`: belt, journal, study, briefs, settings) open from the top of every tab on a phone, and from the foot of the menu on wider screens. Addresses never changed, as pushes and Claude's own links use them.
+
+Every page opened from another one has the same `Back`: it returns to where you were and says its name (`src/lib/trail.ts`). Opened from a notification, it goes to the page's own parent. The menu keeps the mark on the tab you came from. Finishing a task, a post or the last decision offers what is next (`NextUp.svelte`). Pages slide in with Reduce Motion on too, because Baltha asked for motion.
+
+Today opens on one thing to do, picked by `morningNote` in `src/lib/learn/coach.ts`: the Roadmap post due today, else the brief's task for today, else a piece waiting in the bank, else the next quest. The same note goes out as the morning push (8 to 11) with how to prepare; an evening push (20 to 22) asks for the journal if it is still empty. `src/lib/server/coach.ts` runs one timer and records each send in `coach_sent`, so a slot is sent once a day.
 
 ## Belts, trees, dragons and achievements
 
@@ -92,7 +102,7 @@ XP leads somewhere now. All of it is counted from what is already stored (`src/l
 
 ## What posts brought and the Sunday review
 
-- Every post in Posted (`/learn/bank`) can log what it brought: replies, chats (real conversations), clients and a note (columns on `post_log`). It stays editable, as clients come late.
+- Every post in Posted (`/published`) can log what it brought: replies, chats (real conversations), clients and a note (columns on `post_log`). It stays editable, as clients come late.
 - XP rewards value, not activity (`src/lib/learn/results.ts`): logging pays 10 even for an honest zero, each chat 10, each client 50. Replies pay nothing. The XP lands on the day the post was first logged.
 - `/learn/review` ranks the last 7 days: top 3 "Do more of this", bottom 3 "Change or drop", and older posts still waiting for numbers. It ends with a note to Claude about next week; Claude reads `GET /api/v1/posts` and writes the Roadmap. On Sundays with posts, the morning note opens the review.
 

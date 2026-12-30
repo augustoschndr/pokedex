@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Back from '$lib/components/Back.svelte';
 	import { deserialize, enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { tick } from 'svelte';
@@ -160,7 +161,7 @@
 {#snippet arrow(next: boolean)}<svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d={next ? 'M7 4l5 5-5 5' : 'M11 4L6 9l5 5'} stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>{/snippet}
 
 <main class="step is-wide">
-	<a class="back-btn" href="/learn" onclick={(e) => { if (history.length > 1) { e.preventDefault(); history.back(); } }}>{@render arrow(false)}Back</a>
+	<Back href="/more" label="You" />
 	<div class="head">
 		<h1>Journal</h1>
 		<nav aria-label="Pages">

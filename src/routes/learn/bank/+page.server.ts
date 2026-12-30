@@ -1,14 +1,13 @@
 import { error, fail } from '@sveltejs/kit';
-import { contentBank, linkForm, logResultForm, markPosted, postLog, reviewPosts } from '$lib/server/learn';
+import { contentBank, markPosted } from '$lib/server/learn';
 import { duePiece } from '$lib/server/pieces';
-import { accounts } from '$lib/server/social';
+import { resultActions } from '$lib/server/result-actions';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	const due = duePiece(locals.user.id);
-	const log = postLog(locals.user.id);
-	return { connected: accounts(locals.user.id).length > 0, due: due && { id: due.id, title: due.title }, pieces: contentBank(locals.user.id), log, open: reviewPosts(locals.user.id).week.filter((p) => !p.brought).length };
+	return { due: due && { id: due.id, title: due.title }, pieces: contentBank(locals.user.id) };
 };
 
 export const actions: Actions = {
@@ -18,14 +17,6 @@ export const actions: Actions = {
 		if (typeof id !== 'string' || !markPosted(locals.user.id, id)) return fail(400, { message: 'Finish the quest first' });
 		return { posted: id };
 	},
-	result: async ({ locals, request }) => {
-		if (!locals.user) error(401, 'Unauthorized');
-		if (!logResultForm(locals.user.id, await request.formData())) return fail(400, { message: 'Check the numbers' });
-		return { logged: true };
-	},
-	link: async ({ locals, request }) => {
-		if (!locals.user) error(401, 'Unauthorized');
-		const problem = await linkForm(locals.user.id, await request.formData());
-		return problem ? fail(400, { message: problem }) : { linked: true };
-	}
+	// ResultForm lives on Posted now. A page left open from before still posts here.
+	...resultActions
 };

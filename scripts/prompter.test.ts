@@ -24,7 +24,7 @@ test('the teleprompter scrolls on a frame loop without a camera', () => {
 	assert.doesNotMatch(css, /height:\s*42%/);
 	assert.match(css, /\.prompter-stage \{ flex: 1/);
 	const detail = fs.readFileSync('src/lib/components/TaskDetail.svelte', 'utf8');
-	assert.match(detail, /class="back-btn"/);
+	assert.match(detail, /<Back href/);
 	assert.doesNotMatch(detail, /class="icon-btn"/);
 	const hooks = fs.readFileSync('src/hooks.server.ts', 'utf8');
 	assert.match(hooks, /camera=\(\)/);
