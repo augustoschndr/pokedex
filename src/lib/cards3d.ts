@@ -131,10 +131,12 @@ const BACK = `varying vec2 vUv; varying vec3 vView; uniform sampler2D map;
 void main(){ float b=vUv.x+vUv.y*.7+vView.x*1.4; gl_FragColor=vec4(texture2D(map,vUv).rgb+.10*pow(max(0.,1.-abs(b-.85)*1.7),3.),1.); }`;
 
 /** Card ids are two digits, art and belt from 1: "18" is the black belt in the first art. */
-export async function mountCard(canvas: HTMLCanvasElement, first: string) {
+export async function mountCard(canvas: HTMLCanvasElement, first: string, down = false) {
 	const u = { frame: { value: null as THREE.Texture | null }, bg: { value: null as THREE.Texture | null }, hero: { value: null as THREE.Texture | null }, foil: { value: 0 }, t: { value: 0 }, win: { value: new THREE.Vector4(...WIN) } };
-	const pose = { rx: 0, ry: 0, tx: 0, ty: 0, rest: 0, held: false, tap() { this.rest += Math.PI; }, hover(x: number, y: number) { this.ty = x * 0.9; this.tx = y * 0.6; } };
-	let turn: { t: number; id: string; set: THREE.Texture[]; big: boolean; worn: boolean } | null = null;
+	const face0 = down ? Math.PI : 0;
+	const pose = { rx: 0, ry: face0, tx: 0, ty: 0, rest: face0, held: false, tap() { this.rest += Math.PI; }, hover(x: number, y: number) { this.ty = x * 0.9; this.tx = y * 0.6; } };
+	/** With a `set` it changes into another card on the way. Without one it turns over, slowly: the day it is won. */
+	let turn: { t: number; id: string; set?: THREE.Texture[]; worn: boolean } | null = null;
 	let born = 0;
 
 	const card = new THREE.Group();
@@ -150,13 +152,16 @@ export async function mountCard(canvas: HTMLCanvasElement, first: string) {
 		}
 		let spin = 0, lift = 0;
 		if (turn) {
-			turn.t += dt / (turn.big ? 2.4 : 1.15);
+			turn.t += dt / (turn.set ? 1.15 : 2.4);
 			const x = Math.min(1, turn.t), e = x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2;
-			spin = e * TURN * (turn.big ? 3 : 1);
+			spin = e * (turn.set ? TURN : TURN * 2.5);
 			lift = Math.sin(x * Math.PI);
 			// Halfway through the spin the back is showing, so that is when it changes.
-			if (!turn.worn && e >= 0.5) { wear(turn.set, turn.id); turn.worn = true; }
-			if (x === 1) turn = null;
+			if (turn.set && !turn.worn && e >= 0.5) { wear(turn.set, turn.id); turn.worn = true; }
+			if (x === 1) {
+				if (!turn.set) { pose.ry -= Math.PI; pose.rest -= Math.PI; spin = 0; }
+				turn = null;
+			}
 		}
 		card.rotation.set(pose.rx, pose.ry + spin, 0);
 		card.scale.setScalar(1 + lift * 0.06);
@@ -230,15 +235,22 @@ export async function mountCard(canvas: HTMLCanvasElement, first: string) {
 	s.start();
 	return {
 		stop,
-		/** Spins to another card. `big` is the slow one, for the day it is won. */
-		async show(id: string, big = false) {
+		/** A card that lies face down turns over. `atOnce` skips the turn. */
+		uncover(atOnce = false) {
+			if (!down) return;
+			down = false;
+			if (atOnce) pose.ry = pose.rest = 0;
+			else turn = { t: 0, id: now, worn: true };
+		},
+		/** Spins to another card. */
+		async show(id: string) {
 			if (id === now) return;
 			now = id;
 			const set = await load(id);
 			if (now !== id) return;
 			set.forEach((t) => s.renderer.initTexture(t)); // on the GPU before the spin, so it never stutters
 			pose.rest = Math.round(pose.rest / TURN) * TURN; // a flipped card comes back to its front
-			turn = { t: 0, id, set, big, worn: false };
+			turn = { t: 0, id, set, worn: false };
 		}
 	};
 }

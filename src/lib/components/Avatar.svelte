@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import Back from './Back.svelte';
 	import ShareIcon from './ShareIcon.svelte';
+	import Shut from './Shut.svelte';
 	import { ARTS, beltAsk, beltOf, BELTS, BLACK, cardId, type BeltView } from '$lib/learn/belt';
 	import STAGES from '$lib/learn/stages.json';
 
@@ -173,8 +174,7 @@
 		<canvas bind:this={canvas} class:is-on={on} tabindex={on && own ? 0 : -1} aria-hidden={!own} role="img" aria-label="Your Avatar in {art.from}. Press Enter for a move, or the arrow keys to turn him."></canvas>
 		<div class="top"><Back href="/today" label="Today" /></div>
 		<div class="spot" bind:this={spot}><img class:is-over={on} src="{WORLD}-still.webp" alt="" width="800" height="905" />
-			<!-- The same place and size as the belt in the picture. -->
-			<svg class="shut" viewBox="0 0 800 905" fill="none" aria-hidden="true"><circle cx="392" cy="390" r="330" /><circle class="stitch" cx="392" cy="390" r="330" /><path d="M356 374v-30a36 36 0 0 1 72 0v30M338 374h108v84H338z" /></svg>
+			<div class="shut"><Shut /></div>
 		</div>
 		<p class="move" class:is-on={move && own} aria-hidden="true">{move ?? ''}</p>
 
@@ -233,9 +233,7 @@
 	/* The still picture sits where the 3D draws him, to the pixel. */
 	.spot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 	.spot img.is-over { visibility: hidden; }
-	.shut { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; stroke: var(--muted); stroke-width: 12; stroke-linejoin: round; stroke-linecap: round; }
-	.shut circle { fill: var(--fill); stroke: color-mix(in srgb, var(--ink) 16%, var(--bg)); stroke-width: 36; }
-	.shut .stitch { fill: none; stroke: var(--bg); stroke-width: 2; stroke-dasharray: 10 8; stroke-linecap: butt; }
+	.shut { position: absolute; inset: 0; opacity: 0; }
 	canvas, .spot img, .shut { transition: opacity 200ms var(--ease); }
 	.is-shut :is(canvas, .spot img) { opacity: 0; pointer-events: none; }
 	.is-shut .shut { opacity: 1; }

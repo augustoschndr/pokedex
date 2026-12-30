@@ -24,6 +24,8 @@ export const BELTS = [
 	{ name: 'Black', color: '#1b1917' }
 ] as const;
 export const BLACK = BELTS.length - 1;
+/** Avatars drawn so far, one a belt from the first white one. Each new look raises it. */
+export const LOOKS = 1;
 
 /**
  * Nobody earns the same black belt twice, so each big goal is another martial art, climbed from white to black.

@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { aboutExists } from '$lib/server/content';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
+import { learnProgress } from '$lib/server/learn';
 import { addNote, listNotes, markRead, removeNote } from '$lib/server/notes';
+import { ARTS, LOOKS } from '$lib/learn/belt';
 import { wakeClaude } from '$lib/server/wake';
 import type { RequestHandler } from './$types';
 
@@ -21,7 +23,8 @@ export const GET: RequestHandler = ({ request, getClientAddress }) => {
 	const notes = listNotes(principal.id);
 	markRead(principal.id, 'you', notes.at(-1)?.id ?? 0);
 	// `read` is what it was before this call, so a new note still stands out.
-	return json({ notes });
+	const { belt } = learnProgress(principal.id);
+	return json({ notes, belt: { rank: belt.now.rank, name: belt.now.name, art: ARTS[belt.now.art].name, next: belt.next.name, xp_left: belt.xpLeft, posts_left: belt.postsLeft, followers_left: belt.followersLeft, avatars: LOOKS } });
 };
 
 const aboutSchema = z.object({ kind: z.enum(['todo', 'week', 'piece']), id: z.string().min(1).max(200) }).nullable().default(null);
