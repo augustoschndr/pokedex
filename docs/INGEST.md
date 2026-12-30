@@ -173,7 +173,9 @@ Send the words back with `POST /api/v1/journal` and `ingest:write`: `{ "id": 31,
 { "notes": [{ "id": 12, "from": "you", "about": { "kind": "todo", "id": "cf-cal", "title": "Do the thing" }, "text": "I do this by hand now.", "at": "2026-12-27T17:30:00-03:00", "read": false }] }
 ```
 
-When `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` are set, a note, a comment on a step, a journal page to type, a decision answer or the Sunday review calls that URL about 15 seconds after the last one. The call says only that something is new, never what was written: read `notes`, `todos` and `decisions/answers` for that. The values come from the API trigger of Claude's scheduled task (claude.ai/code/routines). An ingest that carries one note and no tasks or posts opens that note's task or post when the push is tapped.
+The answer also has `belt`: the card Baltha has (`rank`, 0 is the first white one), what the next one still asks for (`xp_left`, `posts_left`, `followers_left`), and `avatars`, how many looks are drawn. The next look is made when the next card is close (`posts_left` 3 or fewer and `xp_left` 180 or fewer), so the card and the Avatar are uncovered together. A `rank` of `avatars` or more means the card came first.
+
+When `CLAUDE_WAKE_URL` and `CLAUDE_WAKE_TOKEN` are set, a note, a comment on a step, a journal page to type, a decision answer, the Sunday review or a new card calls that URL about 15 seconds after the last one. The call says only that something is new, never what was written: read `notes`, `todos` and `decisions/answers` for that. The values come from the API trigger of Claude's scheduled task (claude.ai/code/routines). An ingest that carries one note and no tasks or posts opens that note's task or post when the push is tapped.
 
 Read them at the start of every update, change what they ask for, and answer with `notes` in the next ingest.
 
