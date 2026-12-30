@@ -831,6 +831,10 @@ try {
 	check(heard.text === 'The list changed' && heard.about.title === 'Agreed task' && heard.read === false, 'Claude reads the note with its task');
 	check((await api('/api/v1/notes', { bearer: token })).json.notes.at(-1).read === true, 'a fetched note is marked read');
 	check((await api('/api/v1/notes', { method: 'DELETE', cookie, body: { id: heard.id } })).status === 409, 'a read note cannot be taken back');
+	const card = (await api('/api/v1/notes', { bearer: token })).json.belt;
+	check(card.rank === 0 && card.avatars >= 1 && card.posts_left <= 9 && card.next === 'Yellow belt', 'Claude sees the card Baltha has and how far the next one is');
+	check((await api('/api/v1/me/belt', { method: 'POST', cookie, body: { rank: 9 } })).status === 200 && (await api('/api/v1/notes', { bearer: token })).json.belt.rank === 0, 'a card that was not won cannot be marked as shown');
+	check((await api('/api/v1/me/belt', { method: 'POST', cookie, body: {} })).status === 400, 'the card shown needs its rank');
 	check((await form('/belt?/reward', { at: '9', text: 'A good dinner' })).type === 'success', 'reward saved');
 	check((await form('/belt?/followers', { count: '1.240' })).type === 'success', 'followers saved');
 	check((await form('/belt?/followers', { count: 'many' })).type === 'failure', 'followers need a number');
