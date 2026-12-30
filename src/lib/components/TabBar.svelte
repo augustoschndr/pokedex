@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { WEEKLY_LETTERS, WEEKLY_POSTS } from '$lib/learn/course';
 	import { iconSvgHref } from '$lib/icons';
-	import { cardId } from '$lib/learn/belt';
+	import { faceOf } from '$lib/learn/belt';
 	import { YOU } from '$lib/tabs';
 
 	let {
@@ -80,7 +80,7 @@
 				<p class="side-card-sub">Letter {Math.min(side.rhythm.letters, WEEKLY_LETTERS)} of {WEEKLY_LETTERS}, journal {Math.min(side.rhythm.journal, side.rhythm.ask.journal)} of {side.rhythm.ask.journal}, Trees {Math.min(side.rhythm.trees, side.rhythm.ask.trees)} of {side.rhythm.ask.trees}</p>
 			</a>
 			<a class="side-row side-me" href="/talk" aria-current={path === '/talk' ? 'page' : undefined}><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path class="shape" d="M20 11.4c0 4-3.6 7.2-8 7.2-1 0-2-.2-2.9-.5L4.8 19.6l1.2-3.5A6.8 6.8 0 0 1 4 11.4c0-4 3.6-7.2 8-7.2s8 3.2 8 7.2Z" /></svg><span>Claude</span>{#if side.unread}<span class="side-n is-new">{side.unread} new</span><span class="tab-dot"></span>{/if}</a>
-			<a class="side-row side-me" href={YOU} aria-current={path === YOU ? 'page' : undefined}><img src="/cards/{cardId(side.belt.now)}-char.webp" alt="" width="24" height="24" /><span>You</span><span class="side-n">{side.streak}-day streak</span></a>
+			<a class="side-row side-me" href={YOU} aria-current={path === YOU ? 'page' : undefined}><img src={faceOf(side.belt.now.rank)} alt="" width="24" height="24" style:border-color={side.belt.now.color} /><span>You</span><span class="side-n">{side.streak}-day streak</span></a>
 		</div>
 	{/if}
 </nav>
