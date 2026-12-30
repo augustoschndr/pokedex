@@ -57,7 +57,7 @@
 </script>
 
 <div class="spot" role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : 'true'}>
-	<div class="still" class:is-over={on}>
+	<div class="still" class:is-over={on} class:is-down={covered}>
 		<div class="window"><img src="/cards/{id}-bg.webp" alt="" /><img src="/cards/{id}-char.webp" alt="" /></div>
 		<img class="print" src="/cards/{id}-frame.webp" alt="" />
 		{#if down}<img class="back" class:is-off={settled} src="/cards/back.webp" alt="" />{/if}
@@ -72,6 +72,8 @@
 	.window { position: absolute; left: 7.59%; top: 14.16%; width: 84.87%; height: 66.32%; overflow: hidden; }
 	.window img { position: absolute; inset: -3.76%; width: 107.52%; max-width: none; height: 107.52%; }
 	.print { position: absolute; inset: 0; width: 100%; height: 100%; }
+	/* The face stays hidden even if it loads before the back does. */
+	.is-down :is(.window, .print) { visibility: hidden; }
 	.back { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 400ms var(--ease); }
 	.back.is-off { opacity: 0; }
 	canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
