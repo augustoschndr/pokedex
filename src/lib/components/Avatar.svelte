@@ -7,7 +7,7 @@
 	import STAGES from '$lib/learn/stages.json';
 
 	// The Avatar stands in front of his world, and the belt runs around it. The still picture is there with the page; the
-	// 3D takes over when it is ready, and if it can't, the still one stays.
+	// moving one takes over when it is ready, and if it can't, the still one stays.
 	// He moves with Reduce Motion on too: Baltha asked for that.
 	// shortcut: one world and the beginner's look for every belt; each later look is made only once its card is won.
 	// The still picture wears white until then too, whatever the belt.
@@ -20,6 +20,8 @@
 	const at = $derived(picked ?? belt.now.step);
 	const own = $derived(at <= belt.now.step);
 	const need = $derived(beltOf(belt.now.art * BLACK + at));
+	/** Words on the belt's own colour: black up to green, then white. All above 4.5 to 1. */
+	const onBelt = $derived(at < 4 ? '#000' : '#fff');
 	const n = (value: number) => value.toLocaleString('en');
 	const line = $derived(
 		at === belt.now.step || at === belt.now.step + 1
@@ -85,6 +87,8 @@
 		clearTimeout(settling);
 		settling = setTimeout(() => { if (i <= belt.now.step) him?.play('Ties his belt'); }, 350);
 	}
+
+	$effect(() => him?.hide(!own));
 
 	// ---------------------------------------------- in and out of the world
 	let closing: ReturnType<typeof setTimeout>;
@@ -169,15 +173,14 @@
 <svelte:window onkeydown={(e) => { if (e.key === 'Escape' && inside && !sheet.open) go(false); }} />
 
 <div class="avatar">
-	<div class="scene" class:is-shut={!own} class:is-inside={inside} class:is-full={full} style:--rest="{rest}px" bind:this={scene}>
+	<div class="scene" class:is-shut={!own} class:is-inside={inside} class:is-full={full} style:--rest="{rest}px" style:--belt={BELTS[at].color} style:--on-belt={onBelt} bind:this={scene}>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_interactive_element_to_noninteractive_role -->
 		<canvas bind:this={canvas} class:is-on={on} tabindex={on && own ? 0 : -1} aria-hidden={!own} role="img" aria-label="Your Avatar in {art.from}. Press Enter for a move, or the arrow keys to turn him."></canvas>
 		<div class="top"><Back href="/today" label="Today" /></div>
-		<div class="spot" bind:this={spot}><img class:is-over={on} src="{WORLD}-still.webp" alt="" width="800" height="905" />
+		<div class="spot" bind:this={spot}><img class:is-over={on} src="{WORLD}-still.webp?v=2" alt="" width="800" height="905" />
 			<div class="shut"><Shut /></div>
+			<p class="move" class:is-on={move && own} aria-hidden="true">{move ?? ''}</p>
 		</div>
-		<p class="move" class:is-on={move && own} aria-hidden="true">{move ?? ''}</p>
-
 		<div class="panel" inert={inside}>
 			<div class="words" aria-live="polite">
 				<p class="level">{BELTS[at].name} belt</p>
@@ -229,18 +232,20 @@
 	.is-inside::after { opacity: 1; }
 	.top { position: relative; z-index: 2; align-self: flex-start; padding: calc(16px + var(--sat)) var(--pad) 0; }
 	.is-inside .top { visibility: hidden; }
-	.spot { position: relative; flex: 1 0 260px; height: 0; pointer-events: none; }
-	/* The still picture sits where the 3D draws him, to the pixel. */
+	/* His head comes up between the two buttons at the top, so the window can be bigger. */
+	.spot { position: relative; flex: 1 0 300px; height: 0; margin-top: -44px; pointer-events: none; }
+	/* The still picture sits where the moving one is, to the pixel. */
 	.spot img { display: block; width: 100%; height: 100%; object-fit: contain; }
 	.spot img.is-over { visibility: hidden; }
 	.shut { position: absolute; inset: 0; opacity: 0; }
 	canvas, .spot img, .shut { transition: opacity 200ms var(--ease); }
 	.is-shut :is(canvas, .spot img) { opacity: 0; pointer-events: none; }
 	.is-shut .shut { opacity: 1; }
-	.move { position: absolute; z-index: 1; left: 50%; top: calc(20px + var(--sat)); padding: 6px 14px; border-radius: 99px; background: rgba(23, 21, 19, 0.9); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translate(-50%, -6px); transition: opacity 200ms var(--ease), transform 200ms var(--ease); pointer-events: none; }
-	.is-inside .move { top: calc(64px + var(--sat)); }
+	/* On the line of the belt's name, clear of him. */
+	.move { position: absolute; z-index: 2; right: var(--pad); bottom: -26px; padding: 5px 12px; border-radius: 99px; background: rgba(23, 21, 19, 0.9); color: #fff; font-size: 14px; font-weight: 500; white-space: nowrap; opacity: 0; transform: translateY(6px); transition: opacity 200ms var(--ease), transform 200ms var(--ease); }
+	.is-inside .move { right: auto; left: 50%; top: 48px; bottom: auto; translate: -50%; }
 	.move:empty { background: none; }
-	.move.is-on { opacity: 1; transform: translate(-50%, 0); }
+	.move.is-on { opacity: 1; transform: none; }
 
 	.panel { position: relative; z-index: 1; transition: transform 300ms var(--ease), opacity 200ms var(--ease), visibility 300ms; }
 	.is-inside .panel { opacity: 0; transform: translateY(40px); visibility: hidden; }
@@ -259,10 +264,12 @@
 	.belts img { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
 
 	/* Dark in both themes, like the one black card on every screen. */
-	.drawer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; margin: 12px 10px 0; padding: 12px 12px 12px 20px; border-radius: 24px; background: #171513; color: #fff; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+	.drawer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; margin: 16px var(--pad) 0; padding: 12px 12px 12px 20px; border-radius: 24px; background: #171513; color: #fff; font-size: 15px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 	:global([data-theme='dark']) .drawer { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); }
 	.drawer p { text-wrap: balance; }
+	.drawer p:only-child { margin-right: 8px; }
 	.drawer button, .leave, .send { flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: #f0b840; color: #171513; font-weight: 600; white-space: nowrap; touch-action: manipulation; transition: transform 140ms var(--ease); }
+	.drawer button { background: var(--belt); color: var(--on-belt); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28); } /* the black belt on the black drawer */
 	.share { position: absolute; z-index: 2; right: calc(var(--pad) - 6px); top: calc(8px + var(--sat)); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); touch-action: manipulation; transition: transform 140ms var(--ease); }
 	.share :global(svg) { color: inherit; }
 	.is-inside .share { background: rgba(23, 21, 19, 0.6); color: #fff; }
@@ -278,6 +285,10 @@
 	.close { margin-top: 4px; border: 0; border-radius: 99px; background: none; font-weight: 600; transition: transform 140ms var(--ease); }
 	@starting-style { .sheet[open] { opacity: 0; transform: translateY(16px) scale(0.97); } }
 
+	/* A short phone: the whole "Step inside" container stays above the tab bar. */
+	@media (max-width: 743px) and (max-height: 700px) {
+		.spot { flex-basis: 278px; }
+	}
 	@media (max-width: 743px) {
 		/* The words keep their place while the scene grows to the whole screen. */
 		.scene.is-full { position: fixed; inset: 0; height: 100dvh; padding-bottom: calc(100dvh - var(--rest)); }
@@ -289,6 +300,7 @@
 		.is-inside .top { visibility: hidden; }
 		.drawer { margin-inline: 0; }
 		.words { padding: 0; }
+		.move { right: 0; }
 		.share { top: 0; right: 0; }
 		.is-inside .share { top: 16px; right: 16px; }
 		.leave { top: 16px; left: 16px; }

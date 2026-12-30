@@ -23,7 +23,7 @@
 	let gone = false, late = false;
 	const later: ReturnType<typeof setTimeout>[] = [];
 
-	/** The 3D of him loads once the card lies still, so its turn never stutters. Without it the still picture is shown. */
+	/** The moving picture of him loads once the card lies still, so its turn never stutters. Without it the still picture is shown. */
 	function fetchHim() {
 		return (coming ??= (async () => {
 			try {
@@ -82,7 +82,7 @@
 		{#if !window_}<div class="won-card"><CardArt id={cardId(won)} down onup={turned} /></div>{/if}
 		<div class="him" class:is-on={window_} class:is-open={open}>
 			<canvas bind:this={canvas} class:is-drawn={drawn} aria-hidden="true" {@attach watch}></canvas>
-			{#if !drawn}<img src="{WORLD}-still.webp" alt="" />{/if}
+			{#if !drawn}<img src="{WORLD}-still.webp?v=2" alt="" />{/if}
 			<div class="shut"><Shut {open} /></div>
 		</div>
 		{#if up && !window_}<Burst />{/if}

@@ -1,38 +1,38 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-// The Avatar on the You page: a 3D body with a painted skin, in front of a painted world. Import it with `import()` from
+// The Avatar on the You page: short painted clips of him, cut out, in front of a painted world. Import it with `import()` from
 // a mounted component, like cards3d.ts, so no other page pays for it.
 // Units are the painting's own: 787 wide, 1400 high, y downwards. The camera has no perspective; the world's depth map gives the distances.
 
 const W = 787, H = 1400, TAU = Math.PI * 2;
-/** Where he stands in the painting, and how many of its units a metre is. */
-const FEET = [345, 1282], METRE = 520, TALL = 1.7;
+/** Where he stands in the painting. */
+const FEET = [345, 1282];
+/** His picture in the painting: left, top, width, height. Every clip and turned view is this same 3 by 4 picture. */
+const HIM = [22, 392, 692, 924];
 /** How near he is in the depth map: 0 the horizon, 1 the lens. */
 const HERO = 0.72;
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ss = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
-/** Rises from a to b, falls from c to d. */
-const up = (t: number, a: number, b: number, c: number, d: number) => ss(a, b, t) * (1 - ss(c, d, t));
-const hump = (t: number, a: number, len: number) => Math.sin(clamp((t - a) / len) * Math.PI);
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
 
-/** What a move can set. Angles in radians, distances in metres. Everything goes back to zero by itself. */
-const zero = () => ({ hop: 0, squat: 0, spin: 0, bow: 0, lean: 0, twist: 0, nod: 0, tilt: 0, face: 0, brow: 0, gx: 0, gy: 0, stance: 0, tie: 0, tug: 0, wide: 0, flap: 0, scratch: 0, step: 0 });
-type Pose = ReturnType<typeof zero>;
-
-/** A white belt's moves: shy and curious. He tries, wobbles, and is a little surprised when it works. */
-const MOVES: Record<string, [number, (t: number, p: Pose) => void]> = {
-	'Ties his belt': [3.9, (t, p) => { p.tie = up(t, 0.1, 0.55, 2.35, 2.9); p.tug = hump(t, 0.75, 0.42) + hump(t, 1.35, 0.6) * 1.3; p.nod = up(t, 0.15, 0.6, 2.1, 2.6) * 0.42; p.gy = up(t, 0.1, 0.35, 2.1, 2.3); p.bow = p.tie * 0.12; p.squat = p.tug * 0.02; p.brow = up(t, 2.4, 2.6, 3.2, 3.6) * 1.1; }],
-	'Looks around': [3.8, (t, p) => { p.gx = -up(t, 0.1, 0.3, 1.25, 1.5) + up(t, 1.35, 1.6, 2.7, 3); p.face = -up(t, 0.3, 0.8, 1.3, 1.8) * 0.8 + up(t, 1.5, 2.1, 2.7, 3.3) * 0.85; p.twist = p.face * 0.32; p.tilt = p.face * 0.12; p.brow = up(t, 1.7, 1.95, 2.7, 3.1); }],
-	'Tries to balance': [3.6, (t, p) => { const w = up(t, 0.2, 0.7, 2.2, 2.7); p.step = w; p.wide = w; p.flap = w * Math.sin(t * 8.5); p.lean = w * Math.sin((t - 0.2) * 5) * 0.13; p.tilt = -p.lean * 0.8; p.brow = w; p.gy = w * 0.6; p.squat = up(t, 2.45, 2.65, 2.7, 3.1) * 0.05; }],
-	'Small hop': [2.5, (t, p) => { p.squat = up(t, 0.12, 0.5, 0.56, 0.68) * 0.16 + up(t, 1.02, 1.12, 1.16, 1.6) * 0.17; p.hop = hump(t, 0.62, 0.42) * 0.16; p.bow = p.squat * 1.3; p.nod = -p.squat; p.wide = up(t, 0.55, 0.78, 0.95, 1.45) * 0.75; p.brow = up(t, 0.6, 0.75, 2, 2.4) * 1.2; p.gy = up(t, 0.1, 0.3, 0.5, 0.7); }],
-	'Tries the stance': [4.4, (t, p) => { p.stance = up(t, 0.1, 0.8, 3, 3.9); p.brow = up(t, 2.6, 2.9, 3.6, 4.1); p.gx = up(t, 2, 2.2, 2.7, 3) * -1; p.tilt = up(t, 2, 2.3, 2.7, 3.1) * 0.1; }],
-	'Where do I go?': [4.2, (t, p) => { p.spin = Math.PI * (ss(0.9, 1.75, t) + ss(2.6, 3.45, t)); p.scratch = up(t, 0.1, 0.6, 0.75, 1.1) + up(t, 1.6, 2, 2.4, 2.9); p.hop = (Math.abs(Math.sin(clamp((t - 0.9) / 0.85) * TAU)) + Math.abs(Math.sin(clamp((t - 2.6) / 0.85) * TAU))) * 0.014; p.tilt = up(t, 1.6, 1.9, 2.3, 2.7) * 0.2; p.brow = up(t, 3.4, 3.6, 3.8, 4.1); }]
+/**
+ * A white belt's moves: shy and curious. He tries, wobbles, and is a little surprised when it works.
+ * Each is a clip `<world>-<file>.mp4`: his colours on the left half, his shape in grey on the right. It starts and ends in the pose
+ * he stands in. `tall`: a picture that also has room over his head. `air`: from when to when his feet are off the ground.
+ * `waist`: where his belt goes when his body leaves its place, as [picture number, how far down], so its colour follows.
+ */
+const MOVES: Record<string, { file: string; tall?: number; air?: [number, number]; waist?: [number, number][] }> = {
+	'Ties his belt': { file: 'tie' },
+	'Looks around': { file: 'look' },
+	'Tries to balance': { file: 'balance' },
+	'Small hop': { file: 'hop', tall: 1.125, air: [0.58, 1.12], waist: [[5, 0], [7, 0.015], [8, 0.032], [10, 0.059], [12, 0.061], [13, 0.051], [14, -0.057], [16, -0.073], [18, -0.09], [20, -0.097], [24, -0.093], [25, -0.084], [26, -0.061], [27, -0.016], [28, -0.016], [29, 0.035], [30, 0.048], [35, 0.058], [37, 0.046], [39, 0.039], [41, 0.017], [43, 0.007], [68, 0.004], [70, 0]] },
+	'Where do I go?': { file: 'where' }
 };
 export const MOVE_NAMES = Object.keys(MOVES);
+/** All the way round, on four sheets of 6 by 2 views, and the part of his picture that each view holds. */
+const VIEWS = 48, SHEETS = 4, VIEW = [0.223611, 0.017708, 0.533333, 0.982292];
 
 const FLAT = 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}';
 // The painting slid by its own depth, so near stones move more than the far city, and the belt stitched around the window.
@@ -57,42 +57,22 @@ float shade=soft*smoothstep(30.,-8.,length(k-vec2(5.,16.))-hole.z-BAND),in2=1.-s
 gl_FragColor=vec4(mix(vec3(.13,.08,.06)*shade,c,in2),mix(shade,1.,in2));}`; // premultiplied: outside the belt the page shows through
 const PAINT = 'varying vec2 v;uniform sampler2D map;uniform float alpha;void main(){gl_FragColor=texture2D(map,v)*alpha;}';
 const DISC = 'varying vec2 v;uniform vec4 col;void main(){float a=col.a*(1.-smoothstep(.15,1.,length(v*2.-1.)));gl_FragColor=vec4(col.rgb*a,a);}';
-// `rest` is a point's place on the standing body, whatever the skeleton does: the face and the belt are found by it.
-const SKIN = `#include <common>
-#include <skinning_pars_vertex>
-uniform mat4 toRest;uniform float fat;varying vec2 v;varying vec3 rest,vN;varying float front;
-void main(){v=uv;rest=(toRest*vec4(position,1.)).xyz;front=normal.z;
-#include <skinbase_vertex>
-#include <begin_vertex>
-#include <beginnormal_vertex>
-#include <skinnormal_vertex>
-#include <skinning_vertex>
-vN=normalize(normalMatrix*objectNormal);vec4 m=modelViewMatrix*vec4(transformed,1.);m.xyz+=vN*fat;m.z-=fat*5.;gl_Position=projectionMatrix*m;}`;
-const BODY = `varying vec2 v;varying vec3 rest,vN;varying float front;uniform sampler2D map,face;uniform vec2 eyes;uniform float brow,blink,light;uniform vec3 belt;
-float blob(vec2 p,vec2 c,vec2 r){vec2 q=(p-c)/r;return exp(-dot(q,q));}
-void main(){vec3 c=texture2D(map,v).rgb;
-// the drawing's own face, so the eyes look, blink and worry without a bone in them
-vec2 p=vec2(600.+1500.*rest.x,900.-1500.*(rest.y-.58)),L=vec2(569.5,175.),R=vec2(630.,175.);
-float on=smoothstep(74.,62.,abs(p.x-600.))*smoothstep(112.,124.,p.y)*smoothstep(318.,300.,p.y)*smoothstep(-.02,.0,rest.z)*smoothstep(-.35,-.1,front);
-if(on>0.){vec2 q=p;vec2 a=(p-L)/vec2(12.,8.5),b=(p-R)/vec2(12.,8.5);float ka=exp(-pow(dot(a,a),2.)),kb=exp(-pow(dot(b,b),2.));q-=max(ka,kb)*eyes;
-q.y+=brow*(blob(p,vec2(587.,146.),vec2(17.,11.))+blob(p,vec2(613.,144.),vec2(17.,11.)))*5.;
-vec3 f=texture2D(face,(q-vec2(480.,90.))/240.).rgb;
-vec2 e=p.x<600.?p-L:p-R;float lid=1.-smoothstep(.8,1.,length(e/vec2(19.,11.5))),low=mix(-12.,5.,blink)-e.x*e.x*.012;
-vec3 skin=texture2D(face,(vec2(p.x,160.)-vec2(480.,90.))/240.).rgb;f=mix(f,skin*.93,lid*step(.01,blink)*smoothstep(low+1.,low-1.,e.y));f=mix(f,vec3(.16,.08,.06),lid*step(.01,blink)*smoothstep(2.2,.8,abs(e.y-low)));
-c=mix(c,f,on);}
-// the cloth of his belt takes the colour of the belt he wears
-float lum=dot(c,vec3(.3,.6,.1)),cloth=smoothstep(.3,.42,lum)*smoothstep(.17,.1,c.r-c.b)*smoothstep(.672,.66,rest.y)*step(.48,rest.y)*step(abs(rest.x),.105);
-c=mix(c,belt*(.25+lum*.95)+max(0.,lum-.78)*.5*(1.-dot(belt,vec3(.33))),cloth*step(dot(belt,vec3(.3,.6,.1)),.93));
-vec3 n=normalize(vN);float rim=1.-abs(n.z);
-c*=1.-vec3(.34,.28,.16)*smoothstep(.25,1.,rim)*smoothstep(.0,.8,dot(n.xy,vec2(.76,-.65)));
-c+=vec3(1.,.6,.26)*light*smoothstep(.5,.86,rim)*smoothstep(.15,.65,dot(n.xy,vec2(-.72,.69)))*.62;
-gl_FragColor=vec4(c,1.);}`;
-const INK = 'uniform vec3 ink;void main(){gl_FragColor=vec4(ink,1.);}';
+// Two pictures of him, one fading into the other. `at`: where the picture is in its file, `box`: which part of him it holds, `matte`: how far right his shape is, 0 when the file is see-through itself.
+const BODY = `varying vec2 v;uniform sampler2D mapA,mapB;uniform vec4 atA,atB,boxA,boxB;uniform float matteA,matteB,fade,waist;uniform vec3 belt;
+vec4 pic(sampler2D m,vec4 at,vec4 box,float matte){vec2 q=(v-box.xy)/box.zw;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return vec4(0.);
+float rim=smoothstep(1.,.985,q.x);q=at.xy+clamp(q,.002,.998)*at.zw;vec4 c=texture2D(m,q);if(matte>0.){float a=smoothstep(.05,.95,texture2D(m,q+vec2(matte,0.)).r)*rim;c=vec4(c.rgb*a,a);}return c;}
+void main(){vec4 c=pic(mapB,atB,boxB,matteB);if(fade<1.)c=mix(pic(mapA,atA,boxA,matteA),c,fade);
+// the white cloth of his belt takes the colour of the belt he wears
+float lum=dot(c.rgb,vec3(.3,.6,.1)),cloth=smoothstep(.3,.45,lum)*smoothstep(.24,.16,c.r-c.b)*smoothstep(.405,.418,v.y-waist)*smoothstep(.58,.56,v.y-waist)*step(dot(belt,vec3(.3,.6,.1)),.9);
+c.rgb=mix(c.rgb,belt*(.2+lum*.95)*c.a,cloth);gl_FragColor=c;}`;
 
 /** The parts of the painting that are cut out, and where they sit in it. */
 const CUT = { gull: [129.62, 337.95, 229.93, 411.5], sap: [527.75, 764.88, 734.53, 1174.84], bag: [409.96, 1084.83, 559.64, 1224.74] } as const;
 
 type Sheet = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; at: Float32Array };
+type Clip = { video: HTMLVideoElement; look: Look };
+/** A picture of him: the texture, where in it, which part of him, and how far right his shape is. */
+type Look = { map: THREE.Texture; at: number[]; box: number[]; matte: number };
 type Bend = (x: number, y: number, out: [number, number]) => void;
 
 export type Avatar = Awaited<ReturnType<typeof mountAvatar>>;
@@ -102,7 +82,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 	renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the pictures are shown as painted, nothing is converted
 	const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 1, 0, -1, -4000, 4000);
-	const textures: THREE.Texture[] = [];
+	const textures: THREE.Texture[] = [], clips: Record<string, Clip> = {};
 	const picture = async (name: string, straight = false) => {
 		const t = await new THREE.TextureLoader().loadAsync(`${base}-${name}`);
 		t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.premultiplyAlpha = !straight; t.needsUpdate = true;
@@ -112,21 +92,21 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	let gone = false;
 	const stopParts = () => {
 		gone = true;
+		for (const { video } of Object.values(clips)) { video.pause(); video.removeAttribute('src'); video.load(); }
 		scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
 		textures.forEach((t) => t.dispose());
 		renderer.dispose();
 		renderer.forceContextLoss();
 	};
 
-	// The app's content policy blocks WebAssembly and blob: links, so the body is not packed and its skin is a file of its own.
 	let made;
 	try {
-		made = await Promise.all([picture('plate.webp'), picture('depth.png', true), picture('gull.webp'), picture('sap.webp'), picture('bag.webp'), picture('face.webp'), picture('him.webp'), new GLTFLoader().loadAsync(`${base}-him.glb`)]);
+		made = await Promise.all([picture('plate.webp'), picture('depth.png', true), picture('gull.webp'), picture('sap.webp'), picture('bag.webp'), picture('stand.webp')]);
 	} catch (error) {
 		stopParts();
 		throw error;
 	}
-	const [plate, depth, gull, sap, bag, face, paint, body] = made;
+	const [plate, depth, gull, sap, bag, front] = made;
 
 	// ------------------------------------------------ the flat parts
 	function sheet(fragment: string, uniforms: Record<string, THREE.IUniform>, box: readonly number[], nx: number, ny: number, order: number): Sheet {
@@ -162,123 +142,96 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	};
 
 	// ------------------------------------------------ him
-	const him = new THREE.Group(), inner = body.scene;
-	him.add(inner);
-	scene.add(him);
-	let skinned: THREE.SkinnedMesh | null = null;
-	const bones: Record<string, THREE.Bone> = {};
-	inner.traverse((o) => { if (o instanceof THREE.SkinnedMesh) skinned = o; if (o instanceof THREE.Bone) bones[o.name] = o; });
-	if (!skinned) { stopParts(); throw new Error('No body in the file'); }
-	const skin = skinned as THREE.SkinnedMesh;
-	paint.generateMipmaps = true; paint.minFilter = THREE.LinearMipmapLinearFilter; paint.anisotropy = 4;
-	(skin.material as THREE.Material).dispose();
-	// The body's box in the file against its real size gives every point's place on the standing body.
-	skin.geometry.computeBoundingBox();
-	const file = skin.geometry.boundingBox!, small = [-0.30563, 0, -0.09537], big = [0.30539, 1.15228, 0.12372];
-	const toRest = new THREE.Matrix4(), size = [0, 1, 2].map((i) => (big[i] - small[i]) / (file.max.getComponent(i) - file.min.getComponent(i)));
-	toRest.makeScale(size[0], size[1], size[2]).setPosition(small[0] - file.min.x * size[0], small[1] - file.min.y * size[1], small[2] - file.min.z * size[2]);
-	const look3 = { map: { value: paint }, face: { value: face }, toRest: { value: toRest }, fat: { value: 0 }, eyes: { value: new THREE.Vector2() }, brow: { value: 0 }, blink: { value: 0 }, light: { value: 1 }, belt: { value: new THREE.Vector3(1, 1, 1) } };
-	skin.material = new THREE.ShaderMaterial({ uniforms: look3, vertexShader: SKIN, fragmentShader: BODY, transparent: true });
-	skin.frustumCulled = false;
-	skin.renderOrder = 5;
-	const line = new THREE.SkinnedMesh(skin.geometry, new THREE.ShaderMaterial({ uniforms: { toRest: { value: toRest }, fat: { value: 1.5 }, ink: { value: new THREE.Vector3(0.12, 0.06, 0.06) } }, vertexShader: SKIN, fragmentShader: INK, side: THREE.BackSide, transparent: true }));
-	line.bind(skin.skeleton, skin.bindMatrix);
-	line.frustumCulled = false;
-	line.renderOrder = 4;
-	skin.parent!.add(line);
-	const mixer = new THREE.AnimationMixer(inner), stand = Object.values(bones).map((b) => ({ b, q: b.quaternion.clone(), p: b.position.clone(), q2: new THREE.Quaternion(), p2: new THREE.Vector3() }));
-	const clip = body.animations[0] && mixer.clipAction(body.animations[0]);
-	clip?.play();
-
-	// The skeleton is moved in the body's own directions (x his left, y up, z forward), whatever way each bone points.
-	const Q = new THREE.Quaternion(), P1 = new THREE.Quaternion(), E = new THREE.Euler(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), V = new THREE.Vector3(), U = new THREE.Vector3(), N = new THREE.Vector3();
-	const parentTurn = (b: THREE.Object3D) => { b.parent!.updateWorldMatrix(true, false); return b.parent!.getWorldQuaternion(P1); };
-	/** Turns a bone by a rotation given in the body's directions. */
-	function turnBone(b: THREE.Bone, by: THREE.Quaternion) { const p = parentTurn(b); b.quaternion.premultiply(p).premultiply(by).premultiply(p.invert()); b.updateWorldMatrix(false, false); }
-	const rot = (name: string, x: number, y: number, z: number) => turnBone(bones[name], Q.setFromEuler(E.set(x, y, z)));
-	const place = (name: string, out: THREE.Vector3) => { bones[name].updateWorldMatrix(true, false); return out.setFromMatrixPosition(bones[name].matrixWorld); };
-	/** Two bones reach for a point. `pole` is the side the elbow or knee goes to. */
-	function reach(upper: string, lower: string, end: string, target: THREE.Vector3, pole: THREE.Vector3) {
-		place(upper, A); place(lower, B); place(end, C);
-		const l1 = A.distanceTo(B), l2 = B.distanceTo(C), d = clamp(A.distanceTo(target), 0.05, (l1 + l2) * 0.998);
-		const dir = V.copy(target).sub(A).normalize(), out = N.copy(pole).addScaledVector(dir, -pole.dot(dir)).normalize();
-		const cos = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), knee = U.copy(A).addScaledVector(dir, cos * l1).addScaledVector(out, Math.sqrt(1 - cos * cos) * l1);
-		turnBone(bones[upper], Q.setFromUnitVectors(B.sub(A).normalize(), knee.clone().sub(A).normalize()));
-		place(lower, B); place(end, C);
-		turnBone(bones[lower], Q.setFromUnitVectors(C.sub(B).normalize(), T.copy(target).sub(B).normalize()));
+	const WHOLE = [0, 0, 1, 1], standing: Look = { map: front, at: WHOLE, box: WHOLE, matte: 0 };
+	const paint = { mapA: { value: front }, mapB: { value: front }, atA: { value: new THREE.Vector4() }, atB: { value: new THREE.Vector4() }, boxA: { value: new THREE.Vector4() }, boxB: { value: new THREE.Vector4() }, matteA: { value: 0 }, matteB: { value: 0 }, fade: { value: 1 }, waist: { value: 0 }, belt: { value: new THREE.Vector3(1, 1, 1) } };
+	{ // the sheet reaches over his head, for the clips that need the room
+		const over = HIM[3] * 0.125, body = sheet(BODY, paint, [HIM[0], HIM[1] - over, HIM[0] + HIM[2], HIM[1] + HIM[3]], 1, 1, 5), uv = body.mesh.geometry.attributes.uv.array as Float32Array;
+		for (let i = 1; i < uv.length; i += 2) uv[i] = uv[i] * 1.125 - 0.125;
+		bend(body, (x, y, out) => { out[0] = x; out[1] = y; });
 	}
-	const keep = (name: string) => { bones[name].updateWorldMatrix(true, false); return bones[name].getWorldQuaternion(new THREE.Quaternion()); };
-	const putBack = (name: string, was: THREE.Quaternion) => { bones[name].quaternion.copy(parentTurn(bones[name]).invert().multiply(was)); bones[name].updateWorldMatrix(false, false); };
-	const FWD = new THREE.Vector3(0, 0, 1), foot = { L: new THREE.Vector3(), R: new THREE.Vector3() }, hand = { L: new THREE.Vector3(), R: new THREE.Vector3() };
-	for (const s of stand) { s.b.quaternion.copy(s.q); s.b.position.copy(s.p); }
-	inner.updateWorldMatrix(true, true);
-	const home = { L: place('LeftFoot', new THREE.Vector3()), R: place('RightFoot', new THREE.Vector3()), hips: bones.Hips.position.clone() };
-	const flatL = keep('LeftFoot'), flatR = keep('RightFoot');
+	let shown = standing;
+	/** Changes his picture. A clip fades in, a turned view replaces the last one. */
+	function show(next: Look, fade = true) {
+		if (next === shown) return;
+		if (fade) { paint.mapA.value = shown.map; paint.atA.value.fromArray(shown.at); paint.boxA.value.fromArray(shown.box); paint.matteA.value = shown.matte; }
+		shown = next;
+		paint.mapB.value = next.map; paint.atB.value.fromArray(next.at); paint.boxB.value.fromArray(next.box); paint.matteB.value = next.matte;
+		if (fade) paint.fade.value = 0;
+	}
+	show(standing, false);
+	paint.atB.value.fromArray(WHOLE); paint.boxB.value.fromArray(WHOLE);
+	function clip(file: string, tall = 1): Clip {
+		if (clips[file]) return clips[file];
+		const video = document.createElement('video');
+		video.muted = video.playsInline = true;
+		video.loop = file === 'idle';
+		video.preload = 'auto';
+		video.src = `${base}-${file}.mp4`;
+		const map = new THREE.VideoTexture(video);
+		map.flipY = false; map.generateMipmaps = false;
+		textures.push(map);
+		return (clips[file] = { video, look: { map, at: [0, 0, 0.5, 1], box: [0, 1 - tall, 1, tall], matte: 0.5 } });
+	}
+	const idle = clip('idle'), ready = ({ video }: Clip) => video.readyState >= 2 && !video.paused;
+	/** A phone that saves its battery only plays after a touch. Until then he stands still, in a world that moves. */
+	let held = false;
+	const run = (c: Clip) => {
+		c.video.play().then(() => { if (c !== idle) held = false; }, (error) => {
+			if (error.name === 'AbortError') return;
+			if (error.name === 'NotAllowedError') held = true;
+			else c.video.load(); // a download that broke is asked for again next time
+			if (move?.clip === c) end();
+		});
+	};
+	const views: Look[] = [];
+	let asked = false;
+	/** The rest of him, once he stands there: every way round, then the moves. */
+	async function fetchRest() {
+		asked = true;
+		try {
+			for (let i = 1; i <= SHEETS; i++) {
+				const map = await picture(`turn-${i}.webp`);
+				if (gone) return map.dispose();
+				renderer.initTexture(map); // sent to the drawing now, not in the middle of a turn
+				for (let k = 0; k < VIEWS / SHEETS; k++) views.push({ map, at: [(k % 6) / 6, Math.floor(k / 6) / 2, 1 / 6, 1 / 2], box: VIEW, matte: 0 });
+			}
+		} catch { /* he does not turn, the rest works */ }
+		if (!gone) nextUp();
+	}
 
 	// ------------------------------------------------ state
-	let time = 0, still = 0, blinkAt = 2.2, blink = 0, order = 0, landed = 0, wasUp = false, shot: { w: number; h: number; top: number; foot: number } | null = null;
-	let move: { name: string; t: number } | null = null, drag: { x: number; y: number; x0: number; t: number; far: number } | null = null, pose = zero();
+	let time = 0, still = 0, order = 0, landed = 0, wasUp = false, shot: { w: number; h: number; top: number; foot: number } | null = null;
+	let move: { name: string; clip: Clip; t: number; told: boolean } | null = null, drag: { x: number; y: number; x0: number; t: number; far: number } | null = null;
 	const look = { x: 0, y: 0, tx: 0, ty: 0 }, turn = { a: 0, v: 0, held: 0 }, win = { open: 0, to: 0, v: 0 }, view = [0, 0, W, H], puffs: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
 	const ring = { now: [1, 1, 1], to: [1, 1, 1] };
-	function end() { if (move) onmove(null); move = null; }
-	function play(name = MOVE_NAMES[order % MOVE_NAMES.length]) {
+	function end() { if (!move) return; move.clip.video.pause(); move = null; onmove(null); nextUp(); }
+	/** The next move is on its way before he needs it. */
+	const nextUp = () => { const next = MOVES[MOVE_NAMES[order % MOVE_NAMES.length]]; clip(next.file, next.tall); };
+	/** `touched`: he was tapped, which also lets the other clips play from then on. */
+	function play(name = MOVE_NAMES[order % MOVE_NAMES.length], touched = false) {
 		if (!MOVES[name]) return;
+		if (move) move.clip.video.pause();
 		order = MOVE_NAMES.indexOf(name) + 1;
 		turn.a = turn.v = still = 0;
-		move = { name, t: 0 };
-		onmove(name);
-	}
-
-	function poseBody(dt: number) {
-		const p = pose, breath = Math.sin(time * 1.9), sway = Math.sin(time * 0.8);
-		// the stance he learns, only as much of it as the move asks for
-		if (p.stance > 0.001 && clip) { mixer.update(dt); for (const s of stand) { s.q2.copy(s.b.quaternion); s.p2.copy(s.b.position); } }
-		for (const s of stand) { s.b.quaternion.copy(s.q); s.b.position.copy(s.p); }
-		inner.position.y = p.hop;
-		him.updateMatrixWorld(true);
-		// weight from foot to foot, knees never locked
-		const drop = 0.018 + p.squat + (breath * 0.5 + 0.5) * 0.004;
-		bones.Hips.position.set(home.hips.x + sway * 0.014 + p.lean * 0.25 + p.step * 0.05, home.hips.y - drop, home.hips.z - p.squat * 0.35);
-		rot('Hips', p.squat * 0.5, p.twist * 0.3, sway * 0.012 - p.lean * 0.4);
-		rot('Spine02', 0.03 + p.bow * 0.5 + p.squat * 0.6, p.twist * 0.35 + look.x * 0.05, -sway * 0.016 - p.lean * 0.3);
-		rot('Spine01', 0.035 + p.bow * 0.5 + breath * 0.008, p.twist * 0.35 + look.x * 0.06, -p.lean * 0.3);
-		rot('Spine', 0.03 - breath * 0.012, look.x * 0.05, p.lean * 0.3);
-		rot('neck', 0.05 + p.nod * 0.4 + look.y * 0.08, p.face * 0.4 + look.x * 0.16, p.tilt * 0.4);
-		rot('Head', -0.04 + p.nod * 0.6 + look.y * 0.14 + Math.sin(time * 0.6) * 0.012, p.face * 0.6 + look.x * 0.26, p.tilt * 0.6 + Math.sin(time * 0.8 + 1) * 0.018);
-		// feet stay where they stand
-		foot.L.copy(home.L); foot.R.copy(home.R);
-		for (const f of [foot.L, foot.R]) { f.x *= 0.86; f.y += p.hop; }
-		foot.L.y += p.step * 0.13; foot.L.z += p.step * 0.1; foot.L.x -= p.step * 0.03;
-		foot.L.y -= p.hop > 0.03 ? 0.02 : 0;
-		reach('LeftUpLeg', 'LeftLeg', 'LeftFoot', foot.L, FWD);
-		reach('RightUpLeg', 'RightLeg', 'RightFoot', foot.R, FWD);
-		putBack('LeftFoot', flatL); putBack('RightFoot', flatR);
-		// hands: one hangs, one holds the end of a belt that will not stay tied
-		const w = p.wide, k = p.tie, s = p.scratch, tug = p.tug * 0.075;
-		hand.L.set(0.265 + breath * 0.004, 0.86 + breath * 0.006, 0.09 + Math.sin(time * 1.1) * 0.012);
-		hand.R.set(-0.17, 0.955 + breath * 0.006, 0.17 + Math.sin(time * 1.4) * 0.006);
-		hand.L.lerp(T.set(0.5 , 1.13 + p.flap * 0.1, 0.08), w); hand.R.lerp(T.set(-0.5, 1.13 - p.flap * 0.1, 0.08), w);
-		hand.L.lerp(T.set(0.085 + tug, 0.965 + tug * 0.3, 0.2 + tug * 0.3), k); hand.R.lerp(T.set(-0.085 - tug, 0.965 + tug * 0.3, 0.2 + tug * 0.3), k);
-		hand.R.lerp(T.set(-0.15, 1.56 + Math.sin(time * 17) * 0.012 * s, 0.0), s);
-		const lower = -drop * 0.8 + p.hop;
-		for (const h of [hand.L, hand.R]) { h.y += lower; h.x += p.lean * 0.5; }
-		reach('LeftArm', 'LeftForeArm', 'LeftHand', hand.L, V.set(0.75, -0.25, -0.7).clone());
-		reach('RightArm', 'RightForeArm', 'RightHand', hand.R, V.set(-0.75, -0.25 + s * 0.4, -0.7 + s * 0.6).clone());
-		if (p.stance > 0.001 && clip) for (const o of stand) { o.b.quaternion.slerp(o.q2, p.stance); o.b.position.lerp(o.p2, p.stance); }
+		wasUp = false;
+		move = { name, clip: clip(MOVES[name].file, MOVES[name].tall), t: 0, told: false };
+		move.clip.video.currentTime = 0;
+		run(move.clip); run(idle);
+		if (touched && held) for (const m of Object.values(MOVES)) { const c = clip(m.file, m.tall); if (c !== move.clip) c.video.play().then(() => { if (move?.clip !== c) c.video.pause(); }, () => undefined); }
 	}
 
 	function frame(dt: number) {
 		time += dt;
-		pose = zero();
+		const air = move && MOVES[move.name].air, at = move ? move.clip.video.currentTime : 0, up = !!air && at > air[0] && at < air[1];
 		if (move) {
 			move.t += dt;
-			const [len, f] = MOVES[move.name];
-			f(move.t, pose);
-			const air = pose.hop > 0.03;
-			if (wasUp && !air) { landed = 1; for (let i = 0; i < 12; i++) puffs.push({ x: FEET[0] + (i - 5.5) * 24, y: 1276 + Math.random() * 12, vx: (i - 5.5) * 15, vy: -12 - Math.random() * 26, t: 0 }); }
-			wasUp = air;
-			if (move.t >= len) end();
-		} else if (!drag && Math.abs(wrap(turn.a)) < 0.05) { still += dt; if (still >= 3) play(); }
+			if (!move.told && ready(move.clip)) { move.told = true; onmove(move.name); }
+			if (wasUp && !up) { landed = 1; for (let i = 0; i < 12; i++) puffs.push({ x: FEET[0] + (i - 5.5) * 24, y: 1276 + Math.random() * 12, vx: (i - 5.5) * 15, vy: -12 - Math.random() * 26, t: 0 }); }
+			wasUp = up;
+			// a clip that never comes, or is not allowed to play, does not hold him
+			if (move.clip.video.ended || move.t > (ready(move.clip) ? 9 : 4)) end();
+		} else if (!drag && Math.abs(wrap(turn.a)) < 0.05) { still += dt; if (still >= 3 && !held) play(); }
+		if (!asked && (time > 2 || ready(idle))) fetchRest();
 		landed *= Math.exp(-dt * 9);
 		// turned by hand he keeps the finger's speed, then faces you again
 		if (!drag) {
@@ -287,13 +240,10 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		}
 		const e = 1 - Math.exp(-dt * 6);
 		look.x += (look.tx - look.x) * e; look.y += (look.ty - look.y) * e;
-		blinkAt -= dt;
-		if (blinkAt < 0) { blink = 0.18; blinkAt = 2 + Math.random() * 3.4; }
-		blink = Math.max(0, blink - dt);
 		win.v += ((win.to - win.open) * 60 - win.v * 14.5) * dt; // a spring, so it can be turned back half way
 		win.open += win.v * dt;
 		for (let i = 0; i < 3; i++) ring.now[i] = mix(ring.now[i], ring.to[i], 1 - Math.exp(-dt * 9));
-		world.belt.value.fromArray(ring.now); look3.belt.value.fromArray(ring.now);
+		world.belt.value.fromArray(ring.now); paint.belt.value.fromArray(ring.now);
 
 		// the camera is never quite still, so the distances always read
 		const op = clamp(win.open), shut = 1 - op, fast = clamp(turn.v / 9, -1, 1);
@@ -321,19 +271,18 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		});
 		near(tree, 0.57, 1); near(bundle, 0.66, 0);
 
-		// him
-		pose.hop *= clamp((372 - view[1]) / 125, 0.15, 1); // never out of the top of the picture
-		him.position.set(0, 0, 0); him.rotation.set(0, 0, 0); him.scale.setScalar(1);
-		poseBody(dt);
-		const yaw = 0.2 * (1 - pose.stance) + turn.a + pose.spin, lift = 1 - clamp(pose.hop * 2);
-		him.rotation.set(0.1, yaw, 0, 'XYZ'); him.scale.setScalar(METRE);
-		him.position.set(FEET[0], -FEET[1], 0);
-		him.updateMatrixWorld(true);
+		// him: turned by hand, in a move, or standing
+		const side = Math.round((wrap(-turn.a) / TAU) * VIEWS + VIEWS) % VIEWS;
+		if (side && views[side]) show(views[side], !views.includes(shown));
+		else if (move && ready(move.clip)) show(move.clip.look);
+		else if (!move || shown !== move.clip.look) show(ready(idle) ? idle.look : views.includes(shown) || shown === standing ? standing : shown);
+		paint.fade.value = Math.min(1, paint.fade.value + dt / 0.14);
+		const track = (move && MOVES[move.name].waist) || [], n = at * 24 - 0.5, key = track.findIndex(([f]) => f > n), [f0, y0] = track[key - 1] ?? [0, 0], [f1, y1] = track[key] ?? [1, 0];
+		paint.waist.value = key > 0 ? mix(y0, y1, (n - f0) / (f1 - f0)) : 0;
+		const lift = up ? Math.sin(((at - air![0]) / (air![1] - air![0])) * Math.PI) : 0, round = side ? 1 : 0;
 		disc(0, 628, 1163, 62, 9, 0.13, 0.05, 0.09, shut * 0.34); disc(1, 500, 1208, 92, 12, 0.13, 0.05, 0.09, shut * 0.44);
-		for (const [i, n] of ['LeftFoot', 'RightFoot'].entries()) { const f = T.setFromMatrixPosition(bones[n].matrixWorld), a = bones[n === 'LeftFoot' ? 'LeftToeBase' : 'RightToeBase'], q = V.setFromMatrixPosition(a.matrixWorld); disc(2 + i, (f.x + q.x) / 2, -Math.min(f.y, q.y) + 24 + pose.hop * METRE, 74 * (0.8 + 0.25 * lift), 15 * lift + 5, 0.13, 0.05, 0.09, 0.62 * lift); }
-		const g = Math.sin(time * 0.37) + Math.sin(time * 0.83 + 1), idle = move || drag ? 0 : ss(0.9, 1.3, Math.abs(g)) * Math.sign(g) * 0.7;
-		look3.eyes.value.set(clamp(look.x * 1.2 + idle + pose.gx, -1, 1) * 4.6, clamp(look.y + pose.gy, -1, 1) * 2.6);
-		look3.brow.value = pose.brow; look3.blink.value = Math.sin(clamp(blink / 0.18) * Math.PI);
+		disc(2, round ? 345 : 240, round ? 1258 : 1290, (round ? 165 : 74) * (1 - lift * 0.3), round ? 34 : 17, 0.13, 0.05, 0.09, (round ? 0.4 : 0.62) * (1 - lift * 0.5));
+		disc(3, 432, 1244, 86 * (1 - lift * 0.3), 16, 0.13, 0.05, 0.09, round ? 0 : 0.58 * (1 - lift * 0.5));
 		for (let i = puffs.length; i--;) { const p = puffs[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 0.6) puffs.splice(i, 1); }
 		for (let i = 0; i < 14; i++) { const p = puffs[i]; if (p) disc(4 + i, p.x, p.y, 14 + p.t * 46, 8 + p.t * 26, 0.98, 0.84, 0.66, 0.5 * (1 - p.t / 0.6)); else discs[4 + i].mesh.visible = false; }
 		renderer.render(scene, cam);
@@ -349,13 +298,21 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		if (frames < 60 && gap < 200) { spent += gap; if (++frames === 60 && spent / 60 > 40 && ratio > 1) { ratio = 1; fit(); } }
 		if (!manual) frame(Math.min(0.05, gap / 1000));
 	};
-	const resize = new ResizeObserver(fit), sight = new IntersectionObserver(([entry]) => { last = 0; renderer.setAnimationLoop(entry.isIntersecting ? tick : null); });
+	let seen = false, away = false;
+	/** Nothing plays or is drawn while nobody can see him. */
+	const wake = () => {
+		const on = seen && !away;
+		last = 0;
+		renderer.setAnimationLoop(on ? tick : null);
+		if (on) run(idle); else { end(); idle.video.pause(); }
+	};
+	const resize = new ResizeObserver(fit), sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; wake(); });
 
 	// ------------------------------------------------ touch, mouse, keys
 	const aim = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); look.tx = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1); look.ty = clamp(((e.clientY - r.top) / r.height) * 2 - 0.7, -1, 1); };
 	const drop = (tap: boolean) => (e: PointerEvent) => {
 		if (!drag) return;
-		if (tap && drag.far <= 8 && !move) play();
+		if (tap && drag.far <= 8 && !move) play(undefined, true);
 		if (performance.now() - drag.t > 90) turn.v = 0;
 		drag = null;
 		turn.held = still = 0;
@@ -377,7 +334,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		pointercancel: drop(false),
 		pointerleave: () => { if (!drag) look.tx = look.ty = 0; },
 		keydown: (e: KeyboardEvent) => {
-			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!move) play(); }
+			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!move) play(undefined, true); }
 			if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); end(); turn.v = e.key === 'ArrowLeft' ? -5 : 5; turn.held = 0; }
 		}
 	};
@@ -387,14 +344,16 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		play,
 		/** The belt he wears, which is also the one around the window. */
 		wear(hex: string, now = false) { ring.to = rgb(hex); if (now) ring.now = [...ring.to]; },
+		/** Behind a closed window he rests. */
+		hide(yes: boolean) { away = yes; wake(); },
 		open(to: boolean) { win.to = to ? 1 : 0; },
-		start() { fit(); resize.observe(canvas); sight.observe(canvas); },
+		start() { fit(); run(idle); resize.observe(canvas); sight.observe(canvas); },
 		/** The moment you see, 1080 by 1920, without the words. */
 		still(inside: boolean) {
 			const open = win.open;
 			const out = document.createElement('canvas');
 			out.width = 1080; out.height = 1920;
-			win.open = inside ? 1 : 0; blink = 0; shot = { w: 360, h: 640, top: 78, foot: 196 };
+			win.open = inside ? 1 : 0; shot = { w: 360, h: 640, top: 78, foot: 196 };
 			renderer.setPixelRatio(1); renderer.setSize(1080, 1920, false);
 			try { frame(0); out.getContext('2d')!.drawImage(canvas, 0, 0); } finally { shot = null; win.open = open; renderer.setPixelRatio(ratio); fit(); }
 			return out;
@@ -407,7 +366,6 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 			resize.disconnect(); sight.disconnect();
 			renderer.setAnimationLoop(null);
 			for (const [name, f] of Object.entries(hands)) canvas.removeEventListener(name, f as EventListener);
-			skin.skeleton.dispose();
 			stopParts();
 		}
 	};

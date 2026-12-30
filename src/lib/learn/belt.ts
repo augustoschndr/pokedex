@@ -26,8 +26,8 @@ export const BELTS = [
 export const BLACK = BELTS.length - 1;
 /** Avatars drawn so far, one a belt from the first white one. Each new look raises it. */
 export const LOOKS = 1;
-/** His painted face, for the You circle: static/avatar/face-<look>.webp, the newest look won. */
-export const faceOf = (rank: number) => `/avatar/face-${Math.min(rank + 1, LOOKS)}.webp`;
+/** His painted face, for the You circle: static/avatar/face-<look>.webp, the newest look won. Raise `v` when a file changes, or phones keep the old one. */
+export const faceOf = (rank: number) => `/avatar/face-${Math.min(rank + 1, LOOKS)}.webp?v=2`;
 
 /**
  * Nobody earns the same black belt twice, so each big goal is another martial art, climbed from white to black.
