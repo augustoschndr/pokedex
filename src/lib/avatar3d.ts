@@ -70,7 +70,7 @@ c.rgb=mix(c.rgb,belt*(.2+lum*.95)*c.a,cloth);gl_FragColor=c;}`;
 const CUT = { gull: [129.62, 337.95, 229.93, 411.5], sap: [527.75, 764.88, 734.53, 1174.84], bag: [409.96, 1084.83, 559.64, 1224.74] } as const;
 
 type Sheet = { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; at: Float32Array };
-type Clip = { video: HTMLVideoElement; look: Look };
+type Clip = { video: HTMLVideoElement; look: Look; url: string; coming?: boolean };
 /** A picture of him: the texture, where in it, which part of him, and how far right his shape is. */
 type Look = { map: THREE.Texture; at: number[]; box: number[]; matte: number };
 type Bend = (x: number, y: number, out: [number, number]) => void;
@@ -92,7 +92,7 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 	let gone = false;
 	const stopParts = () => {
 		gone = true;
-		for (const { video } of Object.values(clips)) { video.pause(); video.removeAttribute('src'); video.load(); }
+		for (const { video } of Object.values(clips)) { video.pause(); URL.revokeObjectURL(video.src); video.removeAttribute('src'); video.load(); video.remove(); }
 		scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); } });
 		textures.forEach((t) => t.dispose());
 		renderer.dispose();
@@ -166,20 +166,42 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		video.muted = video.playsInline = true;
 		video.loop = file === 'idle';
 		video.preload = 'auto';
-		video.src = `${base}-${file}.mp4`;
+		// Safari may leave a clip that is not on the page without pictures, so it sits there as a speck.
+		video.style.cssText = 'position:absolute;top:50%;left:50%;width:2px;height:2px;opacity:0.01;pointer-events:none';
+		video.tabIndex = -1;
+		video.ariaHidden = 'true';
+		canvas.after(video);
 		const map = new THREE.VideoTexture(video);
 		map.flipY = false; map.generateMipmaps = false;
 		textures.push(map);
-		return (clips[file] = { video, look: { map, at: [0, 0, 0.5, 1], box: [0, 1 - tall, 1, tall], matte: 0.5 } });
+		const made: Clip = (clips[file] = { video, url: `${base}-${file}.mp4`, look: { map, at: [0, 0, 0.5, 1], box: [0, 1 - tall, 1, tall], matte: 0.5 } });
+		fetchClip(made);
+		return made;
+	}
+	/** The whole file first: Safari refuses a clip when the server answers a request for a part of it with all of it, and ours sometimes does. */
+	async function fetchClip(c: Clip) {
+		if (c.coming || c.video.src) return;
+		c.coming = true;
+		try {
+			const answer = await fetch(c.url);
+			if (!answer.ok) throw new Error(`${answer.status}`);
+			const file = await answer.blob();
+			if (gone) return;
+			c.video.src = URL.createObjectURL(file);
+			if (c === idle || move?.clip === c) run(c);
+		} catch { /* asked for again the next time he needs it */ }
+		c.coming = false;
 	}
 	const idle = clip('idle'), ready = ({ video }: Clip) => video.readyState >= 2 && !video.paused;
 	/** A phone that saves its battery only plays after a touch. Until then he stands still, in a world that moves. */
 	let held = false;
 	const run = (c: Clip) => {
+		fetchClip(c);
+		// also before the file is there: this is what a tap allows
 		c.video.play().then(() => { if (c !== idle) held = false; }, (error) => {
 			if (error.name === 'AbortError') return;
 			if (error.name === 'NotAllowedError') held = true;
-			else c.video.load(); // a download that broke is asked for again next time
+			else { URL.revokeObjectURL(c.video.src); c.video.removeAttribute('src'); }
 			if (move?.clip === c) end();
 		});
 	};
@@ -310,9 +332,10 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 
 	// ------------------------------------------------ touch, mouse, keys
 	const aim = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); look.tx = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1); look.ty = clamp(((e.clientY - r.top) / r.height) * 2 - 0.7, -1, 1); };
+	let tapped = false;
 	const drop = (tap: boolean) => (e: PointerEvent) => {
 		if (!drag) return;
-		if (tap && drag.far <= 8 && !move) play(undefined, true);
+		tapped = tap && drag.far <= 8;
 		if (performance.now() - drag.t > 90) turn.v = 0;
 		drag = null;
 		turn.held = still = 0;
@@ -332,6 +355,8 @@ export async function mountAvatar(canvas: HTMLCanvasElement, base: string, room:
 		},
 		pointerup: drop(true),
 		pointercancel: drop(false),
+		// a click, not the finger leaving: every browser lets a clip start from it
+		click: () => { if (tapped && !move) play(undefined, true); tapped = false; },
 		pointerleave: () => { if (!drag) look.tx = look.ty = 0; },
 		keydown: (e: KeyboardEvent) => {
 			if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!move) play(undefined, true); }
