@@ -56,6 +56,6 @@
 </main>
 
 <style>
-	.lstats { margin-top: 12px; }
+	.lstats { margin-top: 20px; }
 	@media (min-width: 820px) { .dash, .lstats { margin-top: 0; } }
 </style>
