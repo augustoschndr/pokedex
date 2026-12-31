@@ -196,15 +196,16 @@ Read them at the start of every update, change what they ask for, and answer wit
 
 The Bank (`/learn/bank`) is Augusto's own kitchen: posts they make right now from what they just learned, filmed by themselves. The pieces in a brief are the menu, and the Roadmap is where both are served.
 
-The same answer has `bank`, every post that waits there without a day (`{ id, title, channel, ready, posts }`; `ready` means the video is on it, or it is for X and needs none), and `free_day`, the first day without a post. Each time you read it, look whether one belongs on the Roadmap, and give it a day in the next ingest:
+The same answer has `bank`, every post that waits there without a day (`{ id, title, channel, ready, kept_back, posts }`; `ready` means the video is on it, or it is for X and needs none), and `free_day`, the first day without a post. Each time you read it, look whether one belongs on the Roadmap, and give it a day in the next ingest:
 
 ```json
 { "serve": [{ "id": "dish-…", "post_on": "2027-01-03" }] }
 ```
 
-- Serve the `ready` ones, one a day. Something about this week goes on `free_day`; anything else goes where it fits the posts around it. Say in a note about the piece why that day.
+- `kept_back` means Augusto took it back to the Bank. Leave it there; they serve it themselves.
+- Serve the other `ready` ones, one a day. Something about this week goes on `free_day`; anything else goes where it fits the posts around it. Say in a note about the piece why that day.
 - For one that is not `ready`, send a note about it when you can make it better: a stronger first line, or a caption to copy.
-- Only the day changes. The words are Augusto's, and nothing goes out until they send it or give it a time. A post that has a day already keeps it, and comes back in `kept.serve`.
+- Only the day changes. The words are Augusto's, and nothing goes out until they send it or give it a time. A post that has a day already keeps it, and a day that is over is refused; both come back in `kept.serve`. Never send one of these in `pieces`: `replace_edit` would write over Augusto's own words.
 
 ### Claude's reading
 

@@ -3,7 +3,7 @@
 	import { invalidateAll } from '$app/navigation';
 
 	/** `first`: nothing is there yet, so this is the next step. */
-	let { first, mine = false }: { first: boolean; /** You film this one yourself; a phone offers its camera here. */ mine?: boolean } = $props();
+	let { first, any = !first, mine = false }: { first: boolean; /** A file of yours is on it. */ any?: boolean; /** You film this one yourself; a phone offers its camera here. */ mine?: boolean } = $props();
 
 	const CHUNK = 4 * 1024 * 1024;
 	let done = $state<number | null>(null);
@@ -63,7 +63,7 @@
 
 <div class="add">
 	<label class="pill" class:secondary={!first} class:is-busy={done !== null}>
-		{done !== null ? `Adding ${done}%` : first ? mine ? 'Film it or add the video' : 'Add the finished video or pictures' : 'Add another'}
+		{done !== null ? `Adding ${done}%` : any ? 'Add another' : mine ? 'Film it or add the video' : 'Add the finished video or pictures'}
 		<input class="visually-hidden" type="file" multiple accept="video/mp4,video/quicktime,image/jpeg,image/png" disabled={done !== null} onchange={add} />
 	</label>
 	{#if problem}<p class="error" role="alert">{problem}</p>{/if}

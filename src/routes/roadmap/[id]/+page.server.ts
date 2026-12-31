@@ -105,7 +105,9 @@ export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
-		const texts = (await request.formData()).getAll('text').map((t) => String(t).replaceAll('\r\n', '\n').slice(0, 4000));
+		const texts = (await request.formData()).getAll('text').map((t) => String(t).replaceAll('\r\n', '\n'));
+		// Refused, never cut: a script from a quest is longer than a caption.
+		if (texts.some((t) => t.length > 25_000)) return fail(400, { message: 'That text is too long' });
 		return editPiece(locals.user.id, params.id, texts) ? { ok: true } : fail(400, { message: 'A post needs some text' });
 	},
 	posted: async ({ locals, params, request }) => {

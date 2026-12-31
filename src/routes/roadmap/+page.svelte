@@ -9,7 +9,7 @@
 	const next = $derived(data.pieces.find((p) => p.id === data.due) ?? data.pieces.find((p) => !p.posted_day) ?? null);
 	type Piece = (typeof data.pieces)[number];
 	const thisWeek = $derived(startOfWeek(data.today));
-	const weekOf = (p: Piece) => (p.post_on ? startOfWeek(p.post_on) : '');
+	const weekOf = (p: Piece) => ((day) => (day ? startOfWeek(day) : ''))(p.post_on ?? p.posted_day);
 	// Seven days at a time, Monday first. A week that is all out folds away under Out, and what is far stays under Later.
 	const weeks = $derived([...new Set(data.pieces.map(weekOf))].map((week) => ({ week, pieces: data.pieces.filter((p) => weekOf(p) === week) })));
 	const over = $derived(weeks.filter((g) => g.pieces.every((p) => p.posted_day) && g.week !== thisWeek));

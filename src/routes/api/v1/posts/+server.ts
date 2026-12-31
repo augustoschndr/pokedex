@@ -33,6 +33,6 @@ export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
 	const published = publishedPosts(principal.id)
 		.filter((p) => !since || p.day >= since)
 		.map(({ platform, id, account, url, text, kind, day, replies, likes, views, times, postId }) => ({ platform, id, account, url, text, kind, day, replies, likes, views, times_usual: times && Math.round(times * 10) / 10, post: postId }));
-	const bank = listDishes(principal.id).map(({ id, title, channel, posts, ready }) => ({ id, title, channel, ready, posts }));
+	const bank = listDishes(principal.id).map(({ id, title, channel, posts, ready, kept_back }) => ({ id, title, channel, ready, kept_back, posts }));
 	return json({ posts, published, bank, free_day: freeDay(principal.id) });
 };

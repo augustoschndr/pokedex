@@ -770,7 +770,16 @@ try {
 	await load({ id: 'serve-2', type: 'ad_hoc', serve: [{ id: line, post_on: addIso(zoneToday, 7) }] });
 	check(dish(line).post_on === addIso(zoneToday, 5), 'a day it has already stays');
 	check((await form(`/roadmap/${line}?/bank`, {})).type === 'success' && dish(line).post_on === null, 'and it goes back to the Bank');
-	for (const id of [reel, line]) check((await form(`/roadmap/${id}?/drop`, {})).type === 'redirect' && !dish(id), 'one of yours can be thrown away');
+	await load({ id: 'serve-3', type: 'ad_hoc', serve: [{ id: line, post_on: addIso(zoneToday, 7) }, { id: reel, post_on: addIso(zoneToday, -3) }] });
+	check(dish(line).post_on === null && dish(reel).post_on === null, 'what you took back stays, and a day that is over is refused');
+	const long = `One idea. ${'And more words on it. '.repeat(400)}`;
+	check((await form(`/roadmap/${reel}?/save`, [['text', long], ['text', 'Caption']])).type === 'success' && JSON.parse(dish(reel).posts_json)[0].text === long.trim(), 'a long script is saved whole');
+	const told = await start('One idea. ' + 'And more words on it. '.repeat(90), 'instagram');
+	check(JSON.parse(dish(told).posts_json)[1].text === 'One idea.', 'the caption starts as the first sentence, not the whole script');
+	check((await form('/learn/bank?/serve', { id: told, day: addIso(zoneToday, 3) })).type === 'success' && (await form('/learn/bank?/serve', { id: told, day: addIso(zoneToday, 4) })).type === 'failure', 'an old Bank page does not move a day');
+	const cut = await start('ON SCREEN: Go\n\nCAPTION:\nThe road home', 'instagram');
+	check(JSON.parse(dish(cut).posts_json)[1].text === 'The road home' && !dish(cut).posts_json.includes('CAPTION:'), 'a caption the quest wrote is used');
+	for (const id of [reel, line, told, cut]) check((await form(`/roadmap/${id}?/drop`, {})).type === 'redirect' && !dish(id), 'one of yours can be thrown away');
 	check((await form('/roadmap/cp-2?/drop', {})).type === 'failure', "Claude's pieces can't");
 
 	const task = (text, more = {}) => ({ id: 'tasks-1', type: 'ad_hoc', todos: { items: [{ id: 'sort', text, brand: 'Studio', guide: { steps: [{ title: 'Open the list', detail: 'All of it' }, { title: 'Sort it' }] }, ...more }] } });

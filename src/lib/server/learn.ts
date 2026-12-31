@@ -177,7 +177,7 @@ export function learnProgress(userId: string): LearnProgress {
 	const lastCount = Object.keys(counts).sort().at(-1);
 	return {
 		done: ids,
-		ready: readyIds(userId, ids).length + listDishes(userId).length + (duePiece(userId) ? 1 : 0),
+		ready: readyIds(userId, ids).length + listDishes(userId).filter((d) => d.ready).length + (duePiece(userId) ? 1 : 0),
 		xp,
 		belt: beltFor(xp, posts.length, bestCount(counts), Number(getMeta(userId, 'belt_seen') || 0)),
 		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,

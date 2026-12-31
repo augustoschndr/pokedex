@@ -28,6 +28,7 @@
 	const plan = $derived(own && planFor(own, piece.channel, piece.posts));
 	/** A carousel or a photo post, on Instagram or X: its pictures can come from Figma. */
 	const pictures = $derived((own === 'instagram' || own === 'x') && (data.figma.url !== null || (piece.format !== 'ig-reel' && !piece.posts.some((p) => p.label?.startsWith('Script') || p.media.some(isVideo)))));
+	const filmed = $derived(piece.posts.some((p) => p.media.some(isYours)));
 	const is = (...status: string[]) => data.outs.some((o) => status.includes(o.status));
 	const sending = $derived(is('sending'));
 	/** Has a time, is going out, or maybe out: its words and files stay as you approved them. */
@@ -142,7 +143,7 @@
 				<label class="edit-label" for="post-{i}">{heading(i) || 'Post'}
 					{#if piece.channel === 'X'}<span class:is-over={xLength(drafts[i]) > X_LIMIT}>{xLength(drafts[i])} / {X_LIMIT}</span>{/if}
 				</label>
-				<textarea id="post-{i}" class="field edit" name="text" maxlength="4000" required bind:value={drafts[i]} {@attach (field) => { if (i === 0) field.focus(); }}></textarea>
+				<textarea id="post-{i}" class="field edit" name="text" maxlength="25000" required bind:value={drafts[i]} {@attach (field) => { if (i === 0) field.focus(); }}></textarea>
 			{/each}
 			<div class="edit-end">
 				<button class="pill">Save changes</button>
@@ -181,7 +182,7 @@
 			{/each}
 		</ol>
 		<div class="act">
-		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} mine={data.dish !== null} />{/if}
+		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform) || data.dish) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia || (data.dish !== null && !filmed && own !== 'x')} any={filmed} mine={data.dish !== null} />{/if}
 		{#if pictures}<FromFigma {...data.figma} fixed={locked || piece.posted_day !== null} />{/if}
 		{#if data.dish && !piece.posted_day && !locked}
 			<form class="card day" method="POST" action="?/serve" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : end === 'refused' ? 'Pick today or a later day.' : ''))}>
@@ -214,7 +215,7 @@
 			</form>
 			{#if data.dish && !locked}
 				<form class="undo" method="POST" action="?/drop" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : end === 'refused' ? 'It could not be thrown away.' : ''))}>
-					{#if dropping}<button class="text-btn is-danger">Throw it away for good</button><button class="text-btn" type="button" onclick={() => (dropping = false)}>Keep it</button>
+					{#if dropping}<button class="text-btn" type="button" onclick={() => (dropping = false)} {@attach (button) => button.focus()}>Keep it</button><button class="text-btn is-danger">Throw it away for good</button>
 					{:else}<button class="text-btn" type="button" onclick={() => (dropping = true)}>Throw it away</button>{/if}
 				</form>
 			{/if}
@@ -247,7 +248,7 @@
 	.day-row .field { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; }
 	.day-row .pill { flex: none; }
 	.day .small { margin-top: 12px; }
-	.undo { display: flex; justify-content: center; gap: 16px; }
+	.undo { display: flex; justify-content: center; gap: 24px; }
 	.is-danger { color: var(--danger); }
 	.check-first { margin-top: 16px; }
 	.posts { list-style: none; display: grid; gap: 12px; margin-top: 24px; }

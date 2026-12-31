@@ -9,7 +9,8 @@ import {
 	safeEqual,
 	verifySecret
 } from './crypto';
-import { assertEnv, databasePath, displayName } from './env';
+import { isoDateInZone } from '$lib/calendar';
+import { assertEnv, databasePath, displayName, timeZone } from './env';
 import { nowIso, nowMs } from './time';
 import { keepSchedule } from '$lib/schedule';
 import { addNote } from './notes';
@@ -474,6 +475,7 @@ export function db(): Database.Database {
 		}
 		splitPublish(database);
 		ensureColumn(database, 'piece', 'figma', 'figma TEXT');
+		ensureColumn(database, 'piece', 'kept_back', 'kept_back INTEGER NOT NULL DEFAULT 0');
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
 		// The first time it was ticked or answered: the day its XP belongs to, whatever happens later.
 		ensureColumn(database, 'todo', 'earned_epoch', 'earned_epoch INTEGER');
@@ -661,8 +663,10 @@ function parseGuideSteps(guideJson: string | null): unknown[] {
 /** A piece that has a time, is going out, may be out, or is partly out. Nothing may change under it. */
 const HALF_OUT = "(status IN ('scheduled', 'reminded', 'sending', 'unsure') OR (status = 'failed' AND out > 0))";
 
-/** One of your own posts that still waits in the Bank. A day you gave it yourself stays. */
-const WAITS = "user_id = ? AND id = ? AND id LIKE 'dish-%' AND post_on IS NULL AND posted_day IS NULL AND archived = 0";
+/** One of your own posts that still waits in the Bank. A day you gave it stays, and so does your word that it waits. */
+const WAITS = `user_id = ? AND id = ? AND id LIKE 'dish-%' AND post_on IS NULL AND posted_day IS NULL AND archived = 0 AND kept_back = 0
+	AND NOT EXISTS (SELECT 1 FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND ${HALF_OUT})`;
+const over = (day: string) => day < isoDateInZone(nowMs(), timeZone());
 
 const keepsBoard = (userId: string, payload: IngestPayload) => Boolean(payload.board && !payload.board.replace_edit && boardIsYours(userId));
 
@@ -675,7 +679,7 @@ export function editedByYou(userId: string, payload: IngestPayload): { todos: st
 	const halfOut = db().prepare(`SELECT 1 FROM publish WHERE user_id = ? AND piece_id = ? AND ${HALF_OUT}`);
 	const goingOut = (payload.pieces ?? []).filter((item) => halfOut.get(userId, item.id)).map((item) => item.id);
 	const waits = db().prepare(`SELECT 1 FROM piece WHERE ${WAITS}`);
-	const serve = (payload.serve ?? []).filter((item) => !waits.get(userId, item.id)).map((item) => item.id);
+	const serve = (payload.serve ?? []).filter((item) => over(item.post_on) || !waits.get(userId, item.id)).map((item) => item.id);
 	return { serve, todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])], board: keepsBoard(userId, payload) };
 }
 
@@ -1047,7 +1051,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 		}
 
 		const serve = db().prepare(`UPDATE piece SET post_on = ?, updated_at = ? WHERE ${WAITS}`);
-		for (const item of payload.serve ?? []) serve.run(item.post_on, now, userId, item.id);
+		for (const item of payload.serve ?? []) if (!over(item.post_on)) serve.run(item.post_on, now, userId, item.id);
 
 		for (const item of payload.notes ?? []) addNote(userId, 'claude', item.text, item.about ?? null, item.id);
 

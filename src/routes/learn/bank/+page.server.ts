@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { contentBank, markPosted, moveLesson } from '$lib/server/learn';
-import { addDish, duePiece, freeDay, listDishes, serveDish } from '$lib/server/pieces';
+import { addDish, duePiece, freeDay, getPiece, inBank, listDishes, serveDish } from '$lib/server/pieces';
+import { isLocked } from '$lib/server/publish';
 import { resultActions } from '$lib/server/result-actions';
 import { TARGETS } from '$lib/social';
 import type { Actions, PageServerLoad } from './$types';
@@ -23,7 +24,11 @@ export const actions: Actions = {
 	serve: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		const form = await request.formData();
-		return serveDish(locals.user.id, String(form.get('id')), String(form.get('day'))) ? { served: true } : fail(400, { message: 'That day did not work. Open the post and pick another.' });
+		const id = String(form.get('id'));
+		const piece = getPiece(locals.user.id, id);
+		// This page can be old: a day or a time you gave it on another device stays.
+		if (!piece || !inBank(piece) || isLocked(locals.user.id, id)) return fail(409, { message: 'It has a day already.' });
+		return serveDish(locals.user.id, id, String(form.get('day'))) ? { served: true } : fail(400, { message: 'That day did not work. Open the post and pick another.' });
 	},
 	move: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');

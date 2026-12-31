@@ -150,8 +150,10 @@
 	.pick input:checked + span { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 	.pick input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
 	.start .pill-btn { margin-top: 20px; }
-	.dish { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
-	.dish .row { flex: 1; min-width: 0; border-bottom: 0; }
+	/* Beside a short column the button goes under the title. */
+	.dish { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; border-bottom: 1px solid var(--line); }
+	.dish form { margin-left: auto; padding: 4px 0 12px; }
+	.dish .row { flex: 1 1 260px; min-width: 0; border-bottom: 0; }
 	.dish .pill { min-height: 44px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
 	.section > h2 { margin-bottom: 12px; }
 	.bank-text {
