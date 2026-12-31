@@ -103,7 +103,8 @@ export function lastAccounts(userId: string, brand: string | null): Partial<Reco
 }
 
 /** `shown` is what the screen showed you, `text` your version for this platform. */
-export type Order = { platform: Target; account: string; text?: string; song?: Song; shown: string };
+/** `hand`: you post it yourself in Instagram, where every song is. */
+export type Order = { platform: Target; account: string; hand?: boolean; text?: string; song?: Song; shown: string };
 type Ready = { row: Row; account: Account | null; parts: Parts; look: boolean };
 
 /** Checks one platform. Returns what stands in the way as words, or null when it is going out already. */
@@ -115,9 +116,10 @@ function prepare(userId: string, piece: NonNullable<ReturnType<typeof getPiece>>
 	if (before?.status === 'sending') return !at && before.parts_json === order.shown ? null : 'It is going out already, as it was before this change.';
 	// Marked by hand before Pokedex kept a row for that.
 	if (piece.posted_day && platform === ownTarget(piece.channel) && !rowsOf(userId, piece.id).length) return 'This one is already posted.';
-	const account = byHand(platform) ? null : getAccount(userId, platform, order.account);
-	if (!account && !byHand(platform)) return 'Pick the account to post from.';
-	const plan = planFor(platform, piece.channel, piece.posts, { longPosts: account?.long_posts === 1, text: order.text, song: order.song });
+	const hand = byHand(platform) || (platform === 'instagram' && order.hand === true);
+	const account = hand ? null : getAccount(userId, platform, order.account);
+	if (!account && !hand) return 'Pick the account to post from.';
+	const plan = planFor(platform, piece.channel, piece.posts, { longPosts: account?.long_posts === 1, text: order.text, song: hand ? undefined : order.song });
 	if (!plan) return 'This post can not go there.';
 	if (plan.needsMedia) return 'Add the finished video or pictures first.';
 	if (plan.problems.length) return plan.problems[0];
@@ -131,7 +133,7 @@ function prepare(userId: string, piece: NonNullable<ReturnType<typeof getPiece>>
 	// Half a thread, or one that may be out, can only go on where it started.
 	const going = before && (before.out > 0 || unsure) ? before : null;
 	if (going && at) return 'It is partly out, or may be. Finish it now.';
-	if (going && going.account_id !== order.account) return 'Finish it from the account it started on.';
+	if (going && going.account_id !== (account?.account_id ?? '')) return 'Finish it from the account it started on.';
 	const parts: Parts = !going ? plan.parts : unsure ? JSON.parse(going.parts_json) : [...(JSON.parse(going.parts_json) as Parts).slice(0, going.out), ...plan.parts.slice(going.out)];
 	return {
 		account,
@@ -210,7 +212,7 @@ export function postedByHand(userId: string, pieceId: string, platform?: string)
 			const target = platform ?? ownTarget(piece.channel);
 			const row = rows.find((r) => r.platform === target);
 			if (row?.status === 'sending') return 'It is going out right now.';
-			if (platform ? !['reminded', 'failed', 'unsure'].includes(row?.status ?? '') && !(row?.status === 'scheduled' && byHand(row.platform)) : row?.status === 'scheduled') return platform ? 'There is nothing to mark here.' : 'It has a time already. Take that off first.';
+			if (platform ? !['reminded', 'failed', 'unsure'].includes(row?.status ?? '') && !(row?.status === 'scheduled' && !row.account_id) : row?.status === 'scheduled') return platform ? 'There is nothing to mark here.' : 'It has a time already. Take that off first.';
 			if (!postPiece(userId, pieceId, platform ? (JSON.parse(row!.parts_json) as Parts)[0].text || undefined : undefined) && !platform) return 'Already posted';
 			const now = nowMs();
 			if (row) db().prepare(`UPDATE publish SET status = 'sent', detail = NULL, run = ?, epoch = ? WHERE ${KEY}`).run(randomId(), now, userId, pieceId, target);
@@ -225,13 +227,13 @@ function sendDue(): void {
 	const now = nowMs();
 	for (const row of db().prepare("SELECT * FROM publish WHERE status = 'sending' AND epoch <= ?").all(now - SILENT) as Row[]) if (giveUp(row)) pushAbout(row, 'Check if this went out', `${titleOf(row)}, on ${TARGET_NAME[row.platform]}. ${RESTARTED}`);
 	for (const due of db().prepare("SELECT * FROM publish WHERE status = 'scheduled' AND at <= ? ORDER BY at").all(now) as Row[]) {
-		const row: Row = { ...due, status: byHand(due.platform) ? 'reminded' : 'sending', run: randomId(), epoch: now, started_epoch: now };
+		const row: Row = { ...due, status: due.account_id ? 'sending' : 'reminded', run: randomId(), epoch: now, started_epoch: now };
 		// Taken before anything is sent: during a deploy two servers look at the same list.
 		const mine = db().prepare(`UPDATE publish SET status = ?, run = ?, epoch = ?, started_epoch = ? WHERE ${KEY} AND run = ? AND status = 'scheduled'`).run(row.status, row.run, now, now, row.user_id, row.piece_id, row.platform, due.run);
 		if (!mine.changes) continue;
 		const name = TARGET_NAME[row.platform];
 		if (row.status === 'reminded') {
-			pushAbout(row, `Time to post on ${name}`, `${titleOf(row)}. The text and the file are ready.`);
+			pushAbout(row, `Time to post on ${name}`, `${titleOf(row)}. The text and the files are ready.`);
 			continue;
 		}
 		const parts = JSON.parse(row.parts_json) as Parts;

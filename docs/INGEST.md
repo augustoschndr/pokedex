@@ -141,6 +141,8 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
 
 A piece with several `posts` is a thread. When the parts belong to one post, give each a `label`, such as `Script`, `Caption` or `Slides`. A part whose label starts with `Script` opens in the Teleprompter; give a long film one per chapter, `Script 1: The road`.
 
+A carousel drawn in Figma can carry `"figma"`: a figma.com link to its first slide. Augusto then gets the slides with **Update from Figma**, and that counts as an edit. Like `format`, the link lands on edited and posted pieces too, and stays when you leave it out.
+
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 
 The phone does not treat `date_label` as the current day. It uses the real date in the server timezone. When `for_date` is still in the future, Today is a prep day and counts down to that date. A week shot's plan date is its `date` field when you send one, otherwise the `YYYY-MM-DD` prefix on its id. After a lost day the phone may show a later day. See [Dates and lost days](#dates-and-lost-days). Days with no item stay empty.

@@ -473,6 +473,7 @@ export function db(): Database.Database {
 			database.exec("ALTER TABLE user ADD COLUMN theme TEXT NOT NULL DEFAULT 'system'");
 		}
 		splitPublish(database);
+		ensureColumn(database, 'piece', 'figma', 'figma TEXT');
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
 		// The first time it was ticked or answered: the day its XP belongs to, whatever happens later.
 		ensureColumn(database, 'todo', 'earned_epoch', 'earned_epoch INTEGER');
@@ -1018,6 +1019,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 			);
 			// The format names a structure, not your words, so it lands on edited and posted pieces too. Left out, it stays.
 			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
+			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ?');
 			payload.pieces.forEach((item, index) => {
 				upsert.run(
 					userId,
@@ -1034,6 +1036,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 					now,
 					item.replace_edit ? 1 : 0
 				);
+				if (item.figma) drawn.run(item.figma, userId, item.id);
 				if (item.format) shape.run(item.format, userId, item.id);
 			});
 		}

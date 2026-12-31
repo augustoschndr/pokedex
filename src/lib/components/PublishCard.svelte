@@ -29,13 +29,13 @@
 		missing: boolean;
 		/** The clock of the app's zone, as `2026-12-31T18:00`. */
 		now: string;
-		save: (name: string) => Promise<void>;
+		save: (...names: string[]) => Promise<void>;
 		copy: (index: number, text: string) => Promise<boolean>;
 		onposted: () => void;
 	} = $props();
 
 	/** Where you finish the ones Pokedex can't post. */
-	const STUDIO: Partial<Record<Target, string>> = { youtube: 'https://studio.youtube.com', tiktok: 'https://www.tiktok.com/tiktokstudio/upload' };
+	const STUDIO: Partial<Record<Target, string>> = { instagram: 'https://www.instagram.com', youtube: 'https://studio.youtube.com', tiktok: 'https://www.tiktok.com/tiktokstudio/upload' };
 
 	let open = $state(false);
 	let busy = $state(false);
@@ -49,6 +49,8 @@
 	let picks = $state<Target[]>([]);
 	let texts = $state<Partial<Record<Target, string>>>({});
 	let song = $state<Song>();
+	/** You post it in Instagram yourself, for its music. */
+	let mine = $state(false);
 	let chosen = $state<Partial<Record<Target, string>>>({});
 	let when = $state<'now' | 'time'>('now');
 	let day = $state('');
@@ -76,24 +78,25 @@
 		const id = goingOf(t)?.account ?? chosen[t] ?? last[t];
 		return list.find((a) => a.id === id) ?? (list.length === 1 && !goingOf(t) ? list[0] : null);
 	};
-	const planOf = (t: Target) => planFor(t, piece.channel, piece.posts, { longPosts: accountOf(t)?.longPosts, text: texts[t], song });
+	const planOf = (t: Target) => planFor(t, piece.channel, piece.posts, { longPosts: accountOf(t)?.longPosts, text: texts[t], song: mine ? undefined : song });
 	const orders = $derived(
 		(only ? [only] : picks).flatMap((platform) => {
 			const plan = planOf(platform);
 			const account = accountOf(platform);
-			const stop = !plan ? 'This post can not go there any more.' : !byHand(platform) && !account ? (goingOf(platform) ? 'Connect the account it started on again, in Settings.' : 'Pick an account.') : plan.problems[0];
-			return [{ platform, plan, account, stop, left: plan?.parts.slice(outOf(platform)?.out ?? 0) ?? [] }];
+			const hand = byHand(platform) || (platform === 'instagram' && mine);
+			const stop = !plan ? 'This post can not go there any more.' : !hand && !account ? (goingOf(platform) ? 'Connect the account it started on again, in Settings.' : 'Pick an account.') : plan.problems[0];
+			return [{ platform, plan, hand, account: hand ? null : account, stop, left: plan?.parts.slice(outOf(platform)?.out ?? 0) ?? [] }];
 		})
 	);
 	const names = (list: Target[]) => new Intl.ListFormat('en').format(list.map((t) => TARGET_NAME[t]));
-	const auto = $derived(orders.filter((o) => !byHand(o.platform)).map((o) => o.platform));
-	const hand = $derived(orders.filter((o) => byHand(o.platform)).map((o) => o.platform));
+	const auto = $derived(orders.filter((o) => !o.hand).map((o) => o.platform));
+	const hand = $derived(orders.filter((o) => o.hand).map((o) => o.platform));
 	const picked = $derived(day && time ? `${day}T${time}` : '');
 	const stop = $derived(missing ? 'A picture or video has not arrived yet.' : when === 'time' && !picked ? 'Pick a day and a time.' : when === 'time' && picked <= now ? 'That time is over. Pick a later one.' : '');
 	const summary = $derived(
 		[
 			auto.length && (when === 'now' ? `Goes out on ${names(auto)} right away, for everyone to see.` : picked && `Goes out on ${names(auto)} ${whenOf(picked)}, also with your phone off.`),
-			hand.length && (when === 'now' ? `${names(hand)}: you post it yourself, with the text and the file ready here.` : picked && `${names(hand)}: a reminder ${auto.length ? 'at the same time' : whenOf(picked)}, and you post it yourself.`),
+			hand.length && (when === 'now' ? `${names(hand)}: you post it yourself, with the text and the files ready here.` : picked && `${names(hand)}: a reminder ${auto.length ? 'at the same time' : whenOf(picked)}, and you post it yourself.`),
 			auto.includes('x') && `X costs about US$${xCost(orders.find((o) => o.platform === 'x')!.left.map((p) => p.text)).toFixed(2)}.`
 		]
 			.filter(Boolean)
@@ -121,6 +124,7 @@
 		chosen = out ? { [out.platform]: out.account } : {};
 		texts = out?.text !== undefined ? { [out.platform]: out.text } : {};
 		song = out?.song;
+		mine = out?.platform === 'instagram' && !out.account;
 		if (out?.at && out.status === 'scheduled') [day, time] = out.at.split('T');
 		else suggest();
 		when = out?.status === 'scheduled' ? 'time' : 'now';
@@ -139,7 +143,7 @@
 
 	const toggle = (t: Target) => (picks = picks.includes(t) ? picks.filter((p) => p !== t) : [...picks, t]);
 	const line = (o: Out) => {
-		const remind = byHand(o.platform);
+		const remind = !o.account;
 		if (o.status === 'scheduled') return `${remind ? 'Reminds you' : 'Goes out'} ${whenOf(o.at!)}`;
 		if (o.status === 'reminded') return 'Your turn: post it there';
 		if (o.status === 'sending') return o.of > 1 ? `Going out: ${o.out} of ${o.of} posts are public` : 'Going out. A video can take a few minutes';
@@ -179,7 +183,7 @@
 						<div class="ready">
 							{#if o.platform === 'youtube'}<button class="pill secondary" type="button" onclick={async () => (await copy(-1, piece.title)) && (copied = 'title')}>{copied === 'title' ? 'Copied' : 'Copy title'}</button>{/if}
 							{#if o.text}<button class="pill secondary" type="button" onclick={async () => (await copy(-1, o.text!)) && (copied = o.platform)}>{copied === o.platform ? 'Copied' : 'Copy text'}</button>{/if}
-							{#each o.media as name (name)}<button class="pill secondary" type="button" onclick={() => save(name)}>Save video</button>{/each}
+							{#if o.media.length}<button class="pill secondary" type="button" onclick={() => save(...o.media)}>Save {files(o.media)}</button>{/if}
 							<a class="pill secondary" href={STUDIO[o.platform]} target="_blank" rel="noreferrer">Open {TARGET_NAME[o.platform]}</a>
 						</div>
 						<div class="ends">
@@ -216,7 +220,7 @@
 				'order',
 				JSON.stringify({
 					at: when === 'time' ? { day, time } : null,
-					to: orders.map(({ platform, account, plan }) => ({ platform, account: account?.id ?? '', shown: JSON.stringify(plan?.parts), ...(texts[platform] === undefined ? {} : { text: texts[platform] }), ...(plan?.parts[0]?.song && { song: plan.parts[0].song }) }))
+					to: orders.map(({ platform, account, plan, hand }) => ({ platform, hand, account: account?.id ?? '', shown: JSON.stringify(plan?.parts), ...(texts[platform] === undefined ? {} : { text: texts[platform] }), ...(plan?.parts[0]?.song && { song: plan.parts[0].song }) }))
 				})
 			);
 			busy = true;
@@ -247,10 +251,18 @@
 			</fieldset>
 		{/if}
 
-		{#each orders as { platform, plan, stop: wrong, left } (platform)}
+		{#each orders as { platform, plan, hand, stop: wrong, left } (platform)}
 			<section class="one" aria-label={TARGET_NAME[platform]}>
 				{#if orders.length > 1 || (!only && free.length === 1)}<p class="which"><PlatformIcon {platform} named />{TARGET_NAME[platform]}</p>{/if}
-				{#if !byHand(platform) && !goingOf(platform)}
+				{#if platform === 'instagram' && !goingOf(platform)}
+					<fieldset>
+						<legend>Who posts it</legend>
+						<label class="chipbox"><input type="radio" name="who" checked={!mine} onchange={() => (mine = false)} /><span>Pokedex</span></label>
+						<label class="chipbox"><input type="radio" name="who" checked={mine} onchange={() => (mine = true)} /><span>You, with music</span></label>
+					</fieldset>
+					<p class="meta">{mine ? 'When it is time, you get the text and the files here. Add the song in the Instagram app.' : plan && takesSong(plan) ? 'You can add a song below. For one that is not there, post it yourself.' : 'Instagram lets other apps add music to Reels only. For a song on pictures, post it yourself.'}</p>
+				{/if}
+				{#if !hand && !goingOf(platform)}
 					{#if accountsOf(platform).length > 1}
 						<fieldset>
 							<legend>Account</legend>
@@ -268,7 +280,7 @@
 						<label class="words" for="text-{platform}"><span>{platform === 'x' ? 'Text' : platform === 'youtube' ? 'Description' : 'Caption'}</span>{#if platform === 'x' && !accountOf('x')?.longPosts}<span class="n" class:bad={xLength(plan.parts[0].text) > X_LIMIT}>{xLength(plan.parts[0].text)} / {X_LIMIT}</span>{/if}</label>
 						<textarea class="field" id="text-{platform}" rows="4" maxlength="25000" value={plan.parts[0].text} oninput={(event) => (texts[platform] = event.currentTarget.value)}></textarea>
 						<p class="meta">{plan.parts[0].media.length ? `With ${files(plan.parts[0].media)}.` : 'Text only.'}{plan.note ? ` ${plan.note}` : ''}</p>
-						{#if takesSong(plan) && accountOf(platform)}<SongPicker account={accountOf(platform)!.id} bind:song />{/if}
+						{#if !hand && takesSong(plan) && accountOf(platform)}<SongPicker account={accountOf(platform)!.id} bind:song />{/if}
 					{/if}
 				{/if}
 				{#if wrong}<p class="error">{wrong}</p>{/if}

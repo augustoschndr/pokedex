@@ -4,6 +4,7 @@
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { formatShort, whenOf } from '$lib/calendar';
+	import FromFigma from '$lib/components/FromFigma.svelte';
 	import AddMedia from '$lib/components/AddMedia.svelte';
 	import NextUp from '$lib/components/NextUp.svelte';
 	import Notes from '$lib/components/Notes.svelte';
@@ -68,25 +69,29 @@
 	}
 
 	/** On a phone the share sheet can put it straight into Photos; anywhere else it downloads. */
-	async function save(name: string) {
+	async function save(...names: string[]) {
 		error = '';
 		try {
-			const response = await fetch(src(name));
-			if (!response.ok) throw new Error('missing');
-			const file = new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' });
-			if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-				await navigator.share({ files: [file] });
-			} else {
+			const files = await Promise.all(
+				names.map(async (name) => {
+					const response = await fetch(src(name));
+					if (!response.ok) throw new Error('missing');
+					return new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' });
+				})
+			);
+			if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+				await navigator.share({ files });
+			} else for (const file of files) {
 				const link = document.createElement('a');
 				link.href = URL.createObjectURL(file);
-				link.download = name;
+				link.download = file.name;
 				link.click();
 				setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 			}
-			saved = name;
+			saved = names[0];
 		} catch (cause) {
 			// Closing the share sheet is not a failure.
-			if (!(cause instanceof DOMException && cause.name === 'AbortError')) error = 'Could not save that file. Try once more.';
+			if (!(cause instanceof DOMException && cause.name === 'AbortError')) error = 'Could not save it. Try once more.';
 		}
 	}
 </script>
@@ -165,6 +170,7 @@
 		</ol>
 		<div class="act">
 		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
+		{#if own === 'instagram' && !piece.posted_day && !locked}<FromFigma {...data.figma} />{/if}
 		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {copy} onposted={() => (won = true)} />
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />

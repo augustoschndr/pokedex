@@ -1,9 +1,11 @@
 import { error, fail } from '@sveltejs/kit';
+import { figmaUrl, readFigmaLink } from '$lib/figma';
+import { updateFromFigma } from '$lib/server/figma';
 import { finishUpload, mediaFile, removeMedia } from '$lib/server/media';
 import { listNotes } from '$lib/server/notes';
 import { changeMedia, editPiece, getPiece, keepsPosted, makeStills, unpostPiece } from '$lib/server/pieces';
 import { isLocked, lastAccounts, postedByHand, publishViews, startPublish, unschedule } from '$lib/server/publish';
-import { accounts, accountView } from '$lib/server/social';
+import { accounts, accountView, configured, figmaAccount } from '$lib/server/social';
 import { formatInZone, nowMs, zonedEpoch } from '$lib/server/time';
 import { TARGETS } from '$lib/social';
 import { z } from 'zod';
@@ -18,6 +20,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 		outs: publishViews(locals.user.id, piece.id),
 		accounts: accounts(locals.user.id).filter((a) => a.platform !== 'youtube').map(accountView),
 		last: lastAccounts(locals.user.id, piece.brand),
+		figma: { on: Boolean(figmaAccount(locals.user.id)), ready: configured('figma'), url: piece.figma && figmaUrl(piece.figma) },
 		now: formatInZone(nowMs()).slice(0, 16),
 		// A file that was never uploaded is left out rather than shown broken.
 		piece: { ...piece, posts: piece.posts.map((post) => ({ ...post, media: post.media.filter((name) => mediaFile(name)) })) },
@@ -32,7 +35,7 @@ const level = z.number().int().min(1).max(100);
 const songSchema = z.object({ id: z.string().regex(/^\d{1,40}$/), title: z.string().max(200), artist: z.string().max(200), volume: level, voice: level });
 const orderSchema = z.object({
 	at: z.object({ day: z.string(), time: z.string() }).nullable(),
-	to: z.array(z.object({ platform: z.enum(TARGETS), account: z.string().max(200), text: z.string().max(25_000).optional(), song: songSchema.optional(), shown: z.string().max(200_000) })).min(1).max(TARGETS.length)
+	to: z.array(z.object({ platform: z.enum(TARGETS), account: z.string().max(200), hand: z.boolean().optional(), text: z.string().max(25_000).optional(), song: songSchema.optional(), shown: z.string().max(200_000) })).min(1).max(TARGETS.length)
 });
 
 export const actions: Actions = {
@@ -70,6 +73,14 @@ export const actions: Actions = {
 		if (!locals.user) error(401, 'Unauthorized');
 		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
 		return changeMedia(locals.user.id, params.id, String((await request.formData()).get('name')), false) ? { ok: true } : fail(400, { message: 'That file stays' });
+	},
+	figma: async ({ locals, params, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
+		const spot = readFigmaLink(String((await request.formData()).get('link')));
+		if (!spot) return fail(400, { message: 'That is not a link to a slide. In Figma, tap the first slide and copy its link.' });
+		const problem = await updateFromFigma(locals.user.id, params.id, spot);
+		return problem ? fail(400, { message: problem }) : { ok: true };
 	},
 	save: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');

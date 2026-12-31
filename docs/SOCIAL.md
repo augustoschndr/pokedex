@@ -49,12 +49,24 @@ If a profile is missing on Meta's screen, it is a personal account or it belongs
 2. Under Credentials, create an **API key** and restrict it to that API. Comment counts are public, so there is no sign-in.
 3. Put it in `YOUTUBE_API_KEY`, and your channel's name, such as `@name`, in `YOUTUBE_CHANNEL`.
 
+<a id="figma"></a>
+## Figma
+
+1. In Figma's [app settings](https://www.figma.com/developers/apps) create an app. Keep it **private**: it then works for people in that team and needs no review.
+2. Give it the scope `file_content:read` and the callback `https://pokedex.folderr.co/api/v1/social/figma/callback`.
+3. Copy the **Client ID** and **Client secret** into `FIGMA_CLIENT_ID` and `FIGMA_CLIENT_SECRET` in Coolify, then redeploy.
+4. In Pokedex: Settings, Accounts, **Connect Figma**. The sign-in renews itself.
+
+On an Instagram piece, **Get slides from Figma** asks once for a link to a slide. It takes that slide and the ones beside it that have the same size, with less than half a slide between them, left to right. A link to a section takes every frame in it. After a change in Figma, tap **Update from Figma**. The new slides take the place of the pictures on the piece; videos stay. A scheduled piece keeps what you approved, so take it off first.
+
+Each update asks Figma twice. [Figma's limit](https://developers.figma.com/docs/rest-api/rate-limits) follows the team the file is in: about 6 requests a month in a free (Starter) team, 10 a minute in a Professional one.
+
 ## How posting works
 
 - A Roadmap piece gets a **Post or schedule** button. Pick the platforms, the account and the text for each, then **Now** or a day and time (São Paulo time). It shows the price before you confirm. Nothing goes out without that tap: a brief cannot schedule.
 - One piece can go to several platforms. Each has its own row, text and state, so one can fail while another goes out. The piece pays its XP once.
 - X takes 4 pictures or 1 video a post, so of a longer carousel the first 4 go out there. The sheet says so.
-- A Reel (one video on Instagram) can have a **song**: search, listen, and set how loud the song and your video are. Only songs Meta opens to apps are there, and there is no setting for where the song starts. For another song or part, post that one from the Instagram app. It uses Meta's [Audio API](https://developers.facebook.com/documentation/instagram-platform/content-publishing/audio-api), which asks for a linked Facebook Page. Not tried on a real account yet.
+- A Reel (one video on Instagram) can have a **song**: search, listen, and set how loud the song and your video are. Only songs Meta opens to apps are there, and there is no setting for where the song starts. Meta gives apps no music for pictures and carousels. For those, or for another song, pick **You, with music**: at the time you get a push, and the piece has the text and all files to save. You add the song in the Instagram app. It uses Meta's [Audio API](https://developers.facebook.com/documentation/instagram-platform/content-publishing/audio-api), which asks for a linked Facebook Page. Not tried on a real account yet.
 - YouTube and TikTok are **reminders**: at the time you get a push, and the piece has the text to copy, the video to save and "I posted it". Google and TikTok keep uploads from apps they have not audited private.
 - The text and files are fixed when you schedule. While a piece waits it can't be edited, and a new brief leaves it alone. Change it with **Change**, or **Take it off**.
 - A server timer sends what is due every 15 seconds, so your phone can be off. If the server was down and a post is more than an hour late, it does not go out, and you get a push to pick a new time.

@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import { isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
-import { mediaIndex } from '$lib/social';
+import { figmaUrl, readFigmaLink, type FigmaSpot } from '$lib/figma';
+import { isVideo, mediaIndex } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
 import { formatInZone, nowIso, nowMs } from './time';
@@ -18,6 +19,8 @@ export type PieceView = {
 	part: string | null;
 	post_on: string | null;
 	note: string | null;
+	/** Where its slides are drawn. */
+	figma: FigmaSpot | null;
 	/** Which structure in Learn it copies, by format id. */
 	format: string | null;
 	posts: PiecePost[];
@@ -27,11 +30,11 @@ export type PieceView = {
 	edited: boolean;
 };
 
-type Row = Omit<PieceView, 'posts' | 'edited' | 'goes_at'> & { posts_json: string; edited_epoch: number | null; at: number | null };
+type Row = Omit<PieceView, 'posts' | 'edited' | 'goes_at' | 'figma'> & { posts_json: string; figma: string | null; edited_epoch: number | null; at: number | null };
 
-const view = ({ posts_json, edited_epoch, at, ...row }: Row): PieceView => ({ ...row, goes_at: at ? formatInZone(at).slice(0, 16) : null, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
+const view = ({ posts_json, edited_epoch, at, figma, ...row }: Row): PieceView => ({ ...row, figma: figma ? readFigmaLink(figma) : null, goes_at: at ? formatInZone(at).slice(0, 16) : null, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
 const COLUMNS =
-	"id, title, brand, channel, part, post_on, note, format, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at";
+	"id, title, brand, channel, part, post_on, note, format, figma, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at";
 
 /** Everything Claude wrote for you to post, in the order it goes out. */
 export function listPieces(userId: string): PieceView[] {
@@ -99,6 +102,24 @@ export function changeMedia(userId: string, id: string, name: string, add: boole
 	const posts = piece.posts.map((post, i) => ({ ...post, media: add ? (i === target ? [...post.media, name] : post.media) : post.media.filter((m) => m !== name) }));
 	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), nowMs(), nowIso(), userId, id);
 	if (!add) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
+	return true;
+}
+
+/** New slides from Figma take the place of the finished pictures. Pictures on a script or shot list, and videos, stay. Counts as your edit. */
+export function setSlides(userId: string, id: string, names: string[], spot: FigmaSpot): boolean {
+	const piece = getPiece(userId, id);
+	if (!piece || piece.posted_day) return false;
+	const target = mediaIndex(piece.posts);
+	const old: string[] = [];
+	const posts = piece.posts.map((post, i) => {
+		const helps = i !== target && /^(script|what to)/i.test(post.label ?? '');
+		const media = post.media.filter((name) => helps || isVideo(name));
+		old.push(...post.media.filter((name) => !media.includes(name)));
+		return { ...post, media: i === target ? [...names, ...media] : media };
+	});
+	if (posts[target].media.length > 10) return false;
+	db().prepare('UPDATE piece SET posts_json = ?, figma = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), figmaUrl(spot), nowMs(), nowIso(), userId, id);
+	for (const name of old) if (OWN_FILE.test(name)) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
 	return true;
 }
 
