@@ -26,7 +26,7 @@ The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/
 | Weekly plan | `weekly` | Friday 16:00 America/Sao_Paulo |
 | Anything else | `ad_hoc` | Whenever |
 
-The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [], "board": false } }`. `kept` lists pieces that are going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
+The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [], "board": false } }`. `kept` lists pieces that are scheduled or going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
 
 ## Test a push
 
@@ -141,13 +141,15 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
 
 A piece with several `posts` is a thread. When the parts belong to one post, give each a `label`, such as `Script`, `Caption` or `Slides`. A part whose label starts with `Script` opens in the Teleprompter; give a long film one per chapter, `Script 1: The road`.
 
+A carousel drawn in Figma can carry `"figma"`: a figma.com link to its first slide. Augusto then gets the slides with **Update from Figma**, and that counts as an edit. The link stays when you leave it out. It also lands on a posted piece, and on an edited one that has none, but never replaces one there: Augusto may have changed it.
+
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 
 The phone does not treat `date_label` as the current day. It uses the real date in the server timezone. When `for_date` is still in the future, Today is a prep day and counts down to that date. A week shot's plan date is its `date` field when you send one, otherwise the `YYYY-MM-DD` prefix on its id. After a lost day the phone may show a later day. See [Dates and lost days](#dates-and-lost-days). Days with no item stay empty.
 
 ## Pictures and videos
 
-Upload each file before the post that names it: `PUT /api/v1/media/<name>` with the bearer token, the file as the body, and its own content type (`image/png`, `image/jpeg`, `image/webp`, `video/mp4`). A missing content type is refused as a form. Names are lowercase-safe file names ending in png, jpg, jpeg, webp or mp4. The limit is `BODY_SIZE_LIMIT`, 8 MB in the image. The same name replaces the file. Files live in `media/` beside the database and are served to the signed-in phone only.
+Upload each file before the post that names it: `PUT /api/v1/media/<name>` with the bearer token, the file as the body, and its own content type (`image/png`, `image/jpeg`, `image/webp`, `video/mp4`). A missing content type is refused as a form. Names are lowercase-safe file names ending in png, jpg, jpeg, webp or mp4. The limit is `BODY_SIZE_LIMIT`, 8 MB in the image. The same name replaces the file, except while it is on a scheduled post: then a different file answers 409, so give it a new name. A post takes up to 10 files (Instagram's limit; X takes 4 pictures). Files live in `media/` beside the database and are served to the signed-in phone only.
 
 Lists and the Roadmap card show light pictures instead of the full files. For the first file of a piece, also upload `thumb-<name>.webp` (240 × 200, the object without the headline) and `cover-<name>.webp` (1000 × 563), where `<name>` is the file name without its ending: `checkpoint-08.png` has `thumb-checkpoint-08.webp`. A video gets a frame from near its end. Without them a row shows the channel and the card has no picture. A picture you add in the app gets both by itself.
 

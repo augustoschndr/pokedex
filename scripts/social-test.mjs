@@ -12,7 +12,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { generateVAPIDKeys } from 'web-push';
-import { planPost } from '../src/lib/social.ts';
+import { planFor } from '../src/lib/social.ts';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const port = 3457;
@@ -25,6 +25,12 @@ const vapid = generateVAPIDKeys();
 /* The stand-ins */
 
 const seen = [];
+/** One second of a quiet hum, as a song. */
+const tone = Buffer.alloc(44 + 16000);
+tone.write('RIFF', 0), tone.writeUInt32LE(36 + 16000, 4), tone.write('WAVEfmt ', 8), tone.writeUInt32LE(16, 16), tone.writeUInt16LE(1, 20), tone.writeUInt16LE(1, 22);
+tone.writeUInt32LE(8000, 24), tone.writeUInt32LE(16000, 28), tone.writeUInt16LE(2, 32), tone.writeUInt16LE(16, 34), tone.write('data', 36), tone.writeUInt32LE(16000, 40);
+for (let i = 0; i < 8000; i++) tone.writeInt16LE(Math.round(3000 * Math.sin(i / 3)), 44 + i * 2);
+const figma = { slides: ['1:1', '1:2', '1:3'], limit: false };
 const x = { posts: [], uploads: new Map(), breakAt: null, tokens: 0 };
 const ig = { containers: new Map(), posts: [], breakPublish: null };
 const pic = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#c33' } }).png().toBuffer();
@@ -89,6 +95,19 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (host === 'graph.facebook.com' && (ig.ended || req.headers.authorization !== 'Bearer long')) return send({ error: { message: 'Session has expired', code: 190 } }, 400);
 	if (at === 'GET graph.facebook.com/v26.0/me/assigned_instagram_accounts') return send({ data: ig.none ? [] : [{ id: '9', username: 'escape' }, { id: '10', username: 'reate' }] });
+	if (at === 'POST api.figma.com/v1/oauth/token') return body.code === 'k' && body.code_verifier ? send({ user_id_string: 'f1', access_token: 'fig1', refresh_token: 'figr', expires_in: 7_776_000 }) : send({ err: 'Bad code' }, 400);
+	if (at === 'POST api.figma.com/v1/oauth/refresh') return send(body.refresh_token === 'figr' ? { access_token: 'fig2', expires_in: 7_776_000 } : { err: 'no' }, body.refresh_token === 'figr' ? 200 : 400);
+	if (host === 'api.figma.com' && (figma.ended || !/^Bearer fig[12]$/.test(req.headers.authorization))) return send({ err: 'Invalid token' }, 403);
+	if (at === 'GET api.figma.com/v1/files/FILEFILEFILE') {
+		if (figma.limit) return send({ err: 'Rate limit exceeded' }, 429);
+		return send({ document: { id: '0:0', type: 'DOCUMENT', children: [{ id: '0:1', type: 'CANVAS', children: figma.slides.map((id, i) => ({ id, type: 'FRAME', absoluteBoundingBox: { x: i * 1124, y: 0, width: 1080, height: 1350 } })) }] } });
+	}
+	if (at === 'GET api.figma.com/v1/images/FILEFILEFILE') return send({ images: Object.fromEntries(url.searchParams.get('ids').split(',').map((id) => [id, 'https://cdn.test/pic.png'])) });
+	if (at === 'GET graph.facebook.com/v26.0/ig_audio') {
+		const { audio_type, user_id, search_query } = Object.fromEntries(url.searchParams);
+		if (search_query === 'nope') return send({ error: { message: 'Not for this account', code: 10 } }, 400);
+		return send({ audio: audio_type === 'music' && user_id === '9' ? [{ audio_id: '587', title: search_query ?? 'Popular', display_artist: 'Shuba', duration_in_ms: 153760, download_url: 'https://scontent.fbcdn.net/a.m4a' }] : [] });
+	}
 	if (at === 'GET graph.facebook.com/v26.0/10/media') return send({ data: [] });
 	if (at === 'POST graph.facebook.com/v26.0/9/media') {
 		const id = `c${ig.containers.size + 1}`;
@@ -114,6 +133,8 @@ const server = http.createServer(async (req, res) => {
 	if (at === 'GET graph.facebook.com/v26.0/9/media') return send({ data: [...ig.posts].reverse() });
 	const views = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)\/insights$/.exec(at);
 	if (views) return ['p1', 'p70'].includes(views[1]) ? send({ data: [{ name: 'views', values: [{ value: 420 }] }] }) : send({ error: { message: 'No insights for this one' } }, 400);
+	if (at === 'GET scontent.fbcdn.net/a.m4a') return res.writeHead(200).end(tone);
+	if (at === 'GET scontent.fbcdn.net/moved') return res.writeHead(302, { location: `${origin}/login` }).end();
 	if (at === 'GET cdn.test/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(pic);
 	const post = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)$/.exec(at);
 	if (post) return send({ permalink: ig.posts.find((p) => p.id === post[1]).permalink });
@@ -135,7 +156,7 @@ async function start() {
 		env: {
 			...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin, DATABASE_PATH: dbPath, INGEST_TOKEN: token, SESSION_SECRET: sessionSecret,
 			VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: 'mailto:test@example.com', WEBAUTHN_RP_ID: '127.0.0.1', TZ: 'America/Sao_Paulo', SEED_DEMO: '0', BODY_SIZE_LIMIT: '8388608',
-			SOCIAL_STUB: `http://127.0.0.1:${server.address().port}`, X_CLIENT_ID: 'xid', X_CLIENT_SECRET: 'xs', META_APP_ID: 'mid', META_APP_SECRET: 'ms', META_CONFIG_ID: 'mc', YOUTUBE_API_KEY: 'yk', YOUTUBE_CHANNEL: 'escape'
+			SOCIAL_STUB: `http://127.0.0.1:${server.address().port}`, X_CLIENT_ID: 'xid', X_CLIENT_SECRET: 'xs', META_APP_ID: 'mid', META_APP_SECRET: 'ms', META_CONFIG_ID: 'mc', YOUTUBE_API_KEY: 'yk', FIGMA_CLIENT_ID: 'fid', FIGMA_CLIENT_SECRET: 'fs', YOUTUBE_CHANNEL: 'escape'
 		},
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
@@ -168,13 +189,14 @@ try {
 		const response = await fetch(origin + url, { method: 'POST', headers: { cookie, origin, 'x-sveltekit-action': 'true' }, body: new URLSearchParams(fields) });
 		return response.json();
 	};
-	const row = (id) => store.prepare('SELECT * FROM publish WHERE piece_id = ?').get(id);
-	const settled = (id, status) => until(() => row(id)?.status === status, `${id} is ${status}`);
-	const shown = (id) => {
+	const row = (id, platform = '%') => store.prepare('SELECT * FROM publish WHERE piece_id = ? AND platform LIKE ?').get(id, platform);
+	const settled = (id, status, platform) => until(() => row(id, platform)?.status === status, `${id} is ${status}`);
+	/** What the screen sends: `to` is [platform, account, your text]. */
+	const order = (id, to, at = null) => {
 		const { channel, posts_json } = store.prepare('SELECT channel, posts_json FROM piece WHERE id = ?').get(id);
-		return JSON.stringify(planPost(channel, JSON.parse(posts_json)).parts);
+		return act(`/roadmap/${id}?/publish`, { order: JSON.stringify({ at, to: to.map(([platform, account, text, song]) => ({ platform, account, text, song, hand: account === '' || undefined, shown: JSON.stringify(planFor(platform, channel, JSON.parse(posts_json), { text, song })?.parts ?? []) })) }) });
 	};
-	const publish = (id, account) => act(`/roadmap/${id}?/publish`, { account, shown: shown(id) });
+	const publish = (id, account) => order(id, [[account === '9' ? 'instagram' : 'x', account]]);
 	const failedWith = (result, words) => assert.ok(result.type === 'failure' && result.data.includes(words), `${JSON.stringify(result)} should say ${words}`);
 
 	const png = await sharp({ create: { width: 40, height: 40, channels: 4, background: { r: 200, g: 30, b: 30, alpha: 0.5 } } }).png().toBuffer();
@@ -187,7 +209,7 @@ try {
 	const reel = (id) => piece(id, 'Instagram', [{ label: 'Script', text: 'Say this' }, { label: 'Caption', text: `The caption of ${id} for Instagram` }]);
 	const ingest = (pieces) =>
 		fetch(`${origin}/api/v1/ingest`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'b1', type: 'ad_hoc', pieces }) }).then(async (r) => (assert.equal(r.status, 200), r.json()));
-	await ingest([thread('t1'), thread('t2'), thread('t3'), thread('t4'), thread('t5'), piece('long', 'X', [{ text: 'a'.repeat(281) }]), reel('r1'), reel('r2'), reel('r3'), piece('c1', 'Instagram', [{ text: 'A carousel caption', media: ['a.png', 'v.mp4'] }]), ...['X', 'Instagram'].map((channel) => piece(`twin-${channel}`, channel, [{ text: 'Exactly the same words went out in two places' }])), piece('short', 'X', [{ text: 'New: reate.app & more' }]), piece('taken', 'X', [{ text: 'One that gets taken over' }, { text: 'And its second' }]), piece('odd', 'X', [{ text: 'A text that X changes' }])]);
+	await ingest([thread('t1'), thread('t2'), thread('t3'), thread('t4'), thread('t5'), piece('long', 'X', [{ text: 'a'.repeat(281) }]), reel('r1'), reel('r2'), reel('r3'), piece('c1', 'Instagram', [{ text: 'A carousel caption', media: ['a.png', 'v.mp4'] }]), ...['X', 'Instagram'].map((channel) => piece(`twin-${channel}`, channel, [{ text: 'Exactly the same words went out in two places' }])), piece('short', 'X', [{ text: 'New: reate.app & more' }]), piece('taken', 'X', [{ text: 'One that gets taken over' }, { text: 'And its second' }]), piece('odd', 'X', [{ text: 'A text that X changes' }]), reel('s1'), piece('s2', 'X', [{ text: 'One that waits for its time' }]), piece('s3', 'X', [{ text: 'By hand first, with a picture', media: ['a.png'] }])]);
 
 	// Signing in
 	assert.equal((await fetch(`${origin}/api/v1/social/x/start`, { redirect: 'manual' })).headers.get('location'), '/login', 'signing in needs a session');
@@ -268,7 +290,7 @@ try {
 	assert.equal((await act('/roadmap/odd?/posted', {})).type, 'success');
 
 	// Another server took this one over: the first stops before its next post
-	failedWith(await act('/roadmap/taken?/publish', { account: '77', shown: '[]' }), 'changed since');
+	failedWith(await act('/roadmap/taken?/publish', { order: JSON.stringify({ at: null, to: [{ platform: 'x', account: '77', shown: '[]' }] }) }), 'changed since');
 	x.slow = 400;
 	await publish('taken', '77');
 	await until(() => x.posts.length === 15, 'the first post is out');
@@ -344,6 +366,174 @@ try {
 	const kids = [...ig.containers.values()].slice(-3);
 	assert.deepEqual([kids[0].is_carousel_item, kids[1].media_type, kids[2].media_type], [true, 'VIDEO', 'CAROUSEL']);
 	assert.equal((await sharp(kids[0].file.bytes).metadata()).format, 'jpeg');
+
+	// With a time: approved now, sent then, on several platforms with their own words
+	const soon = (ms) => {
+		const clock = new Date(Date.now() + ms - 3 * 3600e3).toISOString();
+		return { day: clock.slice(0, 10), time: clock.slice(11, 16) };
+	};
+	const comes = (id, ms = 1) => store.prepare("UPDATE publish SET at = ? WHERE piece_id = ? AND status = 'scheduled'").run(Date.now() - ms, id);
+	const clip = await attach('s1');
+	failedWith(await order('s1', [['instagram', '9']], soon(-3600e3)), 'time is over');
+	failedWith(await order('s1', [['instagram', '9']], { day: '2027-02-31', time: '10:00' }), 'Pick a day');
+	failedWith(await order('s1', [['instagram', '9'], ['x', '77', 'b'.repeat(281)]], soon(864e5)), 'X: The post is 1 over');
+	assert.equal(row('s1'), undefined, 'one that can not go keeps all of them back');
+	const [xBefore, igBefore] = [x.posts.length, ig.posts.length];
+	const tomorrow = soon(864e5);
+	assert.equal((await order('s1', [['instagram', '9', 'My own caption'], ['x', '77', 'Shorter for X'], ['youtube', ''], ['tiktok', '']], tomorrow)).type, 'success');
+	const s1 = store.prepare("SELECT * FROM piece WHERE id = 's1'").get();
+	assert.equal(s1.post_on, tomorrow.day, 'it moves to its day');
+	assert.ok(s1.posts_json.includes('My own caption') && !s1.posts_json.includes('Shorter for X'));
+	assert.equal(new Date(row('s1', 'x').at).toISOString().slice(0, 16), new Date(Date.parse(`${tomorrow.day}T${tomorrow.time}:00-03:00`)).toISOString().slice(0, 16));
+	assert.ok((await (await get('/roadmap')).text()).includes(tomorrow.time));
+	failedWith(await act('/roadmap/s1?/save', { text: 'Other words' }), 'has a time');
+	const replace = (body) => fetch(`${origin}/api/v1/media/${clip}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'video/mp4' }, body }).then((r) => r.status);
+	assert.equal(await replace(Buffer.from('another file')), 409, 'the file you approved can not be swapped');
+	assert.equal(await replace(Buffer.from(await (await get(`/api/v1/media/${clip}`)).arrayBuffer())), 200, 'the same file again is fine');
+	failedWith(await act('/roadmap/s1?/detach', { name: clip }), 'has a time');
+	failedWith(await act('/roadmap/s1?/posted', {}), 'has a time already');
+	assert.deepEqual((await ingest([{ ...reel('s1'), archived: true, replace_edit: true }])).kept.pieces, ['s1'], 'a brief can not change what you approved');
+	await new Promise((resolve) => setTimeout(resolve, 600));
+	assert.deepEqual([x.posts.length, ig.posts.length], [xBefore, igBefore], 'nothing before its time');
+	// Changed, then its time comes, also over a restart
+	assert.equal((await order('s1', [['x', '77', 'Better for X']], tomorrow)).type, 'success');
+	await stop();
+	comes('s1');
+	await start();
+	await settled('s1', 'sent', 'x');
+	await settled('s1', 'sent', 'instagram');
+	await settled('s1', 'reminded', 'youtube');
+	assert.deepEqual([x.posts.length, ig.posts.length], [xBefore + 1, igBefore + 1]);
+	assert.deepEqual([x.posts.at(-1).text, x.posts.at(-1).media.length, ig.posts.at(-1).caption], ['Better for X', 1, 'My own caption']);
+	const paid = () => store.prepare("SELECT xp FROM post_log WHERE lesson_id = 'piece:s1'").all().length;
+	assert.equal(paid(), 1, 'four platforms, one post in the log');
+	assert.equal(store.prepare("SELECT COUNT(DISTINCT post_id) AS n, COUNT(*) AS links FROM post_link WHERE post_id = (SELECT id FROM post_log WHERE lesson_id = 'piece:s1')").get().links, 2, 'both count for it');
+	assert.equal((await act('/roadmap/s1?/posted', { platform: 'youtube' })).type, 'success');
+	failedWith(await act('/roadmap/s1?/posted', { platform: 'youtube' }), 'nothing to mark');
+	assert.equal((await act('/roadmap/s1?/unschedule', { platform: 'tiktok' })).type, 'success');
+	assert.equal(row('s1', 'tiktok'), undefined);
+	assert.equal(paid(), 1);
+	failedWith(await order('s1', [['x', '77', 'Better for X']]), 'already posted');
+
+	// Taken off again, too late, and an account that is gone
+	await order('s2', [['x', '77']], tomorrow);
+	assert.equal((await act('/roadmap/s2?/unschedule', { platform: 'x' })).type, 'success');
+	assert.equal((await act('/roadmap/s2?/save', { text: 'New words, free again' })).type, 'success');
+	await order('s2', [['x', '77']], tomorrow);
+	comes('s2', 2 * 3600e3);
+	await settled('s2', 'failed');
+	assert.match(row('s2').detail, /was off at that time/);
+	await order('s2', [['x', '77']], tomorrow);
+	store.prepare("UPDATE publish SET account_id = 'gone' WHERE piece_id = 's2'").run();
+	comes('s2');
+	await settled('s2', 'failed');
+	assert.match(row('s2').detail, /no longer connected/);
+	assert.equal(x.posts.length, xBefore + 1);
+	// Posted by hand, then on another platform: not offered on its own again
+	assert.equal((await act('/roadmap/s3?/posted', {})).type, 'success');
+	assert.equal((await order('s3', [['instagram', '9']])).type, 'success');
+	await settled('s3', 'sent', 'instagram');
+	failedWith(await order('s3', [['x', '77']]), 'already posted');
+
+	// Out on one platform and unclear on the other: each has its own way out, and nothing goes out twice
+	await ingest([piece('s4', 'Instagram', [{ text: 'Two places, one unclear', media: ['a.png'] }]), piece('s5', 'X', [{ text: 'Refused, then skipped' }])]);
+	x.breakAt = { [x.posts.length]: 'drop-after' };
+	await order('s4', [['instagram', '9'], ['x', '77']]);
+	await settled('s4', 'sent', 'instagram');
+	await settled('s4', 'unsure', 'x');
+	const igNow = ig.posts.length;
+	failedWith(await act('/roadmap/s4?/unpost', {}), 'another platform');
+	failedWith(await act('/roadmap/s4?/unschedule', { platform: 'x' }), 'Too late');
+	assert.equal((await act('/roadmap/s4?/posted', { platform: 'x' })).type, 'success');
+	assert.deepEqual([row('s4', 'x').status, ig.posts.length], ['sent', igNow]);
+	x.breakAt = { [x.posts.length]: 'refuse' };
+	await order('s5', [['x', '77']]);
+	await settled('s5', 'failed', 'x');
+	assert.equal((await act('/roadmap/s5?/unschedule', { platform: 'x' })).type, 'success', 'one that never went out can be skipped');
+	// A change that comes while it is leaving is not called saved
+	x.slow = 400;
+	await order('s5', [['x', '77']]);
+	failedWith(await order('s5', [['x', '77', 'Changed too late']]), 'going out already');
+	assert.equal((await order('s5', [['x', '77']])).type, 'success', 'a double tap is fine');
+	await settled('s5', 'sent', 'x');
+	x.slow = 0;
+	x.breakAt = {};
+
+	// A song under a Reel
+	const look = async (q) => (await get(`/api/v1/social/instagram/songs?account=9&q=${q}`)).json();
+	assert.deepEqual((await look('Birthday')).songs, [{ id: '587', title: 'Birthday', artist: 'Shuba', seconds: 154, preview: 'https://scontent.fbcdn.net/a.m4a' }]);
+	assert.equal((await look('')).songs[0].title, 'Popular');
+	assert.match((await look('nope')).error, /Instagram said: Not for this account/);
+	assert.equal((await fetch(`${origin}/api/v1/social/instagram/songs?account=9`)).status, 401);
+	const file = (address) => get(`/api/v1/social/instagram/songs?file=${encodeURIComponent(address)}`);
+	assert.ok(Buffer.from(await (await file('https://scontent.fbcdn.net/a.m4a')).arrayBuffer()).equals(tone));
+	for (const no of ['https://evil.test/a', 'https://evil.test/x.fbcdn.net/', 'http://a.fbcdn.net/a', 'https://a.fbcdn.net@evil.test/', 'https://a.fbcdn.net.evil.test/']) assert.equal((await file(no)).status, 400, no);
+	assert.equal((await file('https://scontent.fbcdn.net/moved')).status, 502, 'and it does not follow it elsewhere');
+	await ingest([reel('s6')]);
+	await attach('s6');
+	const song = { id: '587', title: 'Birthday', artist: 'Shuba', volume: 20, voice: 100 };
+	failedWith(await order('s6', [['instagram', '9', 'With a song', { ...song, volume: 0 }]]), 'Pick where');
+	assert.equal((await order('s6', [['instagram', '9', 'With a song', song]], tomorrow)).type, 'success');
+	assert.ok((await (await get('/roadmap/s6')).text()).includes('With Birthday by Shuba'));
+	comes('s6');
+	await settled('s6', 'sent');
+	assert.deepEqual(JSON.parse([...ig.containers.values()].at(-1).audio_configuration), { audio_id: '587', audio_volume: 20, video_volume: 100 });
+
+	// Posted by you in Instagram, for its music: a reminder, and nothing goes out by itself
+	const igCount = ig.posts.length;
+	await ingest([piece('s7', 'Instagram', [{ text: 'With my own song', media: ['a.png', 'a.png'] }])]);
+	assert.equal((await order('s7', [['instagram', '']], tomorrow)).type, 'success');
+	assert.match(await (await get('/roadmap/s7')).text(), /<span class="chip[^>]*>Reminds you/);
+	comes('s7');
+	await settled('s7', 'reminded');
+	assert.ok((await (await get('/roadmap/s7')).text()).includes('Your turn'));
+	assert.equal((await act('/roadmap/s7?/posted', { platform: 'instagram' })).type, 'success');
+	assert.deepEqual([row('s7').status, ig.posts.length], ['sent', igCount]);
+
+	// Slides from Figma: asked for again after a change, in place of the old ones, and never on a post that waits
+	const link = 'https://www.figma.com/design/FILEFILEFILE/x?node-id=1-2';
+	await ingest([{ ...piece('fig', 'Instagram', [{ label: 'Caption', text: 'Slides', media: ['a.png'] }, { label: 'Slide 2', text: 'x', media: ['a.png'] }]), figma: link }]);
+	failedWith(await act('/roadmap/fig?/figma', { link }), 'Connect Figma');
+	const door = new URL((await get('/api/v1/social/figma/start')).headers.get('location'));
+	assert.deepEqual([door.host, door.searchParams.get('scope')], ['www.figma.com', 'file_content:read']);
+	assert.match((await fetch(`${origin}/api/v1/social/figma/callback?state=${door.searchParams.get('state')}&code=k`, { redirect: 'manual' })).headers.get('location'), /connected=Figma/);
+	assert.ok(!store.prepare("SELECT token FROM social_account WHERE platform = 'figma'").get().token.includes('fig1'), 'kept locked');
+	assert.ok((await (await get('/roadmap/fig')).text()).includes('Update from Figma'), 'a brief can bring the link');
+	const drawn = () => JSON.parse(store.prepare("SELECT posts_json FROM piece WHERE id = 'fig'").get().posts_json).map((p) => p.media);
+	assert.equal((await act('/roadmap/fig?/figma', { link })).type, 'success');
+	const slides = drawn();
+	assert.deepEqual(slides.map((m) => m.length), [3, 0]);
+	assert.equal((await sharp(Buffer.from(await (await get(`/api/v1/media/${slides[0][0]}`)).arrayBuffer())).metadata()).width, 1440);
+	figma.slides.push('1:4');
+	store.prepare("UPDATE social_account SET expires_epoch = 1 WHERE platform = 'figma'").run();
+	assert.equal((await act('/roadmap/fig?/figma', { link })).type, 'success', 'also once the sign-in needs a new key');
+	assert.equal(drawn()[0].length, 4);
+	assert.equal((await get(`/api/v1/media/${slides[0][0]}`)).status, 404, 'the old slides are gone');
+	figma.limit = true;
+	failedWith(await act('/roadmap/fig?/figma', { link }), 'limit for this file');
+	figma.limit = false;
+	failedWith(await act('/roadmap/fig?/figma', { link: 'https://www.figma.com/design/FILEFILEFILE/x?node-id=9-9' }), 'can not find that slide');
+	failedWith(await act('/roadmap/fig?/figma', { link: 'https://evil.test/' }), 'not a link');
+	assert.equal(drawn()[0].length, 4, 'what fails changes nothing');
+	// A brief sent again keeps the link you chose
+	await ingest([{ ...piece('fig', 'Instagram', [{ text: 'Slides', media: ['a.png'] }]), figma: 'https://www.figma.com/design/OTHEROTHER/x?node-id=1-2' }]);
+	assert.match(store.prepare("SELECT figma FROM piece WHERE id = 'fig'").get().figma, /FILEFILEFILE/);
+	// A slide another piece shows is not deleted, and a video stays where it is, also in what goes out
+	const [shared] = drawn()[0];
+	await ingest([piece('borrows', 'Instagram', [{ text: 'Same slide', media: [shared] }]), { ...piece('mix', 'Instagram', [{ text: 'With a film', media: ['a.png', 'v.mp4', 'a.png'] }]) }]);
+	assert.equal((await act('/roadmap/fig?/figma', { link })).type, 'success');
+	assert.equal((await get(`/api/v1/media/${shared}`)).status, 200);
+	assert.equal((await act('/roadmap/mix?/figma', { link })).type, 'success');
+	const mixed = JSON.parse(store.prepare("SELECT posts_json FROM piece WHERE id = 'mix'").get().posts_json)[0].media;
+	assert.deepEqual(mixed.map((m) => m.slice(0, 4)), ['fig-', 'v.mp', 'fig-', 'fig-', 'fig-']);
+	assert.equal((await order('mix', [['instagram', '9']], tomorrow)).type, 'success');
+	assert.deepEqual(JSON.parse(store.prepare("SELECT parts_json FROM publish WHERE piece_id = 'mix'").get().parts_json)[0].media, mixed);
+	figma.ended = true;
+	failedWith(await act('/roadmap/fig?/figma', { link }), 'Connect Figma again');
+	assert.equal(store.prepare("SELECT problem FROM social_account WHERE platform = 'figma'").get().problem, 'Sign in again');
+	figma.ended = false;
+	assert.equal((await order('fig', [['instagram', '9']], tomorrow)).type, 'success');
+	failedWith(await act('/roadmap/fig?/figma', { link }), 'has a time');
 
 	// Counting: other people's replies only, and never a logged post opened for you
 	x.posts[0].replies += 5;

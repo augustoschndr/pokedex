@@ -32,6 +32,7 @@ function reason(body: Answer, status: number): string {
 		body.error_description ||
 		(typeof error === 'string' && error) ||
 		body.title ||
+		body.err ||
 		`error ${status}`;
 	return String(text).slice(0, 300);
 }
@@ -49,6 +50,15 @@ export async function call(url: string, init: RequestInit = {}, timeout = 30_000
 	if ([-2, -1, 1, 2].includes(code)) throw new Error(`it is having trouble (${code})`);
 	// And these are a sign-in that ended.
 	throw new Refused(reason(body, response.status), code === 190 || code === 102 ? 401 : response.status);
+}
+
+/** A picture a platform made for us. */
+export async function download(url: string, redirect: RequestRedirect = 'follow'): Promise<Buffer> {
+	if (!url.startsWith('https://')) throw new Error('not a safe address');
+	const stub = process.env.SOCIAL_STUB;
+	const response = await fetch(stub ? url.replace('https://', `${stub}/`) : url, { redirect, signal: AbortSignal.timeout(60_000) });
+	if (!response.ok) throw new Error(`no picture (${response.status})`);
+	return Buffer.from(await response.arrayBuffer());
 }
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
@@ -84,8 +94,15 @@ export const GRAPH = 'https://graph.facebook.com/v26.0';
 
 const env = (key: string) => process.env[key]?.trim() || '';
 
-export const configured = (platform: Platform): boolean =>
-	platform === 'x'
+/** What you sign in to: two platforms, and Figma for the slides. */
+export type SignIn = 'x' | 'instagram' | 'figma';
+export const SIGN_INS: Record<SignIn, string> = { x: 'X', instagram: 'Instagram', figma: 'Figma' };
+export const isSignIn = (name: string): name is SignIn => name in SIGN_INS;
+
+export const configured = (platform: Platform | 'figma'): boolean =>
+	platform === 'figma'
+		? Boolean(env('FIGMA_CLIENT_ID') && env('FIGMA_CLIENT_SECRET'))
+		: 	platform === 'x'
 		? Boolean(env('X_CLIENT_ID') && env('X_CLIENT_SECRET'))
 		: platform === 'instagram'
 			? Boolean(env('META_APP_ID') && env('META_APP_SECRET') && env('META_CONFIG_ID'))
@@ -93,7 +110,7 @@ export const configured = (platform: Platform): boolean =>
 
 export type Account = {
 	user_id: string;
-	platform: Platform;
+	platform: Platform | 'figma';
 	account_id: string;
 	handle: string;
 	token: string;
@@ -105,20 +122,24 @@ export type Account = {
 	problem: string | null;
 };
 
-export function accounts(userId: string): Account[] {
-	return db().prepare('SELECT * FROM social_account WHERE user_id = ? ORDER BY platform, handle').all(userId) as Account[];
+/** Where you post. Figma's sign-in is kept in the same table, but nothing goes out there. */
+export type PostAccount = Account & { platform: Platform };
+export function accounts(userId: string): PostAccount[] {
+	return db().prepare("SELECT * FROM social_account WHERE user_id = ? AND platform != 'figma' ORDER BY platform, handle").all(userId) as PostAccount[];
 }
+
+export const figmaAccount = (userId: string) => (db().prepare("SELECT * FROM social_account WHERE user_id = ? AND platform = 'figma'").get(userId) as Account | undefined) ?? null;
 
 export function getAccount(userId: string, platform: string, accountId: string): Account | null {
 	return (db().prepare('SELECT * FROM social_account WHERE user_id = ? AND platform = ? AND account_id = ?').get(userId, platform, accountId) as Account | undefined) ?? null;
 }
 
 /** What the screens may see. No keys. */
-export const accountView = (a: Account) => ({ platform: a.platform, id: a.account_id, handle: a.handle, longPosts: a.long_posts === 1, synced: a.synced_epoch, problem: a.problem });
+export const accountView = (a: PostAccount) => ({ platform: a.platform, id: a.account_id, handle: a.handle, longPosts: a.long_posts === 1, synced: a.synced_epoch, problem: a.problem });
 
 type NewAccount = { id: string; handle: string; token: string; refresh?: string; expiresIn?: number; longPosts?: boolean };
 
-function saveAccount(userId: string, platform: Platform, a: NewAccount): void {
+function saveAccount(userId: string, platform: Account['platform'], a: NewAccount): void {
 	db()
 		.prepare(
 			`INSERT INTO social_account (user_id, platform, account_id, handle, token, refresh, expires_epoch, issued_epoch, long_posts)
@@ -142,20 +163,21 @@ export function forgetAccount(userId: string, platform: string, accountId: strin
 
 /* Signing in */
 
-const callbackUrl = (platform: Platform) => `${origin()}/api/v1/social/${platform}/callback`;
+const callbackUrl = (platform: SignIn) => `${origin()}/api/v1/social/${platform}/callback`;
 const X_SCOPES = 'tweet.read tweet.write users.read media.write offline.access';
-const xBasic = () => ({ authorization: `Basic ${Buffer.from(`${encodeURIComponent(env('X_CLIENT_ID'))}:${encodeURIComponent(env('X_CLIENT_SECRET'))}`).toString('base64')}` });
+const basic = (app: 'X' | 'FIGMA') => ({ authorization: `Basic ${Buffer.from(`${encodeURIComponent(env(`${app}_CLIENT_ID`))}:${encodeURIComponent(env(`${app}_CLIENT_SECRET`))}`).toString('base64')}` });
 
 /** The platform's own sign-in page. The state is kept here, not in a cookie: an iPhone may come back in Safari instead of the app. */
-export function signInUrl(userId: string, platform: 'x' | 'instagram'): string {
+export function signInUrl(userId: string, platform: SignIn): string {
 	const state = randomId();
 	const verifier = crypto.randomBytes(48).toString('base64url');
 	db()
 		.prepare('INSERT INTO auth_challenge (id, user_id, type, challenge, expires_at) VALUES (?, ?, ?, ?, ?)')
 		.run(state, userId, `social:${platform}`, verifier, new Date(nowMs() + 10 * 60_000).toISOString());
 	const common = { response_type: 'code', redirect_uri: callbackUrl(platform), state };
+	const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+	if (platform === 'figma') return `https://www.figma.com/oauth?${new URLSearchParams({ ...common, client_id: env('FIGMA_CLIENT_ID'), scope: 'file_content:read', code_challenge: challenge, code_challenge_method: 'S256' })}`;
 	if (platform === 'x') {
-		const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
 		return `https://x.com/i/oauth2/authorize?${new URLSearchParams({ ...common, client_id: env('X_CLIENT_ID'), scope: X_SCOPES, code_challenge: challenge, code_challenge_method: 'S256' })}`;
 	}
 	// prompt=login offers the Instagram sign-in too, also when Facebook is open in this browser. What it may do is set in the configuration.
@@ -163,15 +185,24 @@ export function signInUrl(userId: string, platform: 'x' | 'instagram'): string {
 }
 
 /** Trades the code for a sign-in and saves the account. Throws when the state is not one of ours. */
-export async function finishSignIn(platform: 'x' | 'instagram', state: string, code: string): Promise<string> {
+export async function finishSignIn(platform: SignIn, state: string, code: string): Promise<string> {
 	const row = db()
 		.prepare('SELECT user_id, challenge FROM auth_challenge WHERE id = ? AND type = ? AND consumed_at IS NULL AND expires_at > ?')
 		.get(state, `social:${platform}`, nowIso()) as { user_id: string; challenge: string } | undefined;
 	if (!row) throw new Refused('That sign-in took too long. Start again.', 400);
 	db().prepare('UPDATE auth_challenge SET consumed_at = ? WHERE id = ?').run(nowIso(), state);
 	const grant = { grant_type: 'authorization_code', code, redirect_uri: callbackUrl(platform) };
+	if (platform === 'figma') {
+		const t = await call('https://api.figma.com/v1/oauth/token', { method: 'POST', headers: basic('FIGMA'), body: new URLSearchParams({ ...grant, code_verifier: row.challenge }) });
+		// One at a time: another person's takes this one's place.
+		const old = figmaAccount(row.user_id);
+		const id = String(t.user_id_string ?? t.user_id);
+		if (old && old.account_id !== id) forgetAccount(row.user_id, 'figma', old.account_id);
+		saveAccount(row.user_id, 'figma', { id, handle: 'Figma', token: t.access_token, refresh: t.refresh_token, expiresIn: t.expires_in ?? 90 * 86_400 });
+		return 'Figma';
+	}
 	if (platform === 'x') {
-		const t = await call('https://api.x.com/2/oauth2/token', { method: 'POST', headers: xBasic(), body: new URLSearchParams({ ...grant, code_verifier: row.challenge }) });
+		const t = await call('https://api.x.com/2/oauth2/token', { method: 'POST', headers: basic('X'), body: new URLSearchParams({ ...grant, code_verifier: row.challenge }) });
 		const me = (await call('https://api.x.com/2/users/me?user.fields=subscription_type', { headers: bearer(t.access_token) })).data;
 		saveAccount(row.user_id, 'x', {
 			id: me.id,
@@ -218,13 +249,30 @@ async function renew({ user_id, platform, account_id }: Account): Promise<string
 		if (left > 5 * 60_000) return unlock(a.token);
 		if (!a.refresh) throw new Refused('Sign in again', 401);
 		const refresh = unlock(a.refresh);
-		const t = await call('https://api.x.com/2/oauth2/token', { method: 'POST', headers: xBasic(), body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }) });
+		const t = await call('https://api.x.com/2/oauth2/token', { method: 'POST', headers: basic('X'), body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh }) });
 		store(t.access_token, t.refresh_token ?? refresh, t.expires_in ?? 7200);
+		return t.access_token;
+	}
+	if (platform === 'figma') {
+		if (left > 86_400_000) return unlock(a.token);
+		if (!a.refresh) throw new Refused('Sign in again', 401);
+		const refresh = unlock(a.refresh);
+		const t = await call('https://api.figma.com/v1/oauth/refresh', { method: 'POST', headers: basic('FIGMA'), body: new URLSearchParams({ refresh_token: refresh }) });
+		store(t.access_token, t.refresh_token ?? refresh, t.expires_in ?? 90 * 86_400);
 		return t.access_token;
 	}
 	// Instagram's lasts as long as the Meta configuration says. When it ends, you sign in again.
 	if (a.expires_epoch && left <= 0) throw new Refused('Sign in again', 401);
 	return unlock(a.token);
+}
+
+/** Only what Instagram opens to apps, so fewer than in its own app. */
+export async function songs(account: Account, words: string): Promise<{ id: string; title: string; artist: string; seconds: number; preview: string | null }[]> {
+	const query = new URLSearchParams({ audio_type: 'music', user_id: account.account_id, ...(words && { search_query: words }) });
+	const { audio } = await call(`${GRAPH}/ig_audio?${query}`, { headers: bearer(await freshToken(account)) });
+	return ((audio ?? []) as Answer[])
+		.filter((a) => a.audio_id && a.title)
+		.map((a) => ({ id: String(a.audio_id), title: String(a.title).slice(0, 200), artist: String(a.display_artist ?? '').slice(0, 200), seconds: Math.round((Number(a.duration_in_ms) || 0) / 1000), preview: String(a.download_url ?? '').startsWith('https://') ? String(a.download_url) : null }));
 }
 
 /* Reading replies */
@@ -419,7 +467,7 @@ export function noteProblem(account: Account, error: unknown): void {
 	db().prepare('UPDATE social_account SET problem = ? WHERE user_id = ? AND platform = ? AND account_id = ?').run(text, account.user_id, account.platform, account.account_id);
 	// Instagram profiles share one sign-in: say it once, not once per profile.
 	const said = error.status === 401 && accounts(account.user_id).some((a) => a.platform === account.platform && a.account_id !== account.account_id && a.problem === text);
-	if (!before && !said) void pushToUser(account.user_id, { title: `${PLATFORM_NAME[account.platform]} stopped answering`, body: `${account.handle}: ${text}`, url: '/settings/accounts' }).catch(() => undefined);
+	if (!before && !said) void pushToUser(account.user_id, { title: `${account.platform === 'figma' ? 'Figma' : PLATFORM_NAME[account.platform]} stopped answering`, body: `${account.handle}: ${text}`, url: '/settings/accounts' }).catch(() => undefined);
 }
 
 const EVERY: Record<Platform, number> = { x: DAY, instagram: 3 * 3_600_000, youtube: 3 * 3_600_000 };

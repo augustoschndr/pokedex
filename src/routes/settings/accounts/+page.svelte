@@ -77,6 +77,36 @@
 		</section>
 	{/each}
 
+	<section class="section" id="figma">
+		<h2>Figma</h2>
+		<p class="meta does">Brings the slides of a carousel onto its post, and gets them again after you change them in Figma. Pokedex can only read.</p>
+		{#if data.figma}
+			<div class="rows">
+				<div class="row">
+					<div class="row-main"><p class="row-title">{data.figma.problem ? 'Connection ended' : 'Connected'}</p>{#if data.figma.problem}<p class="row-sub is-bad">{data.figma.problem}</p>{/if}</div>
+					{#if leaving === data.figma.id}
+						<form method="POST" action="?/forget" use:enhance={() => async ({ update }) => { leaving = null; await update(); }}>
+							<input type="hidden" name="platform" value="figma" />
+							<input type="hidden" name="id" value={data.figma.id} />
+							<button class="text-btn is-bad">Yes, disconnect</button>
+						</form>
+					{:else}
+						<button class="text-btn" type="button" onclick={() => (leaving = data.figma!.id)} aria-label="Disconnect Figma">Disconnect</button>
+					{/if}
+				</div>
+			</div>
+		{/if}
+		{#if !data.ready.figma}
+			<div class="card setup">
+				<p class="guide-title">Not set up yet</p>
+				<p class="meta">Add <code>FIGMA_CLIENT_ID</code> and <code>FIGMA_CLIENT_SECRET</code> in Coolify, then redeploy. <a href="{GUIDE}#figma" target="_blank" rel="noreferrer">Steps</a></p>
+				<p class="meta">Callback address:<br /><code class="address">{data.callback}figma/callback</code></p>
+			</div>
+		{:else if !data.figma || data.figma.problem}
+			<a class="pill" href="/api/v1/social/figma/start" data-sveltekit-reload>{data.figma ? 'Sign in again' : 'Connect Figma'}</a>
+		{/if}
+	</section>
+
 	{#if data.accounts.length || data.ready.youtube}
 		<section class="section">
 			<h2>Your posts</h2>

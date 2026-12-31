@@ -420,7 +420,8 @@ CREATE TABLE IF NOT EXISTS publish (
   detail TEXT,
   url TEXT,
   started_epoch INTEGER NOT NULL,
-  PRIMARY KEY (user_id, piece_id)
+  at INTEGER,
+  PRIMARY KEY (user_id, piece_id, platform)
 );
 
 CREATE TABLE IF NOT EXISTS coach_sent (
@@ -438,6 +439,26 @@ function ensureColumn(database: Database.Database, table: string, name: string, 
 	}
 }
 
+/** One post per piece became one per piece and platform. SQLite can't change a key in place, so the table is made again. */
+function splitPublish(database: Database.Database): void {
+	const old = () => !(database.prepare('PRAGMA table_info(publish)').all() as { name: string }[]).some((column) => column.name === 'at');
+	if (!old()) return;
+	const columns = 'user_id, piece_id, platform, account_id, status, run, parts_json, state_json, out, epoch, detail, url, started_epoch';
+	database
+		.transaction(() => {
+			// Another process may have done it while this one waited for the lock.
+			if (!old()) return;
+			database.exec('ALTER TABLE publish RENAME TO publish_before');
+			database.exec(SCHEMA);
+			database.exec(`INSERT INTO publish (${columns}) SELECT ${columns} FROM publish_before; DROP TABLE publish_before;`);
+			// What you posted by hand is out on its own platform, so it is not offered there again.
+			database.exec(`INSERT OR IGNORE INTO publish (user_id, piece_id, platform, account_id, status, run, parts_json, state_json, epoch, started_epoch)
+				SELECT user_id, id, lower(trim(channel)), '', 'sent', '', '[]', '{"ids":[]}', 0, 0 FROM piece WHERE posted_day IS NOT NULL AND lower(trim(channel)) IN ('x', 'instagram', 'youtube', 'tiktok')`);
+			database.exec("UPDATE publish SET status = 'sent' WHERE status != 'sending' AND EXISTS (SELECT 1 FROM piece WHERE user_id = publish.user_id AND id = publish.piece_id AND posted_day IS NOT NULL)");
+		})
+		.immediate();
+}
+
 export function db(): Database.Database {
 	if (!database) {
 		const file = databasePath();
@@ -451,6 +472,8 @@ export function db(): Database.Database {
 		if (!columns.some((column) => column.name === 'theme')) {
 			database.exec("ALTER TABLE user ADD COLUMN theme TEXT NOT NULL DEFAULT 'system'");
 		}
+		splitPublish(database);
+		ensureColumn(database, 'piece', 'figma', 'figma TEXT');
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
 		// The first time it was ticked or answered: the day its XP belongs to, whatever happens later.
 		ensureColumn(database, 'todo', 'earned_epoch', 'earned_epoch INTEGER');
@@ -635,8 +658,8 @@ function parseGuideSteps(guideJson: string | null): unknown[] {
 	return (guideJson ? (JSON.parse(guideJson) as { steps?: unknown[] }).steps : null) ?? [];
 }
 
-/** A piece that is going out, may be out, or is partly out. Nothing may change under it. */
-const HALF_OUT = "(status IN ('sending', 'unsure') OR (status = 'failed' AND out > 0))";
+/** A piece that has a time, is going out, may be out, or is partly out. Nothing may change under it. */
+const HALF_OUT = "(status IN ('scheduled', 'reminded', 'sending', 'unsure') OR (status = 'failed' AND out > 0))";
 
 const keepsBoard = (userId: string, payload: IngestPayload) => Boolean(payload.board && !payload.board.replace_edit && boardIsYours(userId));
 
@@ -996,6 +1019,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 			);
 			// The format names a structure, not your words, so it lands on edited and posted pieces too. Left out, it stays.
 			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
+			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ? AND (figma IS NULL OR edited_epoch IS NULL)');
 			payload.pieces.forEach((item, index) => {
 				upsert.run(
 					userId,
@@ -1012,6 +1036,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 					now,
 					item.replace_edit ? 1 : 0
 				);
+				if (item.figma) drawn.run(item.figma, userId, item.id);
 				if (item.format) shape.run(item.format, userId, item.id);
 			});
 		}

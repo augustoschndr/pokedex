@@ -342,11 +342,10 @@ try {
 		})();
 		const weekEnd = addIso(weekStart, 6);
 		const inWeek = week.json.items.filter((item) => item.date >= weekStart && item.date <= weekEnd);
-		if (inWeek.length === 0) {
-			check(weekPage.text.includes('Nothing from the brief this week'), 'empty week says so');
-		} else {
-			check(weekPage.text.includes(`${inWeek.filter((item) => item.done).length} of ${inWeek.length}`), 'week progress');
-			for (const item of inWeek) check(weekPage.text.includes(item.title), `week lists ${item.title}`);
+		for (const item of week.json.items) {
+			const link = weekPage.text.split(`href="/week/${item.id}"`)[1]?.split('</a>')[0];
+			check(Boolean(link) === inWeek.includes(item), `${item.title} is on the week page only in its own week`);
+			if (link) check(link.includes(', done') === item.done, `${item.title} shows if it is done`);
 		}
 	}
 	const todos = await api('/api/v1/todos', { cookie });

@@ -2,6 +2,12 @@
 export type Platform = 'x' | 'instagram' | 'youtube';
 export const PLATFORM_NAME: Record<Platform, string> = { x: 'X', instagram: 'Instagram', youtube: 'YouTube' };
 
+/** Where a post can go. YouTube and TikTok hide what an unaudited app uploads, so there Pokedex reminds you and you post it. */
+export type Target = Platform | 'tiktok';
+export const TARGETS = ['instagram', 'x', 'youtube', 'tiktok'] as const satisfies Target[];
+export const TARGET_NAME: Record<Target, string> = { ...PLATFORM_NAME, tiktok: 'TikTok' };
+export const byHand = (target: Target): target is 'youtube' | 'tiktok' => target === 'youtube' || target === 'tiktok';
+
 /** What a published post shows first. */
 export type PostKind = 'text' | 'picture' | 'video' | 'carousel';
 
@@ -33,10 +39,15 @@ export const isVideo = (name: string) => /\.(mp4|mov)$/i.test(name);
 
 const captionIndex = (posts: Part[]) => (posts.length === 1 ? 0 : posts.findIndex((p) => /^caption/i.test(p.label ?? '')));
 
+export const hasCaption = (posts: Part[]) => captionIndex(posts) >= 0;
+
 /** Where a finished video or picture goes when you add one to a piece. */
 export const mediaIndex = (posts: Part[]) => Math.max(0, captionIndex(posts));
 
-export type PostPlan = { platform: 'x' | 'instagram'; parts: { text: string; media: string[] }[]; problems: string[]; needsMedia: boolean };
+/** A song Instagram plays under a Reel, and how loud it and the video's own sound are, 1 to 100. */
+export type Song = { id: string; title: string; artist: string; volume: number; voice: number };
+
+export type PostPlan = { platform: 'x' | 'instagram'; parts: { text: string; media: string[]; song?: Song }[]; problems: string[]; needsMedia: boolean };
 
 /** What would go out for a piece, and what still stands in the way. Null when the app can't post it: YouTube, a Letter, a script. */
 export function planPost(channel: string | null, posts: Part[], longPosts = false): PostPlan | null {
@@ -60,13 +71,49 @@ export function planPost(channel: string | null, posts: Part[], longPosts = fals
 		const all = posts.flatMap((p) => p.media);
 		// What you added yourself is the finished work. Pictures on a script or a shot list are only there to help you film.
 		const own = all.filter((name) => name.startsWith('own-'));
-		const media = own.length ? own : posts.filter((p) => !/^(script|what to)/i.test(p.label ?? '')).flatMap((p) => p.media);
+		// Slides from Figma took the place of the drafts, so all that is left beside them goes along.
+		const media = own.length && !all.some((name) => name.startsWith('fig-')) ? own : posts.filter((p) => !/^(script|what to)/i.test(p.label ?? '')).flatMap((p) => p.media);
 		if (text.length > 2200) problems.push(`The caption is ${text.length - 2200} over Instagram's 2,200.`);
 		if ((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) problems.push('Instagram takes 30 hashtags at most.');
 		if (media.length > 10) problems.push('Instagram takes 10 pictures or videos at most.');
 		return { platform: 'instagram', parts: [{ text, media }], problems, needsMedia: media.length === 0 };
 	}
 	return null;
+}
+
+/** You added it, or it came from Figma: not a draft from a brief. */
+export const isYours = (name: string) => /^(own|fig)-/.test(name);
+
+/** The platform a piece was written for. */
+export const ownTarget = (channel: string | null): Target | null => TARGETS.find((t) => TARGET_NAME[t].toLowerCase() === channel?.trim().toLowerCase()) ?? null;
+
+export type TargetPlan = Omit<PostPlan, 'platform'> & { platform: Target; note?: string };
+
+/** The same piece on any platform: its own as written, the others from its caption and files. `text` is your version for this one. Null when it can't go there. */
+export function planFor(target: Target, channel: string | null, posts: Part[], { song, ...options }: { longPosts?: boolean; text?: string; song?: Song } = {}): TargetPlan | null {
+	const plan = planWords(target, channel, posts, options);
+	return song && plan && takesSong(plan) ? { ...plan, parts: [{ ...plan.parts[0], song: { id: song.id, title: song.title, artist: song.artist, volume: song.volume, voice: song.voice } }] } : plan;
+}
+
+/** Instagram plays a song only under a Reel: one video. */
+export const takesSong = (plan: TargetPlan) => plan.platform === 'instagram' && plan.parts[0].media.length === 1 && isVideo(plan.parts[0].media[0]);
+
+function planWords(target: Target, channel: string | null, posts: Part[], { longPosts = false, text }: { longPosts?: boolean; text?: string }): TargetPlan | null {
+	const own = ownTarget(channel);
+	const written = planPost(own === 'x' ? 'x' : 'instagram', posts, longPosts);
+	const words = text ?? written?.parts.map((p) => p.text).join('\n\n') ?? '';
+	// Without a caption you write one here, and the files you added yourself still go along.
+	const files = written ? written.parts.flatMap((p) => p.media) : posts.flatMap((p) => p.media).filter(isYours);
+	if (byHand(target)) {
+		const media = files.filter(isVideo);
+		return target === own || media.length ? { platform: target, parts: [{ text: words, media }], problems: [], needsMedia: false } : null;
+	}
+	if (!written && !files.length) return null;
+	if (written && target === own && (text === undefined || written.parts.length > 1)) return written;
+	const media = target === 'x' && target !== own ? (files[0] && isVideo(files[0]) ? files.slice(0, 1) : files.filter((f) => !isVideo(f)).slice(0, 4)) : files;
+	const plan = planPost(target, [{ text: words, media }], longPosts)!;
+	if (!words.trim()) plan.problems.push('Write the text first.');
+	return { ...plan, note: media.length < files.length ? `X takes 4 pictures or 1 video, so the first ${media.length === 1 ? 'one goes' : `${media.length} go`} out.` : undefined };
 }
 
 const bare = (text: string) =>
