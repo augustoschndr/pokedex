@@ -528,12 +528,24 @@ try {
 	assert.deepEqual(mixed.map((m) => m.slice(0, 4)), ['fig-', 'v.mp', 'fig-', 'fig-', 'fig-']);
 	assert.equal((await order('mix', [['instagram', '9']], tomorrow)).type, 'success');
 	assert.deepEqual(JSON.parse(store.prepare("SELECT parts_json FROM publish WHERE piece_id = 'mix'").get().parts_json)[0].media, mixed);
+	// A photo on X: the first post gets it, the rest of the thread keeps its own. A Reel does not ask for slides
+	await ingest([{ ...piece('xfig', 'X', [{ text: 'One photo', media: ['a.png'] }, { text: 'And another', media: ['a.png'] }]), figma: link }, reel('filmed')]);
+	assert.ok((await (await get('/roadmap/xfig')).text()).includes('Update from Figma'));
+	assert.ok(!(await (await get('/roadmap/filmed')).text()).includes('from Figma'));
+	assert.equal((await act('/roadmap/xfig?/figma', { link })).type, 'success');
+	const onX = JSON.parse(store.prepare("SELECT posts_json FROM piece WHERE id = 'xfig'").get().posts_json).map((p) => p.media);
+	assert.deepEqual([onX[0].length, onX[1]], [4, ['a.png']]);
+	figma.slides.push('1:5');
+	failedWith(await act('/roadmap/xfig?/figma', { link }), 'X takes 4');
+	figma.slides.pop();
 	figma.ended = true;
 	failedWith(await act('/roadmap/fig?/figma', { link }), 'Connect Figma again');
 	assert.equal(store.prepare("SELECT problem FROM social_account WHERE platform = 'figma'").get().problem, 'Sign in again');
 	figma.ended = false;
 	assert.equal((await order('fig', [['instagram', '9']], tomorrow)).type, 'success');
 	failedWith(await act('/roadmap/fig?/figma', { link }), 'has a time');
+	const waits = await (await get('/roadmap/fig')).text();
+	assert.deepEqual([waits.includes('Open in Figma'), waits.includes('Update from Figma')], [true, false]);
 
 	// Counting: other people's replies only, and never a logged post opened for you
 	x.posts[0].replies += 5;

@@ -141,7 +141,7 @@ Ids are strings of letters, numbers, and `.` `_` `:` `-`, up to 200 characters.
 
 A piece with several `posts` is a thread. When the parts belong to one post, give each a `label`, such as `Script`, `Caption` or `Slides`. A part whose label starts with `Script` opens in the Teleprompter; give a long film one per chapter, `Script 1: The road`.
 
-A carousel drawn in Figma can carry `"figma"`: a figma.com link to its first slide. Augusto then gets the slides with **Update from Figma**, and that counts as an edit. The link stays when you leave it out. It also lands on a posted piece, and on an edited one that has none, but never replaces one there: Augusto may have changed it.
+Every carousel and photo post, on Instagram or X, should be drawn in Figma and carry `"figma"`: a figma.com link to its first slide or its one picture. Augusto then never has to paste one. Augusto then gets the slides with **Update from Figma**, and that counts as an edit. The link stays when you leave it out. It also lands on a posted piece, and on an edited one that has none, but never replaces one there: Augusto may have changed it.
 
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 

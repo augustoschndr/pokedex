@@ -277,10 +277,10 @@
 				{#if platform === 'instagram' && !goingOf(platform)}
 					<fieldset>
 						<legend>Who posts it</legend>
-						<label class="chipbox"><input type="radio" name="who" checked={!mine} onchange={() => (mine = false)} /><span>Pokedex</span></label>
-						<label class="chipbox"><input type="radio" name="who" checked={mine} onchange={() => (mine = true)} /><span>You, in Instagram</span></label>
+						<label class="chipbox"><input type="radio" name="who" checked={!mine} onchange={() => (mine = false)} /><span>{plan && takesSong(plan) ? 'Pokedex' : 'Pokedex, no music'}</span></label>
+						<label class="chipbox"><input type="radio" name="who" checked={mine} onchange={() => (mine = true)} /><span>{plan && takesSong(plan) ? 'You, in Instagram' : 'You, with music'}</span></label>
 					</fieldset>
-					<p class="meta">{mine ? `When it is time, share the ${plan && takesSong(plan) ? 'video from here to Instagram or Edits' : 'pictures from here to Instagram'}, with the text copied. Add the music and finish it there.` : plan && takesSong(plan) ? 'You can add a song below. To cut the video or start the song at another part, post it yourself.' : 'Instagram lets other apps add music to Reels only. For a song on pictures, post it yourself.'}</p>
+					<p class="meta">{mine ? `When it is time, share the ${plan && takesSong(plan) ? 'video from here to Instagram or Edits' : 'pictures from here to Instagram'}, with the text copied. Add the music and finish it there.` : plan && takesSong(plan) ? 'You can add a song below. To cut the video or start the song at another part, post it yourself.' : 'Instagram lets other apps add music to Reels only. To pick a song for pictures, choose You, with music.'}</p>
 				{/if}
 				{#if !hand && !goingOf(platform)}
 					{#if accountsOf(platform).length > 1}

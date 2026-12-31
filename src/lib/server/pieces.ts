@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
 import { figmaUrl, readFigmaLink, type FigmaSpot } from '$lib/figma';
-import { isVideo, mediaIndex } from '$lib/social';
+import { isVideo, mediaIndex, ownTarget } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
 import { mediaLocked } from './publish';
@@ -119,10 +119,13 @@ export function setSlides(userId: string, id: string, names: string[], spot: Fig
 	const piece = getPiece(userId, id);
 	if (!piece || piece.posted_day) return 'It is posted, so its pictures stay.';
 	const target = mediaIndex(piece.posts);
+	const thread = ownTarget(piece.channel) === 'x';
+	const most = thread ? 4 : 10;
 	const old: string[] = [];
 	const left = [...names];
 	const posts = piece.posts.map((post, i) => {
-		const helps = i !== target && /^(script|what to)/i.test(post.label ?? '');
+		// The other posts of a thread have their own pictures.
+		const helps = i !== target && (thread || /^(script|what to)/i.test(post.label ?? ''));
 		const stays = (name: string) => helps || isVideo(name);
 		old.push(...post.media.filter((name) => !stays(name)));
 		if (i !== target) return { ...post, media: post.media.filter(stays) };
@@ -130,7 +133,8 @@ export function setSlides(userId: string, id: string, names: string[], spot: Fig
 		const media = post.media.flatMap((name) => (stays(name) ? [name] : left.splice(0, 1)));
 		return { ...post, media: [...media, ...left] };
 	});
-	if (posts[target].media.length > 10) return `With the video on this post that makes ${posts[target].media.length}. Instagram takes 10.`;
+	const total = posts[target].media.length;
+	if (total > most) return `That makes ${total} on this post. ${thread ? 'X' : 'Instagram'} takes ${most}.`;
 	db().prepare('UPDATE piece SET posts_json = ?, figma = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), figmaUrl(spot), nowMs(), nowIso(), userId, id);
 	for (const name of old) dropFile(userId, name);
 	return null;
