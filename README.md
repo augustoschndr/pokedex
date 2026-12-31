@@ -109,6 +109,7 @@ Do not proxy the record. An optional AAAA to `2a02:4780:41:2e97::1`, also DNS on
 | `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` | no | The same for Instagram |
 | `FIGMA_CLIENT_ID`, `FIGMA_CLIENT_SECRET` | no | Bring carousel slides from Figma |
 | `YOUTUBE_API_KEY`, `YOUTUBE_CHANNEL` | no | Count YouTube comments |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | no | Read your TikTok numbers |
 | `TZ` | no | `America/Sao_Paulo` |
 | `PORT` | no | Default `3000` |
 | `SEED_DEMO` | no | `1` loads the sample brief when the database has none |

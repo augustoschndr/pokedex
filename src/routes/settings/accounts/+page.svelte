@@ -10,7 +10,8 @@
 	const PLATFORMS: { id: Platform; does: string; keys: string[] }[] = [
 		{ id: 'x', does: 'Posts from the Roadmap and reads your posts once a day. X charges per use, usually less than US$5 a month.', keys: ['X_CLIENT_ID', 'X_CLIENT_SECRET'] },
 		{ id: 'instagram', does: 'Posts Reels, pictures and carousels, and reads views, likes and comments. Free. Needs a Business or Creator profile.', keys: ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID'] },
-		{ id: 'youtube', does: 'Reads views, likes and comments. Free, no sign-in. Uploads stay by hand.', keys: ['YOUTUBE_API_KEY', 'YOUTUBE_CHANNEL'] }
+		{ id: 'youtube', does: 'Reads views, likes and comments. Free, no sign-in. Uploads stay by hand.', keys: ['YOUTUBE_API_KEY', 'YOUTUBE_CHANNEL'] },
+		{ id: 'tiktok', does: 'Reads views, likes and comments of your public videos. Free. Posts stay by hand.', keys: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'] }
 	];
 
 	let busy = $state(false);

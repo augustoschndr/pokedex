@@ -7,7 +7,7 @@ import { changeMedia, editPiece, getPiece, keepsPosted, makeStills, unpostPiece 
 import { isLocked, lastAccounts, postedByHand, publishViews, startPublish, unschedule } from '$lib/server/publish';
 import { accounts, accountView, configured, figmaAccount } from '$lib/server/social';
 import { formatInZone, nowMs, zonedEpoch } from '$lib/server/time';
-import { TARGETS } from '$lib/social';
+import { byHand, TARGETS } from '$lib/social';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -18,7 +18,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	return {
 		keepsPosted: keepsPosted(locals.user.id, piece.id),
 		outs: publishViews(locals.user.id, piece.id),
-		accounts: accounts(locals.user.id).filter((a) => a.platform !== 'youtube').map(accountView),
+		accounts: accounts(locals.user.id).filter((a) => !byHand(a.platform)).map(accountView),
 		last: lastAccounts(locals.user.id, piece.brand),
 		figma: { on: Boolean(figmaAccount(locals.user.id)), ready: configured('figma'), url: piece.figma && figmaUrl(piece.figma) },
 		now: formatInZone(nowMs()).slice(0, 16),

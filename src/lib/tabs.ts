@@ -12,7 +12,8 @@ export const SECTIONS: Partial<Record<TabHref, { href: string; label: string }[]
 	'/roadmap': [
 		{ href: '/roadmap', label: 'Roadmap' },
 		{ href: '/learn/bank', label: 'Bank' },
-		{ href: '/published', label: 'Posted' }
+		{ href: '/published', label: 'Posted' },
+		{ href: '/reach', label: 'Reach' }
 	],
 	'/learn': [
 		{ href: '/learn', label: 'Quests' },
@@ -44,6 +45,7 @@ const NAMES: [string, string][] = [
 	['/learn', 'Learn'],
 	['/published/', 'Post'],
 	['/published', 'Posted'],
+	['/reach', 'Reach'],
 	['/talk', 'Claude'],
 	['/belt', 'Belt'],
 	['/study', 'Study'],

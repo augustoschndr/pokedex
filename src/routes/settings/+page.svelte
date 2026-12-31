@@ -243,7 +243,7 @@
 
 	<section class="section stack">
 		<h2>Accounts</h2>
-		<p class="meta">Connect X, Instagram and YouTube to post from the Roadmap and count replies.</p>
+		<p class="meta">Connect X, Instagram, YouTube and TikTok to post from the Roadmap and see your numbers.</p>
 		<a class="pill secondary" href="/settings/accounts">Open accounts</a>
 	</section>
 

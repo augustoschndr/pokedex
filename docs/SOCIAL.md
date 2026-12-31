@@ -1,12 +1,13 @@
 # Connected accounts
 
-Pokedex talks to X, Instagram and YouTube directly. No other service sits in between.
+Pokedex talks to X, Instagram, YouTube and TikTok directly. No other service sits in between.
 
 | | Posts from the Roadmap | Reads your posts and their numbers | Cost |
 | --- | --- | --- | --- |
 | X | text, pictures, video, threads | once a day, posts of the last 8 days (90 the first time) | US$0.015 a post, US$0.20 with a link in it, US$0.001 per post read ([prices](https://docs.x.com/x-api/getting-started/pricing), December 2026) |
 | Instagram | Reels, pictures, carousels | every 3 hours, last 50 posts (views are refreshed for 35 days, then kept) | free |
 | YouTube | a reminder, by hand | every 3 hours, last 50 videos | free |
+| TikTok | a reminder, by hand | every 3 hours, last 50 or so videos | free |
 
 YouTube uploads stay by hand because Google keeps every upload from an app it has not audited private.
 
@@ -49,6 +50,22 @@ If a profile is missing on Meta's screen, it is a personal account or it belongs
 2. Under Credentials, create an **API key** and restrict it to that API. Comment counts are public, so there is no sign-in.
 3. Put it in `YOUTUBE_API_KEY`, and your channel's name, such as `@name`, in `YOUTUBE_CHANNEL`.
 
+<a id="tiktok"></a>
+## TikTok
+
+Only for the numbers: views, likes and comments of your videos. Posting stays a reminder, as TikTok keeps every post from an app it has not audited private.
+
+A **sandbox** is a test copy of the app that works without TikTok's review, for up to 10 accounts that you name yourself.
+
+1. At [developers.tiktok.com](https://developers.tiktok.com/apps) create an app, then a [sandbox](https://developers.tiktok.com/docs/en/add-a-sandbox) in it.
+2. In the sandbox add the product **Login Kit**, for **Web**, with the redirect `https://pokedex.folderr.co/api/v1/social/tiktok/callback`.
+3. Add the scopes `user.info.basic`, `user.info.profile` and `video.list`.
+4. Under **Target users** add the TikTok account you post from. It can take up to an hour to show.
+5. Copy the sandbox's **Client key** and **Client secret** into `TIKTOK_CLIENT_KEY` and `TIKTOK_CLIENT_SECRET` in Coolify, then redeploy.
+6. In Pokedex: Settings, Accounts, **Connect TikTok**. The sign-in renews itself for a year.
+
+TikTok's documentation does not say whether a sandbox returns the real numbers. If the first read comes back empty, the app needs TikTok's review.
+
 <a id="figma"></a>
 ## Figma
 
@@ -85,9 +102,11 @@ Each update asks Figma twice. [Figma's limit](https://developers.figma.com/docs/
 
 ## Your posts
 
-**Posts, Posted** shows every post on your connected accounts the way a profile does: picture, views, likes and replies. Posts made outside Pokedex are there too. On top is Claude's reading, and what the numbers say by themselves. Below is your log, where you say what each post brought. "2.1× usual" compares a post's views with the middle post of the same account, from four posts on, once a post is two days old.
+**Posts, Posted** shows every post on your connected accounts the way a profile does: picture, views, likes and replies. Posts made outside Pokedex are there too. Below is your log, where you say what each post brought. "2.1× usual" compares a post's views with the middle post of the same account, from four posts on, once a post is two days old.
 
-Pictures are copied to Pokedex in a small size, as the platforms' addresses expire. A post you delete there disappears here at the next read (on X only when it is from the last 8 days), and disconnecting an account removes its posts from this page.
+Pictures are copied to Pokedex in a small size, as the platforms' addresses expire. A post you delete there disappears here at the next read (on X only when it is from the last 8 days), and disconnecting an account removes its posts from both pages.
+
+**Posts, Reach** (`/reach`) puts all channels together, over 30 days, 13 weeks or 12 months: views and number of posts on one time line, what each channel gets out of your posts, which formats work, the best posts and Claude's reading. The black card names the channel to post more on. It compares the middle post of each channel over 12 months, only posts older than two days. Platforms give the total of a post, not views per day, so views sit on the day the post went out.
 
 ## Keys
 

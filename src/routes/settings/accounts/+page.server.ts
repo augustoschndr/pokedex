@@ -7,7 +7,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	return {
 		accounts: accounts(locals.user.id).map(accountView),
-		ready: { x: configured('x'), instagram: configured('instagram'), youtube: configured('youtube'), figma: configured('figma') },
+		ready: { x: configured('x'), instagram: configured('instagram'), youtube: configured('youtube'), tiktok: configured('tiktok'), figma: configured('figma') },
 		figma: figmaAccount(locals.user.id) && { id: figmaAccount(locals.user.id)!.account_id, problem: figmaAccount(locals.user.id)!.problem },
 		callback: `${origin()}/api/v1/social/`,
 		connected: url.searchParams.get('connected'),
