@@ -284,6 +284,21 @@ export const ingestSchema = z.object({
 		)
 		.max(200)
 		.optional(),
+	cook: z
+		.array(
+			z.object({
+				id: id,
+				title: z.string().trim().min(1).max(200).optional(),
+				posts: z.array(z.object({ label: z.string().trim().min(1).max(40).optional(), text: z.string().trim().min(1).max(25_000) })).min(1).max(12).optional(),
+				film: z.object({ place: z.string().trim().min(1).max(400), action: z.string().trim().min(1).max(600), camera: z.string().trim().min(1).max(400).optional() }).optional(),
+				heard: z.string().trim().min(1).max(20_000).optional(),
+				video: z.string().regex(/^cut-[\w-]+\.(mp4|mov)$/).optional(),
+				from: z.array(z.string().regex(/^raw-[\w-]+\.(mp4|mov)$/)).max(20).optional(),
+				replace_edit: z.boolean().optional()
+			})
+		)
+		.max(20)
+		.optional(),
 	serve: z.array(z.object({ id: id, post_on: daySchema })).max(20).optional(),
 	notes: z
 		.array(

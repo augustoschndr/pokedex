@@ -1,4 +1,5 @@
 import { applyIngest, db } from '$lib/server/db';
+import { cookDishes } from '$lib/server/pieces';
 import { json } from '$lib/server/http';
 import { shiftSchedule } from '$lib/server/schedule';
 import { ingestSchema } from '$lib/server/schema';
@@ -25,7 +26,7 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		return json({ ok: false, error: 'invalid_payload', issues }, 400);
 	}
 	const userId = locals.user.id;
-	const ids = db().transaction(() => parsed.map((result) => applyIngest(userId, result.data!)))();
+	const ids = db().transaction(() => parsed.map((result) => (cookDishes(userId, result.data!.cook), applyIngest(userId, result.data!))))();
 	shiftSchedule(locals.user.id, Date.now(), { force: true });
 	return json({ ok: true, brief_ids: ids });
 };

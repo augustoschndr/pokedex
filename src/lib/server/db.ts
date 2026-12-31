@@ -475,6 +475,7 @@ export function db(): Database.Database {
 		}
 		splitPublish(database);
 		ensureColumn(database, 'piece', 'figma', 'figma TEXT');
+		ensureColumn(database, 'piece', 'dish_json', 'dish_json TEXT');
 		ensureColumn(database, 'piece', 'kept_back', 'kept_back INTEGER NOT NULL DEFAULT 0');
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
 		// The first time it was ticked or answered: the day its XP belongs to, whatever happens later.
@@ -661,7 +662,7 @@ function parseGuideSteps(guideJson: string | null): unknown[] {
 }
 
 /** A piece that has a time, is going out, may be out, or is partly out. Nothing may change under it. */
-const HALF_OUT = "(status IN ('scheduled', 'reminded', 'sending', 'unsure') OR (status = 'failed' AND out > 0))";
+export const HALF_OUT = "(status IN ('scheduled', 'reminded', 'sending', 'unsure') OR (status = 'failed' AND out > 0))";
 
 /** One of your own posts that still waits in the Bank. A day you gave it stays, and so does your word that it waits. */
 const WAITS = `user_id = ? AND id = ? AND id LIKE 'dish-%' AND post_on IS NULL AND posted_day IS NULL AND archived = 0 AND kept_back = 0
@@ -677,7 +678,7 @@ export function editedByYou(userId: string, payload: IngestPayload): { todos: st
 		return items.filter((item) => !item.replace_edit && edited.get(userId, item.id)).map((item) => item.id);
 	};
 	const halfOut = db().prepare(`SELECT 1 FROM publish WHERE user_id = ? AND piece_id = ? AND ${HALF_OUT}`);
-	const goingOut = (payload.pieces ?? []).filter((item) => halfOut.get(userId, item.id)).map((item) => item.id);
+	const goingOut = (payload.pieces ?? []).filter((item) => item.id.startsWith('dish-') || halfOut.get(userId, item.id)).map((item) => item.id);
 	const waits = db().prepare(`SELECT 1 FROM piece WHERE ${WAITS}`);
 	const serve = (payload.serve ?? []).filter((item) => over(item.post_on) || !waits.get(userId, item.id)).map((item) => item.id);
 	return { serve, todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])], board: keepsBoard(userId, payload) };
@@ -1030,6 +1031,8 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
 			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ? AND (figma IS NULL OR edited_epoch IS NULL)');
 			payload.pieces.forEach((item, index) => {
+				// One of your own, also one you threw away, never comes from a brief.
+				if (item.id.startsWith('dish-')) return;
 				upsert.run(
 					userId,
 					item.id,

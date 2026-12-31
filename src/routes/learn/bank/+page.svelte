@@ -1,13 +1,16 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { formatShort } from '$lib/calendar';
 	import NextUp from '$lib/components/NextUp.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
 	import PostThumb from '$lib/components/PostThumb.svelte';
 	import Segments from '$lib/components/Segments.svelte';
+	import VoiceNote from '$lib/components/VoiceNote.svelte';
+	import { UploadProblem, uploadFile } from '$lib/upload';
 	import Won from '$lib/components/Won.svelte';
 	import { NEXT_STEPS, POST_XP, SPOKEN } from '$lib/learn/course';
 	import { keepForm } from '$lib/keep-form';
@@ -18,12 +21,46 @@
 	let copied = $state<string | null>(null);
 	let text = $state('');
 	let busy = $state(false);
+	let voice = $state<File[]>([]);
+	let recording = $state(false);
+	let sending = $state<number | null>(null);
+	const STAGE = { idea: 'Claude writes it next', film: 'ready to film', edit: 'Claude edits it next', ready: 'ready' };
 	let problem = $state('');
 	const waiting = $derived(data.dishes.length + data.pieces.length);
 	const done = (end: string) => {
 		busy = false;
+		sending = null;
 		problem = end === 'offline' ? 'No connection. Your words are still here, so try again.' : end === 'refused' ? 'That did not work. Try once more.' : '';
-		if (end === 'moved') text = '';
+		if (end === 'moved') {
+			text = '';
+			voice = [];
+		}
+	};
+
+	// What you said or wrote is only here until it is sent.
+	beforeNavigate((to) => {
+		if (!recording && !voice.length && !text.trim()) return;
+		if (to.willUnload ? true : !busy && !confirm('This idea is not sent yet. Leave and lose it?')) to.cancel();
+	});
+
+	/** The recordings go first, in pieces, then the form that names them. */
+	const start: SubmitFunction = async (input) => {
+		busy = true;
+		problem = '';
+		try {
+			const sent = [];
+			for (const file of voice) {
+				sending = 0;
+				sent.push(await uploadFile(file, (percent) => (sending = percent)));
+			}
+			input.formData.set('voice', JSON.stringify(sent));
+		} catch (cause) {
+			input.cancel();
+			done('offline');
+			if (cause instanceof UploadProblem) problem = cause.message;
+			return;
+		}
+		return keepForm(done)(input);
 	};
 
 	let won = $state<string | null>(null);
@@ -53,16 +90,17 @@
 	{#if sent}<NextUp />{/if}
 	<div class="dash">
 	<div>
-	<form class="card start" method="POST" action="?/start" use:enhance={(input) => { busy = true; return keepForm(done)(input); }}>
-		<label for="dish">What did you just learn?</label>
-		<textarea id="dish" class="field" name="text" rows="3" maxlength="4000" required placeholder="Say it the way you would tell a friend." bind:value={text}></textarea>
+	<form class="card start" method="POST" action="?/start" use:enhance={start}>
+		<label for="dish">What did you just learn, or think?</label>
+		<textarea id="dish" class="field" name="text" rows="3" maxlength="4000" required={!voice.length} placeholder="As raw as it comes. Claude makes it a post." bind:value={text}></textarea>
+		<VoiceNote bind:files={voice} bind:recording disabled={busy} />
 		<fieldset>
 			<legend class="visually-hidden">Where it goes</legend>
 			{#each TARGETS as target (target)}
 				<label class="pick"><input type="radio" name="target" value={target} checked={target === 'instagram'} /><span><PlatformIcon platform={target} named />{TARGET_NAME[target]}</span></label>
 			{/each}
 		</fieldset>
-		<button class="pill-btn" disabled={busy}><span>Start the post</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
+		<button class="pill-btn" disabled={busy || recording}><span>{sending !== null ? `Sending ${sending}%` : 'Send it to Claude'}</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>
 	</form>
 	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 	</div>
@@ -74,8 +112,8 @@
 					<li class="dish">
 						<a class="row" href="/roadmap/{dish.id}">
 							<PostThumb thumb={dish.thumb} channel={dish.channel} size={60} />
-							<div class="row-main"><p class="row-title">{dish.title}</p><p class="row-sub">{dish.channel} · {dish.ready ? 'ready' : 'no video yet'}</p></div>
-							{#if !dish.ready}<span class="row-end is-hot">Film it</span>{/if}
+							<div class="row-main"><p class="row-title">{dish.title}</p><p class="row-sub">{dish.channel} · {STAGE[dish.stage]}</p></div>
+							{#if dish.stage === 'film'}<span class="row-end is-hot">Film it</span>{/if}
 						</a>
 						{#if dish.ready}
 							<form method="POST" action="?/serve" use:enhance={keepForm(done)}>

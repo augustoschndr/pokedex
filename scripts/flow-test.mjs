@@ -760,7 +760,7 @@ try {
 	check(JSON.parse(dish(reel).posts_json).map((p) => p.label).join() === 'Script,Caption' && dish(reel).post_on === null, 'a video starts with its script and no day');
 	const line = await start('One true line', 'x');
 	const seen = await (await fetch(`${origin}/api/v1/posts`, { headers: { authorization: `Bearer ${token}` } })).json();
-	check(seen.bank.length === 2 && !seen.bank.find((d) => d.id === reel).ready && seen.bank.find((d) => d.id === line).ready && seen.free_day >= zoneToday, 'Claude sees what waits in the Bank');
+	check(seen.bank.length === 2 && seen.bank.every((d) => d.stage === 'idea' && !d.ready) && seen.free_day >= zoneToday, 'Claude sees what waits in the Bank');
 	check((await html('/roadmap')).includes('2 posts of yours wait') && !(await html('/roadmap')).includes(`href="/roadmap/${line}"`), 'the Roadmap says what waits and does not list it');
 	check((await form(`/roadmap/${line}?/serve`, { day: addIso(zoneToday, -1) })).type === 'failure', 'a day that is over is refused');
 	check((await form('/learn/bank?/serve', { id: 'cp-2', day: addIso(zoneToday, 9) })).type === 'failure', "Claude's pieces keep their day");
@@ -780,6 +780,81 @@ try {
 	const cut = await start('ON SCREEN: Go\n\nCAPTION:\nThe road home', 'instagram');
 	check(JSON.parse(dish(cut).posts_json)[1].text === 'The road home' && !dish(cut).posts_json.includes('CAPTION:'), 'a caption the quest wrote is used');
 	for (const id of [reel, line, told, cut]) check((await form(`/roadmap/${id}?/drop`, {})).type === 'redirect' && !dish(id), 'one of yours can be thrown away');
+
+	{
+		// From a raw idea to a finished video: you say it, Claude writes, you film, Claude edits.
+		const chunk = async (bytes) => {
+			const upload = crypto.randomUUID();
+			await fetch(`${origin}/api/v1/me/media/${upload}?offset=0`, { method: 'PUT', headers: { cookie, 'content-type': 'application/octet-stream' }, body: bytes });
+			return { upload, size: String(bytes.length) };
+		};
+		// Many small calls in a row: their limit is tested at the end.
+		const calm = () => {
+			const db = new Database(dbPath);
+			db.prepare('DELETE FROM rate_limit').run();
+			db.close();
+		};
+		const cook = async (item) => (calm(), await api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'cook', type: 'ad_hoc', cook: [item] } })).json.kept.cook;
+		const waiting = async (id) => (calm(), await (await fetch(`${origin}/api/v1/posts`, { headers: { authorization: `Bearer ${token}` } })).json()).bank.find((d) => d.id === id);
+		const words = (id) => JSON.parse(dish(id).posts_json);
+		const files = () => fs.readdirSync(path.join(path.dirname(dbPath), 'media'));
+		const said = { ...(await chunk(png)), ext: 'm4a' };
+		check((await form('/learn/bank?/start', { text: '', target: 'instagram', voice: JSON.stringify([{ ...(await chunk(png)), ext: 'mp4' }]) })).type === 'failure', 'a video is not a spoken idea');
+		const idea = (await form('/learn/bank?/start', { text: '', target: 'instagram', voice: JSON.stringify([said]) })).location.split('/').at(-1);
+		const heard = await waiting(idea);
+		check(heard.stage === 'idea' && (await fetch(heard.idea.audio[0])).headers.get('content-type') === 'audio/mp4', 'Claude can listen to a spoken idea');
+		const script = [{ label: 'Script', text: 'Strong first line' }, { label: 'Caption', text: 'A caption' }];
+		check((await cook({ id: idea, posts: [{ text: 'No place for the video' }] })).join() === idea, 'a video needs its caption part');
+		check((await cook({ id: idea, title: 'Light first', posts: script, heard: 'What I said', film: { place: 'By the window', action: 'Open the curtain' } })).length === 0 && words(idea)[0].text === 'Strong first line' && (await waiting(idea)).stage === 'film' && (await waiting(idea)).heard === 'What I said', 'Claude turns it into a script with a place and an action');
+		check((await html(`/roadmap/${idea}`)).includes('Open the curtain'), 'and the page shows them');
+		check((await cook({ id: 'cp-2', posts: script })).join() === 'cp-2', 'only your own posts are cooked');
+		await load({ id: 'over', type: 'ad_hoc', pieces: [{ id: idea, title: 'Other', posts: [{ text: 'Other' }] }] });
+		check(words(idea)[0].text === 'Strong first line', 'a brief never replaces one of yours');
+		await form(`/roadmap/${idea}?/save`, [['text', 'My own line'], ['text', 'A caption']]);
+		check((await cook({ id: idea, posts: script, film: { place: 'On the stairs', action: 'Walk down' } })).join() === idea && words(idea)[0].text === 'My own line' && (await waiting(idea)).film.place === 'On the stairs', 'words you changed stay yours, the plan still lands');
+		check((await form(`/roadmap/${idea}?/take`, { ...(await chunk(png)), ext: 'jpg' })).type === 'failure', 'footage is a video');
+		await form(`/roadmap/${idea}?/take`, { ...(await chunk(png)), ext: 'mov' });
+		await form(`/roadmap/${idea}?/serve`, { day: addIso(zoneToday, 6) });
+		const filmed = await waiting(idea);
+		check(filmed.stage === 'edit' && filmed.post_on && Buffer.from(await (await fetch(filmed.takes[0].url)).arrayBuffer()).equals(png) && words(idea).every((p) => !p.media.length), 'Claude gets the footage, also with a day, and it is not on the post yet');
+		const half = (offset, bytes, name = 'cut-1.mp4') => media(`${name}?offset=${offset}&size=${png.length}`, { method: 'PUT', body: bytes, headers: auth });
+		await half(0, Buffer.from('old'));
+		check((await half(0, png.subarray(0, 5))).status === 200 && (await cook({ id: idea, video: 'cut-1.mp4' })).join() === idea, 'half a video does not land');
+		await half(5, png.subarray(5));
+		check((await half(0, png)).status === 409, 'a finished name is not written over');
+		check((await cook({ id: idea, video: 'cut-1.mp4', from: [filmed.takes[0].name] })).length === 0 && words(idea)[1].media.join() === 'cut-1.mp4' && (await waiting(idea)).stage === 'ready' && (await waiting(idea)).takes.length === 1, 'the edited video is on the post, and Claude can still reach the footage');
+		await media('cut-2.mp4', { method: 'PUT', body: png, headers: auth });
+		check((await cook({ id: idea, video: 'cut-2.mp4', from: [filmed.takes[0].name] })).length === 0 && words(idea)[1].media.join() === 'cut-2.mp4' && !files().includes('cut-1.mp4'), 'a new cut takes the place of the old one');
+		await form(`/roadmap/${idea}?/take`, { ...(await chunk(png)), ext: 'mov' });
+		check((await waiting(idea)).stage === 'edit', 'a new take asks for a new cut');
+		check((await cook({ id: idea, video: 'cut-2.mp4' })).join() === idea, 'a cut says which takes it came from');
+		await form(`/roadmap/${idea}?/endTake`, { name: (await waiting(idea)).takes[1].name });
+		check((await waiting(idea)).stage === 'ready', 'and without it the cut stands');
+		check((await form(`/roadmap/${idea}?/endTake`, { name: filmed.takes[0].name, use: '1' })).type === 'success' && words(idea)[1].media.join() === filmed.takes[0].name.replace('raw-', 'own-') && (await cook({ id: idea, video: 'cut-2.mp4' })).join() === idea, 'your own video as it is wins over the cut');
+		check((await cook({ id: idea, video: 'cut-2.mp4', from: [filmed.takes[0].name] })).join() === idea, 'and stays');
+		await form(`/roadmap/${idea}?/detach`, { name: words(idea)[1].media[0] });
+		check((await waiting(idea)).takes[0].name === filmed.takes[0].name && files().includes(filmed.takes[0].name), 'taken off, it is footage again and not lost');
+		await form(`/roadmap/${idea}?/take`, { ...(await chunk(png)), ext: 'mov' });
+		await form(`/roadmap/${idea}?/posted`, {});
+		check((await form(`/roadmap/${idea}?/endTake`, { name: filmed.takes[0].name, use: '1' })).type === 'failure' && (await form(`/roadmap/${idea}?/endTake`, { name: filmed.takes[0].name })).type === 'success', 'old footage of a post that is out can go');
+		await form(`/roadmap/${idea}?/unpost`, {});
+		await form(`/roadmap/${idea}?/drop`, {});
+		await load({ id: 'back', type: 'ad_hoc', pieces: [{ id: idea, title: 'Back', posts: [{ text: 'Back' }] }] });
+		check(!dish(idea), 'one you threw away stays away');
+		const typo = await start('Lihgt first', 'instagram');
+		await form(`/roadmap/${typo}?/save`, [['text', 'Light first'], ['text', 'Light first']]);
+		check((await waiting(typo)).stage === 'idea' && (await waiting(typo)).idea.text === 'Light first', 'a typo you fix leaves the idea with Claude');
+		await form(`/roadmap/${typo}?/take`, { ...(await chunk(png)), ext: 'mov' });
+		const early = await waiting(typo);
+		check(early.stage === 'edit' && !early.written, 'you can film before the script');
+		await media('cut-3.mp4', { method: 'PUT', body: png, headers: auth });
+		await cook({ id: typo, video: 'cut-3.mp4', from: [early.takes[0].name] });
+		check((await waiting(typo)).stage === 'idea', 'then it waits for its words');
+		await cook({ id: typo, posts: script });
+		check((await waiting(typo)).stage === 'ready' && words(typo)[1].media.join() === 'cut-3.mp4', 'and is ready with them');
+		await form(`/roadmap/${typo}?/drop`, {});
+		check(!files().some((name) => /^(raw|voice|cut|own)-/.test(name)), 'thrown away with every file');
+	}
 	check((await form('/roadmap/cp-2?/drop', {})).type === 'failure', "Claude's pieces can't");
 
 	const task = (text, more = {}) => ({ id: 'tasks-1', type: 'ad_hoc', todos: { items: [{ id: 'sort', text, brand: 'Studio', guide: { steps: [{ title: 'Open the list', detail: 'All of it' }, { title: 'Sort it' }] }, ...more }] } });

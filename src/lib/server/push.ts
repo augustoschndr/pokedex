@@ -13,6 +13,8 @@ export function pushTarget(payload: IngestPayload, opens: (about: NoteAbout) => 
 	else if (payload.week) url = '/week';
 	else if (payload.todos) url = '/you';
 	else if (payload.study || payload.reels_rules) url = '/study';
+	else if (payload.cook?.length === 1) url = `/roadmap/${encodeURIComponent(payload.cook[0].id)}`;
+	else if (payload.cook) url = '/learn/bank';
 	else if (payload.pieces || payload.serve) url = '/roadmap';
 	else if (payload.notes) {
 		// One answer opens the task or post it belongs to.

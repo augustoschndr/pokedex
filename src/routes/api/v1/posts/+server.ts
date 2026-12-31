@@ -1,7 +1,8 @@
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { postLog } from '$lib/server/learn';
-import { freeDay, listDishes } from '$lib/server/pieces';
+import { publicMediaUrl } from '$lib/server/media';
+import { freeDay, openDishes } from '$lib/server/pieces';
 import { publishedPosts } from '$lib/server/published';
 import type { RequestHandler } from './$types';
 
@@ -33,6 +34,7 @@ export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
 	const published = publishedPosts(principal.id)
 		.filter((p) => !since || p.day >= since)
 		.map(({ platform, id, account, url, text, kind, day, replies, likes, views, times, postId }) => ({ platform, id, account, url, text, kind, day, replies, likes, views, times_usual: times && Math.round(times * 10) / 10, post: postId }));
-	const bank = listDishes(principal.id).map(({ id, title, channel, posts, ready, kept_back }) => ({ id, title, channel, ready, kept_back, posts }));
+	// Every one that is not out yet, so Claude can also change one that is ready. The files open for an hour.
+	const bank = openDishes(principal.id).map(({ id, title, channel, stage, ready, kept_back, edited, written, post_on, idea, heard, film, takes, posts }) => ({ id, title, channel, stage, ready, kept_back, edited, written, post_on, heard, idea: idea && { ...idea, audio: idea.audio.map(publicMediaUrl) }, film, takes: takes.map((name) => ({ name, url: publicMediaUrl(name) })), posts }));
 	return json({ posts, published, bank, free_day: freeDay(principal.id) });
 };

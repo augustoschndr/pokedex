@@ -5,6 +5,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { formatShort, whenOf } from '$lib/calendar';
 	import FromFigma from '$lib/components/FromFigma.svelte';
+	import DishPlan from '$lib/components/DishPlan.svelte';
 	import AddMedia from '$lib/components/AddMedia.svelte';
 	import NextUp from '$lib/components/NextUp.svelte';
 	import Notes from '$lib/components/Notes.svelte';
@@ -29,6 +30,10 @@
 	/** A carousel or a photo post, on Instagram or X: its pictures can come from Figma. */
 	const pictures = $derived((own === 'instagram' || own === 'x') && (data.figma.url !== null || (piece.format !== 'ig-reel' && !piece.posts.some((p) => p.label?.startsWith('Script') || p.media.some(isVideo)))));
 	const filmed = $derived(piece.posts.some((p) => p.media.some(isYours)));
+	/** One of your own videos: you film, Claude edits. */
+	const raw = $derived(data.dish !== null && own !== 'x');
+	const unfilmed = $derived(raw && !filmed && !piece.posted_day && !data.outs.length);
+	const takes = $derived(data.dish?.takes ?? []);
 	const is = (...status: string[]) => data.outs.some((o) => status.includes(o.status));
 	const sending = $derived(is('sending'));
 	/** Has a time, is going out, or maybe out: its words and files stay as you approved them. */
@@ -58,6 +63,7 @@
 	let error = $state('');
 	let won = $state(false);
 	let dropping = $state(false);
+	let ending = $state('');
 
 	/** `index` is the post it belongs to, or -1 for one that shows its own answer. */
 	async function copy(index: number, text: string): Promise<boolean> {
@@ -151,9 +157,11 @@
 			</div>
 		</form>
 	{:else}
-		<ol class="posts words">
+		<div class="words">
+		{#if data.dish && !piece.posted_day && !locked}<DishPlan stage={data.dish.stage} dish={data.dish} video={raw} {filmed} />{/if}
+		<ol class="posts">
 			{#each piece.posts as post, i}
-				<li class="card">
+				{#if post.text || post.media.length}<li class="card">
 					{#if heading(i)}<p class="post-n">{heading(i)}</p>{/if}
 					<p class="post-text">{post.text}</p>
 					{#each post.media as name (name)}
@@ -178,11 +186,33 @@
 							{/if}
 						{/each}
 					</div>
-				</li>
+				</li>{/if}
 			{/each}
 		</ol>
+		</div>
 		<div class="act">
-		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform) || data.dish) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia || (data.dish !== null && !filmed && own !== 'x')} any={filmed} mine={data.dish !== null} />{/if}
+		{#if raw && !locked}
+			{#snippet footage()}
+				{#each takes as name, i (name)}
+					<div class="take">
+						<p class="post-n">{takes.length > 1 ? `Your video ${i + 1}` : 'Your video'}</p>
+						<!-- svelte-ignore a11y_media_has_caption -->
+						<video src="{src(name)}#t=0.001" controls playsinline preload="metadata" aria-label="Your video {i + 1}"></video>
+						<form class="post-actions" method="POST" action="?/endTake" use:enhance={keepForm((end) => (error = end === 'saved' ? '' : end === 'offline' ? OFFLINE : 'That did not work. A video over 300 MB can not go out as it is.'))}>
+							<input type="hidden" name="name" value={name} />
+							{#if ending === name}<button class="pill secondary" type="button" onclick={() => (ending = '')} {@attach (button) => button.focus()}>Keep it</button><button class="text-btn is-danger">Delete it for good</button>
+							{:else}{#if !piece.posted_day}<button class="pill secondary" name="use" value="1">Use it as it is</button>{/if}<button class="text-btn" type="button" onclick={() => (ending = name)}>Delete it</button>{/if}
+						</form>
+					</div>
+				{/each}
+			{/snippet}
+			{#if takes.length && (filmed || piece.posted_day)}<details class="card more footage"><summary>What you filmed</summary>{@render footage()}</details>
+			{:else if takes.length}<div class="card footage">{@render footage()}</div>{/if}
+			{#if !piece.posted_day}
+				{#if !piece.posts.some((p) => p.media.some((name) => name.startsWith('own-')))}<AddMedia raw first={!filmed && !takes.length} any={takes.length > 0} />{/if}
+				{#if own === 'instagram'}<AddMedia first={false} any={filmed} />{/if}
+			{/if}
+		{:else if plan && (plan.platform === 'instagram' || byHand(plan.platform) || data.dish) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} any={filmed} />{/if}
 		{#if pictures}<FromFigma {...data.figma} fixed={locked || piece.posted_day !== null} />{/if}
 		{#if data.dish && !piece.posted_day && !locked}
 			<form class="card day" method="POST" action="?/serve" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : end === 'refused' ? 'Pick today or a later day.' : ''))}>
@@ -195,7 +225,8 @@
 				{:else}<button class="text-btn" formnovalidate formaction="?/bank">Back to the Bank</button>{/if}
 			</form>
 		{/if}
-		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {hold} {copy} onposted={() => (won = true)} />
+		<!-- Nothing to send yet: the video is still on its way. -->
+		{#if !unfilmed}<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {hold} {copy} onposted={() => (won = true)} />{/if}
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />
 			<a class="row brought" href="/learn/review"><div class="row-main"><p class="row-title">What it brought</p><p class="row-sub">Log its replies, chats and clients</p></div><span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
@@ -210,7 +241,7 @@
 					error = end === 'offline' ? OFFLINE : '';
 				})}
 			>
-				{#if ownOut}<!-- Its row above has the way out. -->{:else if plan && !plan.needsMedia}<button class="text-btn">I posted it by hand · +{POST_XP} XP</button>{:else}<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>{/if}
+				{#if ownOut}<!-- Its row above has the way out. -->{:else if unfilmed || (plan && !plan.needsMedia)}<button class="text-btn">I posted it by hand · +{POST_XP} XP</button>{:else}<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>{/if}
 				{#if !locked}<button class="text-btn" type="button" onclick={() => { drafts = piece.posts.map((p) => p.text); editing = true; }}>Edit the text</button>{/if}
 			</form>
 			{#if data.dish && !locked}
@@ -249,6 +280,10 @@
 	.day-row .pill { flex: none; }
 	.day .small { margin-top: 12px; }
 	.undo { display: flex; justify-content: center; gap: 24px; }
+	.words { min-width: 0; }
+	.footage { margin-top: 24px; }
+	.footage video { max-height: 420px; }
+	.take + .take, details .take { margin-top: 24px; }
 	.is-danger { color: var(--danger); }
 	.check-first { margin-top: 16px; }
 	.posts { list-style: none; display: grid; gap: 12px; margin-top: 24px; }

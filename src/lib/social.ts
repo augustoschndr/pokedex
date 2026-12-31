@@ -57,6 +57,7 @@ export function planPost(channel: string | null, posts: Part[], longPosts = fals
 		if (posts.some((p) => p.label)) return null;
 		posts.forEach((post, i) => {
 			const where = posts.length > 1 ? `Post ${i + 1}` : 'The post';
+			if (!post.text.trim() && !post.media.length) problems.push(`${where} has no words yet.`);
 			const size = xLength(post.text);
 			if (size > X_LIMIT && !longPosts) problems.push(`${where} is ${size - X_LIMIT} over X's ${X_LIMIT}. Shorten it first.`);
 			const videos = post.media.filter(isVideo).length;
@@ -81,8 +82,8 @@ export function planPost(channel: string | null, posts: Part[], longPosts = fals
 	return null;
 }
 
-/** You added it, or it came from Figma: not a draft from a brief. */
-export const isYours = (name: string) => /^(own|fig)-/.test(name);
+/** You added it, it came from Figma, or it is Claude's cut of your footage: not a draft from a brief. */
+export const isYours = (name: string) => /^(own|fig|cut)-/.test(name);
 
 /** The platform a piece was written for. */
 export const ownTarget = (channel: string | null): Target | null => TARGETS.find((t) => TARGET_NAME[t].toLowerCase() === channel?.trim().toLowerCase()) ?? null;
