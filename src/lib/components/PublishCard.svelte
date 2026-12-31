@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { addDays, whenOf } from '$lib/calendar';
@@ -19,6 +19,7 @@
 		missing,
 		now,
 		save,
+		hold,
 		copy,
 		onposted
 	}: {
@@ -30,6 +31,8 @@
 		/** The clock of the app's zone, as `2026-12-31T18:00`. */
 		now: string;
 		save: (...names: string[]) => Promise<void>;
+		/** Fetches a file ahead, for the share sheet. */
+		hold: (name: string) => Promise<File>;
 		copy: (index: number, text: string) => Promise<boolean>;
 		onposted: () => void;
 	} = $props();
@@ -60,6 +63,17 @@
 	let opener = $state<HTMLElement>();
 
 	const own = $derived(ownTarget(piece.channel));
+	/** A phone hands the files to another app; anywhere else they download. */
+	let phone = $state(false);
+	onMount(() => (phone = matchMedia('(pointer: coarse)').matches && 'share' in navigator));
+	$effect(() => {
+		if (phone) for (const o of outs) if (o.status === 'reminded') for (const name of o.media) void hold(name).catch(() => undefined);
+	});
+	async function send(o: Out) {
+		// Both need the tap itself, so the copy starts first and nothing waits for it.
+		if (o.text) void copy(-1, o.text).then((ok) => ok && (copied = o.platform));
+		await save(...o.media);
+	}
 	const outOf = (t: Target) => outs.find((o) => o.platform === t);
 	const accountsOf = (t: Target) => accounts.filter((a) => a.platform === t);
 	const can = (t: Target) => (byHand(t) || accountsOf(t).length > 0) && planFor(t, piece.channel, piece.posts)?.needsMedia === false;
@@ -183,9 +197,10 @@
 						<div class="ready">
 							{#if o.platform === 'youtube'}<button class="pill secondary" type="button" onclick={async () => (await copy(-1, piece.title)) && (copied = 'title')}>{copied === 'title' ? 'Copied' : 'Copy title'}</button>{/if}
 							{#if o.text}<button class="pill secondary" type="button" onclick={async () => (await copy(-1, o.text!)) && (copied = o.platform)}>{copied === o.platform ? 'Copied' : 'Copy text'}</button>{/if}
-							{#if o.media.length}<button class="pill secondary" type="button" onclick={() => save(...o.media)}>Save {files(o.media)}</button>{/if}
+							{#if o.media.length}<button class="pill secondary" type="button" onclick={() => (phone ? send(o) : save(...o.media))}>{phone ? 'Share' : 'Save'} {files(o.media)}</button>{/if}
 							<a class="pill secondary" href={STUDIO[o.platform]} target="_blank" rel="noreferrer">Open {TARGET_NAME[o.platform]}</a>
 						</div>
+						{#if phone && o.media.length}<p class="meta">Share copies the text too. In the list, pick {TARGET_NAME[o.platform]}{o.media.some(isVideo) ? ', or Edits to cut it first' : ''}. If it is not there, save {o.media.length > 1 ? 'them' : 'it'} to Photos and start from there.</p>{/if}
 						<div class="ends">
 							<form method="POST" action="?/posted" onsubmit={() => (fresh = !piece.posted_day)} use:enhance={answer(() => fresh && onposted())}><input type="hidden" name="platform" value={o.platform} /><button class="pill">I posted it</button></form>
 							<form method="POST" action="?/unschedule" use:enhance={answer()}><input type="hidden" name="platform" value={o.platform} /><button class="text-btn">Skip it</button></form>
@@ -208,6 +223,7 @@
 {#if unconnected}<p class="small muted connect"><a href="/settings/accounts">Connect {TARGET_NAME[unconnected]}</a> to post this from here.</p>{/if}
 
 {#if open}
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<form
 		class="card out"
 		method="POST"
@@ -215,6 +231,10 @@
 		tabindex="-1"
 		aria-labelledby="publish-title"
 		bind:this={card}
+		onkeydown={(e) => {
+			// Enter in a field or on a slider would post at once.
+			if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+		}}
 		use:enhance={({ formData }) => {
 			formData.set(
 				'order',
@@ -258,9 +278,9 @@
 					<fieldset>
 						<legend>Who posts it</legend>
 						<label class="chipbox"><input type="radio" name="who" checked={!mine} onchange={() => (mine = false)} /><span>Pokedex</span></label>
-						<label class="chipbox"><input type="radio" name="who" checked={mine} onchange={() => (mine = true)} /><span>You, with music</span></label>
+						<label class="chipbox"><input type="radio" name="who" checked={mine} onchange={() => (mine = true)} /><span>You, in Instagram</span></label>
 					</fieldset>
-					<p class="meta">{mine ? 'When it is time, you get the text and the files here. Add the song in the Instagram app.' : plan && takesSong(plan) ? 'You can add a song below. For one that is not there, post it yourself.' : 'Instagram lets other apps add music to Reels only. For a song on pictures, post it yourself.'}</p>
+					<p class="meta">{mine ? `When it is time, share the ${plan && takesSong(plan) ? 'video from here to Instagram or Edits' : 'pictures from here to Instagram'}, with the text copied. Add the music and finish it there.` : plan && takesSong(plan) ? 'You can add a song below. To cut the video or start the song at another part, post it yourself.' : 'Instagram lets other apps add music to Reels only. For a song on pictures, post it yourself.'}</p>
 				{/if}
 				{#if !hand && !goingOf(platform)}
 					{#if accountsOf(platform).length > 1}
@@ -280,7 +300,7 @@
 						<label class="words" for="text-{platform}"><span>{platform === 'x' ? 'Text' : platform === 'youtube' ? 'Description' : 'Caption'}</span>{#if platform === 'x' && !accountOf('x')?.longPosts}<span class="n" class:bad={xLength(plan.parts[0].text) > X_LIMIT}>{xLength(plan.parts[0].text)} / {X_LIMIT}</span>{/if}</label>
 						<textarea class="field" id="text-{platform}" rows="4" maxlength="25000" value={plan.parts[0].text} oninput={(event) => (texts[platform] = event.currentTarget.value)}></textarea>
 						<p class="meta">{plan.parts[0].media.length ? `With ${files(plan.parts[0].media)}.` : 'Text only.'}{plan.note ? ` ${plan.note}` : ''}</p>
-						{#if !hand && takesSong(plan) && accountOf(platform)}<SongPicker account={accountOf(platform)!.id} bind:song />{/if}
+						{#if !hand && takesSong(plan) && accountOf(platform)}<SongPicker account={accountOf(platform)!.id} video={plan.parts[0].media[0]} bind:song />{/if}
 					{/if}
 				{/if}
 				{#if wrong}<p class="error">{wrong}</p>{/if}

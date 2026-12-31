@@ -21,5 +21,11 @@ test('a slide brings the ones beside it, and not the carousel next door', () => 
 	assert.deepEqual(slidesAt(page(frame('5', -19328, -5693, 1350, { visible: false })), '2'), ['2', '3', '4']);
 	assert.equal(slidesAt(page(), 'gone'), null);
 	assert.deepEqual(slidesAt(page({ id: 't', type: 'TEXT' }), 't'), []);
+	const inner = (id: string, x: number, width = 900, height = 300): FigmaNode => ({ id, type: 'FRAME', absoluteBoundingBox: { x, y: -5600, width, height } });
+	assert.deepEqual(slidesAt(page(frame('5', -19328, -5693, 1350, { children: [inner('in', -19300)] })), 'in'), ['2', '3', '4', '5'], 'a link to something inside a slide is that slide');
+	const wide = (id: string, width: number, height: number, ...children: FigmaNode[]): FigmaNode => ({ id, type: 'FRAME', absoluteBoundingBox: { x: 9000, y: 0, width, height }, children });
+	const kids = [inner('k2', 10124, 1080, 1350), inner('k1', 9000, 1080, 1350)];
+	assert.deepEqual(slidesAt(page(wide('w', 2204, 1350, ...kids)), 'k2'), ['k1', 'k2'], 'one frame around all the slides');
+	assert.deepEqual(slidesAt(page(wide('w', 1080, 1350, inner('l', 9000, 500, 1200), inner('r', 9520, 500, 1200))), 'l'), ['w'], 'two columns are one slide');
 	assert.deepEqual(slidesAt(page({ id: 's', type: 'SECTION', children: [frame('b', 1124, 0), frame('c', 0, 1400), frame('a', 0, 0)] }), 's'), ['a', 'b', 'c']);
 });

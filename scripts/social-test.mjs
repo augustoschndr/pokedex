@@ -25,6 +25,11 @@ const vapid = generateVAPIDKeys();
 /* The stand-ins */
 
 const seen = [];
+/** One second of a quiet hum, as a song. */
+const tone = Buffer.alloc(44 + 16000);
+tone.write('RIFF', 0), tone.writeUInt32LE(36 + 16000, 4), tone.write('WAVEfmt ', 8), tone.writeUInt32LE(16, 16), tone.writeUInt16LE(1, 20), tone.writeUInt16LE(1, 22);
+tone.writeUInt32LE(8000, 24), tone.writeUInt32LE(16000, 28), tone.writeUInt16LE(2, 32), tone.writeUInt16LE(16, 34), tone.write('data', 36), tone.writeUInt32LE(16000, 40);
+for (let i = 0; i < 8000; i++) tone.writeInt16LE(Math.round(3000 * Math.sin(i / 3)), 44 + i * 2);
 const figma = { slides: ['1:1', '1:2', '1:3'], limit: false };
 const x = { posts: [], uploads: new Map(), breakAt: null, tokens: 0 };
 const ig = { containers: new Map(), posts: [], breakPublish: null };
@@ -92,7 +97,7 @@ const server = http.createServer(async (req, res) => {
 	if (at === 'GET graph.facebook.com/v26.0/me/assigned_instagram_accounts') return send({ data: ig.none ? [] : [{ id: '9', username: 'escape' }, { id: '10', username: 'reate' }] });
 	if (at === 'POST api.figma.com/v1/oauth/token') return body.code === 'k' && body.code_verifier ? send({ user_id_string: 'f1', access_token: 'fig1', refresh_token: 'figr', expires_in: 7_776_000 }) : send({ err: 'Bad code' }, 400);
 	if (at === 'POST api.figma.com/v1/oauth/refresh') return send(body.refresh_token === 'figr' ? { access_token: 'fig2', expires_in: 7_776_000 } : { err: 'no' }, body.refresh_token === 'figr' ? 200 : 400);
-	if (host === 'api.figma.com' && !/^Bearer fig[12]$/.test(req.headers.authorization)) return send({ err: 'Invalid token' }, 403);
+	if (host === 'api.figma.com' && (figma.ended || !/^Bearer fig[12]$/.test(req.headers.authorization))) return send({ err: 'Invalid token' }, 403);
 	if (at === 'GET api.figma.com/v1/files/FILEFILEFILE') {
 		if (figma.limit) return send({ err: 'Rate limit exceeded' }, 429);
 		return send({ document: { id: '0:0', type: 'DOCUMENT', children: [{ id: '0:1', type: 'CANVAS', children: figma.slides.map((id, i) => ({ id, type: 'FRAME', absoluteBoundingBox: { x: i * 1124, y: 0, width: 1080, height: 1350 } })) }] } });
@@ -128,6 +133,8 @@ const server = http.createServer(async (req, res) => {
 	if (at === 'GET graph.facebook.com/v26.0/9/media') return send({ data: [...ig.posts].reverse() });
 	const views = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)\/insights$/.exec(at);
 	if (views) return ['p1', 'p70'].includes(views[1]) ? send({ data: [{ name: 'views', values: [{ value: 420 }] }] }) : send({ error: { message: 'No insights for this one' } }, 400);
+	if (at === 'GET scontent.fbcdn.net/a.m4a') return res.writeHead(200).end(tone);
+	if (at === 'GET scontent.fbcdn.net/moved') return res.writeHead(302, { location: `${origin}/login` }).end();
 	if (at === 'GET cdn.test/pic.png') return res.writeHead(200, { 'content-type': 'image/png' }).end(pic);
 	const post = /^GET graph\.facebook\.com\/v26\.0\/(p\d+)$/.exec(at);
 	if (post) return send({ permalink: ig.posts.find((p) => p.id === post[1]).permalink });
@@ -458,6 +465,10 @@ try {
 	assert.equal((await look('')).songs[0].title, 'Popular');
 	assert.match((await look('nope')).error, /Instagram said: Not for this account/);
 	assert.equal((await fetch(`${origin}/api/v1/social/instagram/songs?account=9`)).status, 401);
+	const file = (address) => get(`/api/v1/social/instagram/songs?file=${encodeURIComponent(address)}`);
+	assert.ok(Buffer.from(await (await file('https://scontent.fbcdn.net/a.m4a')).arrayBuffer()).equals(tone));
+	for (const no of ['https://evil.test/a', 'https://evil.test/x.fbcdn.net/', 'http://a.fbcdn.net/a', 'https://a.fbcdn.net@evil.test/', 'https://a.fbcdn.net.evil.test/']) assert.equal((await file(no)).status, 400, no);
+	assert.equal((await file('https://scontent.fbcdn.net/moved')).status, 502, 'and it does not follow it elsewhere');
 	await ingest([reel('s6')]);
 	await attach('s6');
 	const song = { id: '587', title: 'Birthday', artist: 'Shuba', volume: 20, voice: 100 };
@@ -472,6 +483,7 @@ try {
 	const igCount = ig.posts.length;
 	await ingest([piece('s7', 'Instagram', [{ text: 'With my own song', media: ['a.png', 'a.png'] }])]);
 	assert.equal((await order('s7', [['instagram', '']], tomorrow)).type, 'success');
+	assert.match(await (await get('/roadmap/s7')).text(), /<span class="chip[^>]*>Reminds you/);
 	comes('s7');
 	await settled('s7', 'reminded');
 	assert.ok((await (await get('/roadmap/s7')).text()).includes('Your turn'));
@@ -500,9 +512,26 @@ try {
 	figma.limit = true;
 	failedWith(await act('/roadmap/fig?/figma', { link }), 'limit for this file');
 	figma.limit = false;
-	failedWith(await act('/roadmap/fig?/figma', { link: 'https://www.figma.com/design/FILEFILEFILE/x?node-id=9-9' }), 'no longer in the file');
+	failedWith(await act('/roadmap/fig?/figma', { link: 'https://www.figma.com/design/FILEFILEFILE/x?node-id=9-9' }), 'can not find that slide');
 	failedWith(await act('/roadmap/fig?/figma', { link: 'https://evil.test/' }), 'not a link');
 	assert.equal(drawn()[0].length, 4, 'what fails changes nothing');
+	// A brief sent again keeps the link you chose
+	await ingest([{ ...piece('fig', 'Instagram', [{ text: 'Slides', media: ['a.png'] }]), figma: 'https://www.figma.com/design/OTHEROTHER/x?node-id=1-2' }]);
+	assert.match(store.prepare("SELECT figma FROM piece WHERE id = 'fig'").get().figma, /FILEFILEFILE/);
+	// A slide another piece shows is not deleted, and a video stays where it is, also in what goes out
+	const [shared] = drawn()[0];
+	await ingest([piece('borrows', 'Instagram', [{ text: 'Same slide', media: [shared] }]), { ...piece('mix', 'Instagram', [{ text: 'With a film', media: ['a.png', 'v.mp4', 'a.png'] }]) }]);
+	assert.equal((await act('/roadmap/fig?/figma', { link })).type, 'success');
+	assert.equal((await get(`/api/v1/media/${shared}`)).status, 200);
+	assert.equal((await act('/roadmap/mix?/figma', { link })).type, 'success');
+	const mixed = JSON.parse(store.prepare("SELECT posts_json FROM piece WHERE id = 'mix'").get().posts_json)[0].media;
+	assert.deepEqual(mixed.map((m) => m.slice(0, 4)), ['fig-', 'v.mp', 'fig-', 'fig-', 'fig-']);
+	assert.equal((await order('mix', [['instagram', '9']], tomorrow)).type, 'success');
+	assert.deepEqual(JSON.parse(store.prepare("SELECT parts_json FROM publish WHERE piece_id = 'mix'").get().parts_json)[0].media, mixed);
+	figma.ended = true;
+	failedWith(await act('/roadmap/fig?/figma', { link }), 'Connect Figma again');
+	assert.equal(store.prepare("SELECT problem FROM social_account WHERE platform = 'figma'").get().problem, 'Sign in again');
+	figma.ended = false;
 	assert.equal((await order('fig', [['instagram', '9']], tomorrow)).type, 'success');
 	failedWith(await act('/roadmap/fig?/figma', { link }), 'has a time');
 

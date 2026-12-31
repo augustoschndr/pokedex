@@ -53,10 +53,10 @@ export async function call(url: string, init: RequestInit = {}, timeout = 30_000
 }
 
 /** A picture a platform made for us. */
-export async function download(url: string): Promise<Buffer> {
+export async function download(url: string, redirect: RequestRedirect = 'follow'): Promise<Buffer> {
 	if (!url.startsWith('https://')) throw new Error('not a safe address');
 	const stub = process.env.SOCIAL_STUB;
-	const response = await fetch(stub ? url.replace('https://', `${stub}/`) : url, { signal: AbortSignal.timeout(60_000) });
+	const response = await fetch(stub ? url.replace('https://', `${stub}/`) : url, { redirect, signal: AbortSignal.timeout(60_000) });
 	if (!response.ok) throw new Error(`no picture (${response.status})`);
 	return Buffer.from(await response.arrayBuffer());
 }

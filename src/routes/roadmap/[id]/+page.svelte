@@ -9,7 +9,7 @@
 	import NextUp from '$lib/components/NextUp.svelte';
 	import Notes from '$lib/components/Notes.svelte';
 	import PublishCard from '$lib/components/PublishCard.svelte';
-	import { byHand, isVideo, ownTarget, planFor, X_LIMIT, xLength } from '$lib/social';
+	import { isYours, byHand, isVideo, ownTarget, planFor, X_LIMIT, xLength } from '$lib/social';
 	import { scriptReader } from '$lib/script-reader';
 	import Won from '$lib/components/Won.svelte';
 	import { keepForm } from '$lib/keep-form';
@@ -69,16 +69,24 @@
 	}
 
 	/** On a phone the share sheet can put it straight into Photos; anywhere else it downloads. */
+	const held = new Map<string, Promise<File>>();
+	/** Safari opens the share sheet only right after a tap, so files for it are fetched before. */
+	function hold(name: string): Promise<File> {
+		let file = held.get(name);
+		if (!file) {
+			file = fetch(src(name)).then(async (response) => {
+				if (!response.ok) throw new Error('missing');
+				return new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' });
+			});
+			held.set(name, file);
+			file.catch(() => held.delete(name));
+		}
+		return file;
+	}
 	async function save(...names: string[]) {
 		error = '';
 		try {
-			const files = await Promise.all(
-				names.map(async (name) => {
-					const response = await fetch(src(name));
-					if (!response.ok) throw new Error('missing');
-					return new File([await response.blob()], name, { type: response.headers.get('content-type') ?? '' });
-				})
-			);
+			const files = await Promise.all(names.map(hold));
 			if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
 				await navigator.share({ files });
 			} else for (const file of files) {
@@ -91,7 +99,8 @@
 			saved = names[0];
 		} catch (cause) {
 			// Closing the share sheet is not a failure.
-			if (!(cause instanceof DOMException && cause.name === 'AbortError')) error = 'Could not save it. Try once more.';
+			if (cause instanceof DOMException && cause.name === 'NotAllowedError') error = 'It is ready now. Tap once more.';
+			else if (!(cause instanceof DOMException && cause.name === 'AbortError')) error = 'Could not save it. Try once more.';
 		}
 	}
 </script>
@@ -103,7 +112,7 @@
 	<Back href="/roadmap" label="Roadmap" />
 	<h1 style="margin-top: 16px">{piece.title}</h1>
 	<div class="chips">
-		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.goes_at}<span class="chip">Goes out {whenOf(piece.goes_at)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
+		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.goes_at}<span class="chip">{piece.reminds ? 'Reminds you' : 'Goes out'} {whenOf(piece.goes_at)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
 		{#if piece.brand}<span class="chip">{piece.brand}</span>{/if}
 		{#if piece.channel}<span class="chip">{piece.channel}</span>{/if}
 		{#if thread}<span class="chip">Thread of {piece.posts.length}</span>{/if}
@@ -157,7 +166,7 @@
 						<button class="pill secondary" type="button" onclick={() => copy(i, post.text)}>{copied === i ? 'Copied' : 'Copy text'}</button>
 						{#each post.media as name (name)}
 							<button class="pill secondary" type="button" onclick={() => save(name)}>{saved === name ? 'Saved' : isVideo(name) ? 'Save video' : 'Save picture'}</button>
-							{#if name.startsWith('own-') && !piece.posted_day && !locked}
+							{#if isYours(name) && !piece.posted_day && !locked}
 								<form method="POST" action="?/detach" use:enhance={keepForm((end) => (error = end === 'saved' ? '' : end === 'offline' ? OFFLINE : 'That file could not be taken off.'))}>
 									<input type="hidden" name="name" value={name} />
 									<button class="text-btn">Take it off</button>
@@ -171,7 +180,7 @@
 		<div class="act">
 		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
 		{#if own === 'instagram' && !piece.posted_day && !locked}<FromFigma {...data.figma} />{/if}
-		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {copy} onposted={() => (won = true)} />
+		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {hold} {copy} onposted={() => (won = true)} />
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />
 			<a class="row brought" href="/learn/review"><div class="row-main"><p class="row-title">What it brought</p><p class="row-sub">Log its replies, chats and clients</p></div><span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>

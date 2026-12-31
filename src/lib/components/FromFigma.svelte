@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 
 	/** `on`: Figma is connected. `url`: where the slides of this post are drawn, once you gave a link. */
@@ -8,6 +9,13 @@
 	let busy = $state(false);
 	let problem = $state('');
 	let said = $state('');
+	let opener = $state<HTMLButtonElement>();
+	async function close() {
+		asks = false;
+		problem = '';
+		await tick();
+		opener?.focus();
+	}
 	const send = () => {
 		busy = true;
 		problem = said = '';
@@ -33,7 +41,7 @@
 		</form>
 		<div class="more">
 			<a class="text-btn" href={url} target="_blank" rel="noreferrer">Open in Figma</a>
-			<button class="text-btn" type="button" onclick={() => (asks = true)}>Change the link</button>
+			<button class="text-btn" type="button" bind:this={opener} onclick={() => (asks = true)}>Change the link</button>
 		</div>
 	{:else if asks}
 		<form class="card" method="POST" action="?/figma" use:enhance={send}>
@@ -42,11 +50,11 @@
 			<p class="meta">In Figma, tap a slide and copy its link. Pokedex takes it and the ones beside it, left to right. They take the place of the pictures here.</p>
 			<div class="ends">
 				<button class="pill" disabled={busy}>{busy ? 'Getting the slides…' : 'Get the slides'}</button>
-				<button class="text-btn" type="button" disabled={busy} onclick={() => ((asks = false), (problem = ''))}>Not now</button>
+				<button class="text-btn" type="button" disabled={busy} onclick={close}>Not now</button>
 			</div>
 		</form>
 	{:else}
-		<button class="pill secondary" type="button" onclick={() => (asks = true)}>Get slides from Figma</button>
+		<button class="pill secondary" type="button" bind:this={opener} onclick={() => (asks = true)}>Get slides from Figma</button>
 	{/if}
 	{#if said}<p class="meta" role="status">{said}</p>{/if}
 	{#if problem}<p class="error" role="alert">{problem}{#if /Settings/.test(problem)} <a href="/settings/accounts#figma">Open Accounts</a>{/if}</p>{/if}

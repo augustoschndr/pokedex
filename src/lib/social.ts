@@ -71,7 +71,8 @@ export function planPost(channel: string | null, posts: Part[], longPosts = fals
 		const all = posts.flatMap((p) => p.media);
 		// What you added yourself is the finished work. Pictures on a script or a shot list are only there to help you film.
 		const own = all.filter((name) => name.startsWith('own-'));
-		const media = own.length ? own : posts.filter((p) => !/^(script|what to)/i.test(p.label ?? '')).flatMap((p) => p.media);
+		// Slides from Figma took the place of the drafts, so all that is left beside them goes along.
+		const media = own.length && !all.some((name) => name.startsWith('fig-')) ? own : posts.filter((p) => !/^(script|what to)/i.test(p.label ?? '')).flatMap((p) => p.media);
 		if (text.length > 2200) problems.push(`The caption is ${text.length - 2200} over Instagram's 2,200.`);
 		if ((text.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) problems.push('Instagram takes 30 hashtags at most.');
 		if (media.length > 10) problems.push('Instagram takes 10 pictures or videos at most.');
@@ -79,6 +80,9 @@ export function planPost(channel: string | null, posts: Part[], longPosts = fals
 	}
 	return null;
 }
+
+/** You added it, or it came from Figma: not a draft from a brief. */
+export const isYours = (name: string) => /^(own|fig)-/.test(name);
 
 /** The platform a piece was written for. */
 export const ownTarget = (channel: string | null): Target | null => TARGETS.find((t) => TARGET_NAME[t].toLowerCase() === channel?.trim().toLowerCase()) ?? null;
@@ -99,7 +103,7 @@ function planWords(target: Target, channel: string | null, posts: Part[], { long
 	const written = planPost(own === 'x' ? 'x' : 'instagram', posts, longPosts);
 	const words = text ?? written?.parts.map((p) => p.text).join('\n\n') ?? '';
 	// Without a caption you write one here, and the files you added yourself still go along.
-	const files = written ? written.parts.flatMap((p) => p.media) : posts.flatMap((p) => p.media).filter((name) => name.startsWith('own-'));
+	const files = written ? written.parts.flatMap((p) => p.media) : posts.flatMap((p) => p.media).filter(isYours);
 	if (byHand(target)) {
 		const media = files.filter(isVideo);
 		return target === own || media.length ? { platform: target, parts: [{ text: words, media }], problems: [], needsMedia: false } : null;

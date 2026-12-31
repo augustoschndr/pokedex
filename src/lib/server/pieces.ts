@@ -5,6 +5,7 @@ import { figmaUrl, readFigmaLink, type FigmaSpot } from '$lib/figma';
 import { isVideo, mediaIndex } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
+import { mediaLocked } from './publish';
 import { formatInZone, nowIso, nowMs } from './time';
 import { mediaFile, mediaType, removeMedia, saveMedia } from './media';
 
@@ -25,16 +26,18 @@ export type PieceView = {
 	format: string | null;
 	posts: PiecePost[];
 	posted_day: string | null;
-	/** The next time it goes out by itself, as `2026-12-31T18:00` in the app's zone. */
+	/** Its next time is a reminder: you post it. */
+	reminds: boolean;
+	/** The next time it goes out or reminds you, as `2026-12-31T18:00` in the app's zone. */
 	goes_at: string | null;
 	edited: boolean;
 };
 
-type Row = Omit<PieceView, 'posts' | 'edited' | 'goes_at' | 'figma'> & { posts_json: string; figma: string | null; edited_epoch: number | null; at: number | null };
+type Row = Omit<PieceView, 'posts' | 'edited' | 'goes_at' | 'reminds' | 'figma'> & { hand: number | null; posts_json: string; figma: string | null; edited_epoch: number | null; at: number | null };
 
-const view = ({ posts_json, edited_epoch, at, figma, ...row }: Row): PieceView => ({ ...row, figma: figma ? readFigmaLink(figma) : null, goes_at: at ? formatInZone(at).slice(0, 16) : null, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
+const view = ({ posts_json, edited_epoch, at, hand, figma, ...row }: Row): PieceView => ({ ...row, figma: figma ? readFigmaLink(figma) : null, goes_at: at ? formatInZone(at).slice(0, 16) : null, reminds: hand === 1, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
 const COLUMNS =
-	"id, title, brand, channel, part, post_on, note, format, figma, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at";
+	"id, title, brand, channel, part, post_on, note, format, figma, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at, (SELECT account_id = '' FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled' ORDER BY at, account_id DESC LIMIT 1) AS hand";
 
 /** Everything Claude wrote for you to post, in the order it goes out. */
 export function listPieces(userId: string): PieceView[] {
@@ -91,7 +94,13 @@ export function editPiece(userId: string, id: string, texts: string[]): PieceVie
 	return getPiece(userId, id);
 }
 
-const OWN_FILE = /^own-[\w-]+\.\w+$/;
+const OWN_FILE = /^(own|fig)-[\w-]+\.\w+$/;
+
+/** Deletes a file you took off, unless another piece or a post that is going out still has it. */
+function dropFile(userId: string, name: string): void {
+	const used = db().prepare('SELECT 1 FROM piece WHERE user_id = ? AND instr(posts_json, ?) > 0').get(userId, name) || mediaLocked(name);
+	if (OWN_FILE.test(name) && !used) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
+}
 
 /** Adds or takes away a finished video or picture. Counts as your edit, so a later brief leaves the piece alone. */
 export function changeMedia(userId: string, id: string, name: string, add: boolean): boolean {
@@ -101,26 +110,30 @@ export function changeMedia(userId: string, id: string, name: string, add: boole
 	if (add ? piece.posts.flatMap((p) => p.media).length >= 10 : !piece.posts.some((p) => p.media.includes(name))) return false;
 	const posts = piece.posts.map((post, i) => ({ ...post, media: add ? (i === target ? [...post.media, name] : post.media) : post.media.filter((m) => m !== name) }));
 	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), nowMs(), nowIso(), userId, id);
-	if (!add) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
+	if (!add) dropFile(userId, name);
 	return true;
 }
 
-/** New slides from Figma take the place of the finished pictures. Pictures on a script or shot list, and videos, stay. Counts as your edit. */
-export function setSlides(userId: string, id: string, names: string[], spot: FigmaSpot): boolean {
+/** New slides from Figma take the place of the finished pictures. Pictures on a script or shot list, and videos, stay. Counts as your edit. Returns what stopped it, or null. */
+export function setSlides(userId: string, id: string, names: string[], spot: FigmaSpot): string | null {
 	const piece = getPiece(userId, id);
-	if (!piece || piece.posted_day) return false;
+	if (!piece || piece.posted_day) return 'It is posted, so its pictures stay.';
 	const target = mediaIndex(piece.posts);
 	const old: string[] = [];
+	const left = [...names];
 	const posts = piece.posts.map((post, i) => {
 		const helps = i !== target && /^(script|what to)/i.test(post.label ?? '');
-		const media = post.media.filter((name) => helps || isVideo(name));
-		old.push(...post.media.filter((name) => !media.includes(name)));
-		return { ...post, media: i === target ? [...names, ...media] : media };
+		const stays = (name: string) => helps || isVideo(name);
+		old.push(...post.media.filter((name) => !stays(name)));
+		if (i !== target) return { ...post, media: post.media.filter(stays) };
+		// A video keeps its place between the slides.
+		const media = post.media.flatMap((name) => (stays(name) ? [name] : left.splice(0, 1)));
+		return { ...post, media: [...media, ...left] };
 	});
-	if (posts[target].media.length > 10) return false;
+	if (posts[target].media.length > 10) return `With the video on this post that makes ${posts[target].media.length}. Instagram takes 10.`;
 	db().prepare('UPDATE piece SET posts_json = ?, figma = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), figmaUrl(spot), nowMs(), nowIso(), userId, id);
-	for (const name of old) if (OWN_FILE.test(name)) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
-	return true;
+	for (const name of old) dropFile(userId, name);
+	return null;
 }
 
 /** You published it. Pays once, and lands in the same log as every other post. `sent` is what really went out, when the app sent it. */

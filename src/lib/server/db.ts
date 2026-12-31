@@ -1019,7 +1019,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 			);
 			// The format names a structure, not your words, so it lands on edited and posted pieces too. Left out, it stays.
 			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
-			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ?');
+			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ? AND (figma IS NULL OR edited_epoch IS NULL)');
 			payload.pieces.forEach((item, index) => {
 				upsert.run(
 					userId,
