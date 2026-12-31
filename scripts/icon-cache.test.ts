@@ -47,6 +47,8 @@ test('the service worker does not cache-first icons and names the new artwork', 
 	const worker = fs.readFileSync('src/lib/pwa/service-worker.js', 'utf8');
 	assert.match(worker, /const CACHE = 'pokedex-v14'/);
 	assert.match(worker, /const immutable = url\.pathname\.startsWith\('\/_app\/immutable\/'\);/);
+	// A 404 the browser remembers from a deploy must not come back as a build file.
+	assert.match(worker, /fetch\(event\.request, \{ cache: 'reload' \}\)/);
 	assert.match(worker, /pathname\.startsWith\('\/icons\/'\)/);
 	assert.match(worker, /pathname === '\/apple-touch-icon\.png'/);
 	assert.match(worker, /pathname === '\/manifest\.webmanifest'/);

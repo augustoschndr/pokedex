@@ -66,7 +66,9 @@ self.addEventListener('fetch', (event) => {
 	event.respondWith(
 		caches.match(event.request).then((cached) => {
 			if (cached) return cached;
-			return fetch(event.request).then((response) => {
+			// Past the browser's own cache: a file asked for while a deploy was landing can be a 404
+			// that Cloudflare told the browser to keep for 4 hours, and then every page is a 500.
+			return fetch(event.request, { cache: 'reload' }).then((response) => {
 				if (response.ok) {
 					const copy = response.clone();
 					caches.open(CACHE).then((cache) => cache.put(event.request, copy));
