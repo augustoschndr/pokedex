@@ -148,10 +148,10 @@ const server = http.createServer(async (req, res) => {
 		const ok = body.client_key === 'tk' && body.client_secret === 'ts' && (body.grant_type === 'refresh_token' ? body.refresh_token === `tr${tt.tokens}` : body.code === 'k' && body.redirect_uri === `${origin}/api/v1/social/tiktok/callback`);
 		if (!ok) return send({ error: 'invalid_grant', error_description: 'It is expired' });
 		tt.tokens++;
-		return send({ open_id: 'o1', access_token: `t${tt.tokens}`, refresh_token: `tr${tt.tokens}`, expires_in: 86_400, scope: 'user.info.basic,video.list' });
+		return send({ open_id: 'open-id-tiktok', access_token: `t${tt.tokens}`, refresh_token: `tr${tt.tokens}`, expires_in: 86_400, scope: 'user.info.basic,video.list' });
 	}
 	if (host === 'open.tiktokapis.com' && req.headers.authorization !== `Bearer t${tt.tokens}`) return send({ data: {}, error: { code: 'access_token_invalid', message: 'No' } });
-	if (at === 'GET open.tiktokapis.com/v2/user/info/') return send({ data: { user: { open_id: 'o1', username: 'baltha' } }, error: { code: 'ok', message: '' } });
+	if (at === 'GET open.tiktokapis.com/v2/user/info/') return send({ data: { user: { open_id: 'open-id-tiktok', username: 'baltha' } }, error: { code: 'ok', message: '' } });
 	if (at === 'GET vm.tiktok.com/ZMabc') return res.writeHead(301, { location: 'https://www.tiktok.com/@baltha/video/7001?_r=1' }).end();
 	if (at === 'POST open.tiktokapis.com/v2/video/list/') {
 		const video = (id) => ({ id, title: '', video_description: `Clip ${id}`, create_time: Math.floor(Date.now() / 1000) - 3600, cover_image_url: 'https://cdn.test/pic.png', share_url: `https://www.tiktok.com/@baltha/video/${id}`, view_count: 700, like_count: 8, comment_count: 3 });
@@ -641,10 +641,10 @@ try {
 	store.prepare("UPDATE social_account SET expires_epoch = 1 WHERE platform = 'tiktok'").run();
 	assert.equal((await act('/settings/accounts?/count', {})).type, 'success');
 	assert.equal(tt.tokens, 2, 'renewed once');
-	assert.ok(!(await (await get('/roadmap/s1')).text()).includes('o1'), 'nothing can be posted to it');
+	assert.ok(!(await (await get('/roadmap/s1')).text()).includes('open-id-tiktok'), 'nothing can be posted to it');
 	const loggedClip = Number(store.prepare("INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, 'clip', 'Clip', 0, date('now'), datetime('now')) RETURNING id").get(user).id);
 	assert.equal((await act('/learn/review?/link', { id: loggedClip, link: 'https://vm.tiktok.com/ZMabc/' })).type, 'success', "the app's short link");
-	store.prepare("INSERT INTO remote_post (user_id, platform, remote_id, account_id, url, text, kind, replies, at_epoch, epoch) VALUES (?, 'tiktok', 'old', 'o1', '', 'Old', 'video', 0, 1, 1)").run(user);
+	store.prepare("INSERT INTO remote_post (user_id, platform, remote_id, account_id, url, text, kind, replies, at_epoch, epoch) VALUES (?, 'tiktok', 'old', 'open-id-tiktok', '', 'Old', 'video', 0, 1, 1)").run(user);
 	tt.many = true;
 	assert.equal((await act('/settings/accounts?/count', {})).type, 'success');
 	assert.deepEqual([clips().length, clips().at(-1).remote_id], [65, 'old'], 'one older than this read stays');
