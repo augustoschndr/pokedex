@@ -1,16 +1,36 @@
-import { error, fail } from '@sveltejs/kit';
-import { contentBank, markPosted } from '$lib/server/learn';
-import { duePiece } from '$lib/server/pieces';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { contentBank, markPosted, moveLesson } from '$lib/server/learn';
+import { addDish, duePiece, freeDay, listDishes, serveDish } from '$lib/server/pieces';
 import { resultActions } from '$lib/server/result-actions';
+import { TARGETS } from '$lib/social';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	const due = duePiece(locals.user.id);
-	return { due: due && { id: due.id, title: due.title }, pieces: contentBank(locals.user.id) };
+	return { due: due && { id: due.id, title: due.title }, dishes: listDishes(locals.user.id), free: freeDay(locals.user.id), pieces: contentBank(locals.user.id) };
 };
 
 export const actions: Actions = {
+	start: async ({ locals, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		const form = await request.formData();
+		const text = String(form.get('text') ?? '').replaceAll('\r\n', '\n').trim();
+		const target = TARGETS.find((t) => t === form.get('target'));
+		if (!text || text.length > 4000 || !target) return fail(400, { message: 'Write what you want to say first.' });
+		redirect(303, `/roadmap/${addDish(locals.user.id, text, target)}`);
+	},
+	serve: async ({ locals, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		const form = await request.formData();
+		return serveDish(locals.user.id, String(form.get('id')), String(form.get('day'))) ? { served: true } : fail(400, { message: 'That day did not work. Open the post and pick another.' });
+	},
+	move: async ({ locals, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		const id = moveLesson(locals.user.id, String((await request.formData()).get('id')));
+		if (!id) return fail(400, { message: 'Finish the quest first' });
+		redirect(303, `/roadmap/${id}`);
+	},
 	posted: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		const id = (await request.formData()).get('id');

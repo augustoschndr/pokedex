@@ -284,6 +284,7 @@ export const ingestSchema = z.object({
 		)
 		.max(200)
 		.optional(),
+	serve: z.array(z.object({ id: id, post_on: daySchema })).max(20).optional(),
 	notes: z
 		.array(
 			z.object({

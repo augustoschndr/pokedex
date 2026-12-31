@@ -661,17 +661,22 @@ function parseGuideSteps(guideJson: string | null): unknown[] {
 /** A piece that has a time, is going out, may be out, or is partly out. Nothing may change under it. */
 const HALF_OUT = "(status IN ('scheduled', 'reminded', 'sending', 'unsure') OR (status = 'failed' AND out > 0))";
 
+/** One of your own posts that still waits in the Bank. A day you gave it yourself stays. */
+const WAITS = "user_id = ? AND id = ? AND id LIKE 'dish-%' AND post_on IS NULL AND posted_day IS NULL AND archived = 0";
+
 const keepsBoard = (userId: string, payload: IngestPayload) => Boolean(payload.board && !payload.board.replace_edit && boardIsYours(userId));
 
 /** Items this brief may not reword, because you edited them in the app or they are going out. Claude gets the list back, so nothing is skipped in silence. */
-export function editedByYou(userId: string, payload: IngestPayload): { todos: string[]; pieces: string[]; board: boolean } {
+export function editedByYou(userId: string, payload: IngestPayload): { todos: string[]; pieces: string[]; board: boolean; serve: string[] } {
 	const pick = (table: 'todo' | 'piece', items: { id: string; replace_edit?: boolean }[] = []) => {
 		const edited = db().prepare(`SELECT 1 FROM ${table} WHERE user_id = ? AND id = ? AND edited_epoch IS NOT NULL`);
 		return items.filter((item) => !item.replace_edit && edited.get(userId, item.id)).map((item) => item.id);
 	};
 	const halfOut = db().prepare(`SELECT 1 FROM publish WHERE user_id = ? AND piece_id = ? AND ${HALF_OUT}`);
 	const goingOut = (payload.pieces ?? []).filter((item) => halfOut.get(userId, item.id)).map((item) => item.id);
-	return { todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])], board: keepsBoard(userId, payload) };
+	const waits = db().prepare(`SELECT 1 FROM piece WHERE ${WAITS}`);
+	const serve = (payload.serve ?? []).filter((item) => !waits.get(userId, item.id)).map((item) => item.id);
+	return { serve, todos: pick('todo', payload.todos?.items), pieces: [...new Set([...pick('piece', payload.pieces), ...goingOut])], board: keepsBoard(userId, payload) };
 }
 
 function syncChecklist(
@@ -1040,6 +1045,9 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 				if (item.format) shape.run(item.format, userId, item.id);
 			});
 		}
+
+		const serve = db().prepare(`UPDATE piece SET post_on = ?, updated_at = ? WHERE ${WAITS}`);
+		for (const item of payload.serve ?? []) serve.run(item.post_on, now, userId, item.id);
 
 		for (const item of payload.notes ?? []) addNote(userId, 'claude', item.text, item.about ?? null, item.id);
 

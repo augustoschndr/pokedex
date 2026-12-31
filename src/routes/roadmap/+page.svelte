@@ -72,6 +72,10 @@
 		</div>
 	{/if}
 
+	{#if data.bank}
+		<a class="row bank" href="/learn/bank"><div class="row-main"><p class="row-title">{data.bank === 1 ? '1 post of yours waits' : `${data.bank} posts of yours wait`} in the Bank</p><p class="row-sub">Film it, then give it a day here</p></div><span class="row-end is-hot">Open</span></a>
+	{/if}
+
 	<div class="weeks">
 		{#each near as group (group.week)}{@render weekOfPosts(group)}{/each}
 	</div>
@@ -90,6 +94,7 @@
 </main>
 
 <style>
+	.bank { margin-top: 16px; border-top: 1px solid var(--line); }
 	.next { margin-top: 24px; }
 	.next h2 { margin-top: 16px; font-size: 26px; line-height: 1.1; }
 	.cover { display: block; width: calc(100% + 24px); max-width: none; height: auto; aspect-ratio: 16 / 9; margin: -12px -12px 20px; border-radius: 14px; object-fit: cover; }

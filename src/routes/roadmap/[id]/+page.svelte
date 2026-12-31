@@ -56,6 +56,7 @@
 	let broken = $state<string[]>([]);
 	let error = $state('');
 	let won = $state(false);
+	let dropping = $state(false);
 
 	/** `index` is the post it belongs to, or -1 for one that shows its own answer. */
 	async function copy(index: number, text: string): Promise<boolean> {
@@ -111,7 +112,7 @@
 
 <main class="piece">
 	<header>
-	<Back href="/roadmap" label="Roadmap" />
+	<Back href={data.dish?.waiting ? '/learn/bank' : '/roadmap'} label={data.dish?.waiting ? 'Bank' : 'Roadmap'} />
 	<h1 style="margin-top: 16px">{piece.title}</h1>
 	<div class="chips">
 		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.goes_at}<span class="chip">{piece.reminds ? 'Reminds you' : 'Goes out'} {whenOf(piece.goes_at)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
@@ -180,8 +181,19 @@
 			{/each}
 		</ol>
 		<div class="act">
-		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
+		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} mine={data.dish !== null} />{/if}
 		{#if pictures}<FromFigma {...data.figma} fixed={locked || piece.posted_day !== null} />{/if}
+		{#if data.dish && !piece.posted_day && !locked}
+			<form class="card day" method="POST" action="?/serve" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : end === 'refused' ? 'Pick today or a later day.' : ''))}>
+				<label for="day">{data.dish.waiting ? 'In the Bank. Give it a day on the Roadmap' : 'Its day on the Roadmap'}</label>
+				<div class="day-row">
+					{#key piece.post_on}<input id="day" class="field" type="date" name="day" required min={data.now.slice(0, 10)} value={piece.post_on ?? data.dish.free} />{/key}
+					<button class="pill secondary">{data.dish.waiting ? 'Put it there' : 'Move it'}</button>
+				</div>
+				{#if data.dish.waiting}<p class="small muted">{formatShort(data.dish.free)} is the first day without a post.</p>
+				{:else}<button class="text-btn" formnovalidate formaction="?/bank">Back to the Bank</button>{/if}
+			</form>
+		{/if}
 		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {hold} {copy} onposted={() => (won = true)} />
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />
@@ -200,6 +212,12 @@
 				{#if ownOut}<!-- Its row above has the way out. -->{:else if plan && !plan.needsMedia}<button class="text-btn">I posted it by hand · +{POST_XP} XP</button>{:else}<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>{/if}
 				{#if !locked}<button class="text-btn" type="button" onclick={() => { drafts = piece.posts.map((p) => p.text); editing = true; }}>Edit the text</button>{/if}
 			</form>
+			{#if data.dish && !locked}
+				<form class="undo" method="POST" action="?/drop" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : end === 'refused' ? 'It could not be thrown away.' : ''))}>
+					{#if dropping}<button class="text-btn is-danger">Throw it away for good</button><button class="text-btn" type="button" onclick={() => (dropping = false)}>Keep it</button>
+					{:else}<button class="text-btn" type="button" onclick={() => (dropping = true)}>Throw it away</button>{/if}
+				</form>
+			{/if}
 		{/if}
 		</div>
 	{/if}
@@ -223,6 +241,14 @@
 		.act, .talk { grid-column: 2; }
 		.act > :global(:first-child) { margin-top: 24px; }
 	}
+	.day { margin-top: 24px; }
+	.day label { font-size: 14px; font-weight: 500; }
+	.day-row { display: flex; gap: 8px; margin-top: 12px; }
+	.day-row .field { flex: 1; min-width: 0; appearance: none; -webkit-appearance: none; }
+	.day-row .pill { flex: none; }
+	.day .small { margin-top: 12px; }
+	.undo { display: flex; justify-content: center; gap: 16px; }
+	.is-danger { color: var(--danger); }
 	.check-first { margin-top: 16px; }
 	.posts { list-style: none; display: grid; gap: 12px; margin-top: 24px; }
 	.post-n { margin-bottom: 8px; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }

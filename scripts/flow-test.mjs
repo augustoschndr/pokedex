@@ -752,6 +752,27 @@ try {
 	await form('/roadmap/cp-1?/unpost', {});
 	check(rows('SELECT COUNT(*) AS c FROM post_log')[0].c === postedBefore, 'taking a post back removes its XP');
 
+	// The Bank: a post made right now, and the day that brings it to the Roadmap.
+	const start = async (text, target) => (await form('/learn/bank?/start', { text, target })).location?.split('/').at(-1);
+	const dish = (id) => rows('SELECT post_on, edited_epoch, posts_json FROM piece WHERE id = ?', id)[0];
+	check((await form('/learn/bank?/start', { text: ' ', target: 'x' })).type === 'failure', 'a post in the Bank needs words');
+	const reel = await start('Light sells the room\nI saw it today', 'instagram');
+	check(JSON.parse(dish(reel).posts_json).map((p) => p.label).join() === 'Script,Caption' && dish(reel).post_on === null, 'a video starts with its script and no day');
+	const line = await start('One true line', 'x');
+	const seen = await (await fetch(`${origin}/api/v1/posts`, { headers: { authorization: `Bearer ${token}` } })).json();
+	check(seen.bank.length === 2 && !seen.bank.find((d) => d.id === reel).ready && seen.bank.find((d) => d.id === line).ready && seen.free_day >= zoneToday, 'Claude sees what waits in the Bank');
+	check((await html('/roadmap')).includes('2 posts of yours wait') && !(await html('/roadmap')).includes(`href="/roadmap/${line}"`), 'the Roadmap says what waits and does not list it');
+	check((await form(`/roadmap/${line}?/serve`, { day: addIso(zoneToday, -1) })).type === 'failure', 'a day that is over is refused');
+	check((await form('/learn/bank?/serve', { id: 'cp-2', day: addIso(zoneToday, 9) })).type === 'failure', "Claude's pieces keep their day");
+	const served = (await api('/api/v1/ingest', { method: 'POST', bearer: token, body: { id: 'serve-1', type: 'ad_hoc', serve: [{ id: line, post_on: addIso(zoneToday, 5) }, { id: 'cp-2', post_on: addIso(zoneToday, 5) }] } })).json;
+	check(dish(line).post_on === addIso(zoneToday, 5) && served.kept.serve.join() === 'cp-2' && JSON.parse(dish(line).posts_json)[0].text === 'One true line', 'Claude gives it a day and nothing else');
+	check((await html('/roadmap')).includes(`href="/roadmap/${line}"`), 'with a day it stands on the Roadmap');
+	await load({ id: 'serve-2', type: 'ad_hoc', serve: [{ id: line, post_on: addIso(zoneToday, 7) }] });
+	check(dish(line).post_on === addIso(zoneToday, 5), 'a day it has already stays');
+	check((await form(`/roadmap/${line}?/bank`, {})).type === 'success' && dish(line).post_on === null, 'and it goes back to the Bank');
+	for (const id of [reel, line]) check((await form(`/roadmap/${id}?/drop`, {})).type === 'redirect' && !dish(id), 'one of yours can be thrown away');
+	check((await form('/roadmap/cp-2?/drop', {})).type === 'failure', "Claude's pieces can't");
+
 	const task = (text, more = {}) => ({ id: 'tasks-1', type: 'ad_hoc', todos: { items: [{ id: 'sort', text, brand: 'Studio', guide: { steps: [{ title: 'Open the list', detail: 'All of it' }, { title: 'Sort it' }] }, ...more }] } });
 	await load(task('Sort the old list'));
 	for (const [index, text] of [[0, 'opened'], [1, 'too slow']]) await api('/api/v1/steps/comment', { method: 'POST', cookie, body: { parent_kind: 'todo', parent_id: 'sort', index, text } });

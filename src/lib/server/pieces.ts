@@ -1,8 +1,9 @@
 import sharp from 'sharp';
-import { isoDateInZone } from '$lib/calendar';
+import { randomUUID } from 'node:crypto';
+import { addDays, isIsoDate, isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
 import { figmaUrl, readFigmaLink, type FigmaSpot } from '$lib/figma';
-import { isVideo, mediaIndex, ownTarget } from '$lib/social';
+import { isVideo, isYours, mediaIndex, ownTarget, TARGET_NAME, type Target } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
 import { mediaLocked } from './publish';
@@ -68,6 +69,56 @@ export async function makeStills(name: string): Promise<void> {
 	for (const [size, width, height] of [['thumb', 240, 200], ['cover', 1000, 563]] as const) {
 		saveMedia(stillName(name, size), await sharp(file).rotate().resize(width, height).webp({ quality: 80 }).toBuffer());
 	}
+}
+
+/** The Bank is where you make a post right now. Without a day it stays there; with one it is on the Roadmap. */
+export const isDish = (id: string) => id.startsWith('dish-');
+export const inBank = (piece: Pick<PieceView, 'id' | 'post_on' | 'posted_day'>) => isDish(piece.id) && !piece.post_on && !piece.posted_day;
+
+/** One you make yourself. A video gets its script and a caption, X only its text. It counts as edited from the start, so a brief never rewords it. */
+export function addDish(userId: string, text: string, target: Target, title = text.trim().split('\n')[0]): string {
+	const words = text.trim();
+	const short = title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title;
+	const posts: PiecePost[] = target === 'x' ? [{ text: words, media: [] }] : [{ label: 'Script', text: words, media: [] }, { label: 'Caption', text: title, media: [] }];
+	const id = `dish-${randomUUID()}`;
+	db()
+		.prepare('INSERT INTO piece (user_id, id, title, channel, posts_json, edited_epoch, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+		.run(userId, id, short, TARGET_NAME[target], JSON.stringify(posts), nowMs(), nowIso());
+	return id;
+}
+
+export function listDishes(userId: string) {
+	return listPieces(userId)
+		.filter(inBank)
+		.map((piece) => ({ id: piece.id, title: piece.title, channel: piece.channel, posts: piece.posts, thumb: stillOf(piece, 'thumb'), ready: ownTarget(piece.channel) === 'x' || piece.posts.some((p) => p.media.some(isYours)) }));
+}
+
+/** The first day from today that has no post yet. */
+export function freeDay(userId: string): string {
+	const today = isoDateInZone(nowMs(), timeZone());
+	const pieces = listPieces(userId);
+	const taken = new Set(pieces.flatMap((p) => [p.posted_day ?? p.post_on, p.goes_at?.slice(0, 10)]));
+	// A late post is the one to send today.
+	if (duePiece(userId)) taken.add(today);
+	let day = today;
+	while (taken.has(day)) day = addDays(day, 1);
+	return day;
+}
+
+/** Puts one of yours on the Roadmap, moves it, or takes it back to the Bank (no day). Only the day changes. */
+export function serveDish(userId: string, id: string, day: string | null): boolean {
+	if (!isDish(id) || (day !== null && (!isIsoDate(day) || day < isoDateInZone(nowMs(), timeZone())))) return false;
+	return db().prepare('UPDATE piece SET post_on = ?, updated_at = ? WHERE user_id = ? AND id = ? AND archived = 0 AND posted_day IS NULL').run(day, nowIso(), userId, id).changes > 0;
+}
+
+/** Throws one of yours away, with its files. */
+export function dropDish(userId: string, id: string): boolean {
+	const piece = getPiece(userId, id);
+	if (!piece || !isDish(id) || piece.posted_day) return false;
+	db().prepare('DELETE FROM piece WHERE user_id = ? AND id = ?').run(userId, id);
+	db().prepare('DELETE FROM publish WHERE user_id = ? AND piece_id = ?').run(userId, id);
+	for (const name of piece.posts.flatMap((p) => p.media)) dropFile(userId, name);
+	return true;
 }
 
 /** The day a piece shows under in the week: when it went out, today if it is the one to post, else its planned day. */

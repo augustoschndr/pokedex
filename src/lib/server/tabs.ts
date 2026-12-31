@@ -5,7 +5,7 @@ import { awayTasks, currentDecisions, currentTodos, scheduledItems } from './con
 import { db, getMeta } from './db';
 import { learnProgress } from './learn';
 import { unreadNotes } from './notes';
-import { duePiece, listPieces, pieceDay, stillOf } from './pieces';
+import { duePiece, inBank, listPieces, pieceDay, stillOf } from './pieces';
 import { addDays, startOfWeek } from '$lib/calendar';
 import { morePage, todayPage, weekPage } from './screens';
 
@@ -90,7 +90,8 @@ export function tabsData(userId: string) {
 			today: progress.today,
 			due: due?.id ?? null,
 			ready: progress.ready,
-			pieces: pieces.map(({ posts, ...rest }) => ({ ...rest, thumb: stillOf({ ...rest, posts }, 'thumb'), cover: stillOf({ ...rest, posts }, 'cover'), count: posts.some((post) => post.label) ? 1 : posts.length }))
+			bank: pieces.filter(inBank).length,
+			pieces: pieces.filter((p) => !inBank(p)).map(({ posts, ...rest }) => ({ ...rest, thumb: stillOf({ ...rest, posts }, 'thumb'), cover: stillOf({ ...rest, posts }, 'cover'), count: posts.some((post) => post.label) ? 1 : posts.length }))
 		},
 		more: {
 			...morePage(userId),

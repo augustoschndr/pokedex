@@ -26,7 +26,7 @@ The first three also live at `/api/ingest`, `/api/decisions/answers`, and `/api/
 | Weekly plan | `weekly` | Friday 16:00 America/Sao_Paulo |
 | Anything else | `ad_hoc` | Whenever |
 
-The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [], "board": false } }`. `kept` lists pieces that are scheduled or going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
+The app does not run that clock. BALTHA does, and posts the result. Each successful post sends a Web Push to Augusto's phones. The response is `{ "ok": true, "brief_id": "<id>", "pushed": <n>, "kept": { "todos": [], "pieces": [], "board": false, "serve": [] } }`. `kept` lists pieces that are scheduled or going out through the app and items Augusto edited (see [Edits win](#edits-win)). `pushed` counts push-service responses in the 200 range only. A dead subscription (404 or 410) is deleted and is not counted.
 
 ## Test a push
 
@@ -191,6 +191,20 @@ Read them at the start of every update, change what they ask for, and answer wit
 ```
 
 `published` is every post on the connected accounts, also the ones made outside Pokedex. `kind` is `text`, `picture`, `video` or `carousel`. `likes` and `views` are `null` when the platform does not say. `times_usual` compares its views with the middle post of the same account, and is `null` below four posts and in a post's first two days. `post` is the `id` in `posts`, when it was logged.
+
+### The Bank
+
+The Bank (`/learn/bank`) is Augusto's own kitchen: posts they make right now from what they just learned, filmed by themselves. The pieces in a brief are the menu, and the Roadmap is where both are served.
+
+The same answer has `bank`, every post that waits there without a day (`{ id, title, channel, ready, posts }`; `ready` means the video is on it, or it is for X and needs none), and `free_day`, the first day without a post. Each time you read it, look whether one belongs on the Roadmap, and give it a day in the next ingest:
+
+```json
+{ "serve": [{ "id": "dish-…", "post_on": "2027-01-03" }] }
+```
+
+- Serve the `ready` ones, one a day. Something about this week goes on `free_day`; anything else goes where it fits the posts around it. Say in a note about the piece why that day.
+- For one that is not `ready`, send a note about it when you can make it better: a stronger first line, or a caption to copy.
+- Only the day changes. The words are Augusto's, and nothing goes out until they send it or give it a time. A post that has a day already keeps it, and comes back in `kept.serve`.
 
 ### Claude's reading
 
