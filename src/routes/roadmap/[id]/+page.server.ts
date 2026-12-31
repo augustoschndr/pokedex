@@ -1,9 +1,9 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { figmaUrl, readFigmaLink } from '$lib/figma';
 import { updateFromFigma } from '$lib/server/figma';
 import { finishUpload, mediaFile, removeMedia } from '$lib/server/media';
 import { listNotes } from '$lib/server/notes';
-import { changeMedia, editPiece, getPiece, keepsPosted, makeStills, unpostPiece } from '$lib/server/pieces';
+import { changeMedia, dropDish, editPiece, freeDay, getPiece, inBank, isDish, keepsPosted, makeStills, serveDish, unpostPiece } from '$lib/server/pieces';
 import { isLocked, lastAccounts, postedByHand, publishViews, startPublish, unschedule } from '$lib/server/publish';
 import { accounts, accountView, configured, figmaAccount } from '$lib/server/social';
 import { formatInZone, nowMs, zonedEpoch } from '$lib/server/time';
@@ -16,6 +16,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	const piece = getPiece(locals.user.id, params.id);
 	if (!piece) error(404, 'Not found');
 	return {
+		dish: isDish(piece.id) ? { waiting: inBank(piece), free: freeDay(locals.user.id) } : null,
 		keepsPosted: keepsPosted(locals.user.id, piece.id),
 		outs: publishViews(locals.user.id, piece.id),
 		accounts: accounts(locals.user.id).filter((a) => !byHand(a.platform)).map(accountView),
@@ -50,7 +51,26 @@ export const actions: Actions = {
 		const at = order.at && zonedEpoch(order.at.day, order.at.time);
 		if (order.at && !at) return fail(400, { message: 'Pick a day and a time.' });
 		const problem = startPublish(locals.user.id, params.id, order.to, at);
-		return problem ? fail(400, { message: problem }) : { ok: true };
+		if (problem) return fail(400, { message: problem });
+		// Sent right from the Bank: it is on the Roadmap from today. A time already gives it its day.
+		if (!at) serveDish(locals.user.id, params.id, formatInZone(nowMs()).slice(0, 10));
+		return { ok: true };
+	},
+	serve: async ({ locals, params, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
+		return serveDish(locals.user.id, params.id, String((await request.formData()).get('day'))) ? { ok: true } : fail(400, { message: 'Pick today or a later day.' });
+	},
+	bank: ({ locals, params }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
+		return serveDish(locals.user.id, params.id, null) ? { ok: true } : fail(400, { message: 'It stays on the Roadmap' });
+	},
+	drop: ({ locals, params }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
+		if (!dropDish(locals.user.id, params.id)) return fail(400, { message: 'It stays' });
+		redirect(303, '/learn/bank');
 	},
 	unschedule: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
@@ -85,7 +105,9 @@ export const actions: Actions = {
 	save: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
-		const texts = (await request.formData()).getAll('text').map((t) => String(t).replaceAll('\r\n', '\n').slice(0, 4000));
+		const texts = (await request.formData()).getAll('text').map((t) => String(t).replaceAll('\r\n', '\n'));
+		// Refused, never cut: a script from a quest is longer than a caption.
+		if (texts.some((t) => t.length > 25_000)) return fail(400, { message: 'That text is too long' });
 		return editPiece(locals.user.id, params.id, texts) ? { ok: true } : fail(400, { message: 'A post needs some text' });
 	},
 	posted: async ({ locals, params, request }) => {

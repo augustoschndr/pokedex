@@ -64,7 +64,7 @@ A quest's piece is never published by the app; Roadmap pieces can be (see [SOCIA
 Tabs are Today, Week, Tasks, Posts and Learn (`src/lib/tabs.ts`). Three of them hold several views of the same work, with one switch under the top line:
 
 - **Tasks**: To do (`/you`, by day, with a brand filter in the address), Decide (`/decisions`, one question at a time) and Missions (`/plan`).
-- **Posts**: Roadmap (`/roadmap`), Bank (`/learn/bank`), Posted (`/published`) with the Sunday review behind it, and Reach (`/reach`, all channels together).
+- **Posts**: Roadmap (`/roadmap`), Bank (`/learn/bank`, what you make right now and what Learn left ready; a day puts it on the Roadmap), Posted (`/published`) with the Sunday review behind it, and Reach (`/reach`, all channels together).
 - **Learn**: Quests (`/learn`) and Formats (`/learn/formats`).
 
 Claude (`/talk`) and You (`/more`: belt, journal, study, briefs, settings) open from the top of every tab on a phone, and from the foot of the menu on wider screens. Addresses never changed, as pushes and Claude's own links use them.

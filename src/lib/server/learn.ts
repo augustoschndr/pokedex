@@ -10,7 +10,7 @@ import { restLeft, weekAsk } from '$lib/learn/rest';
 import { db } from './db';
 import { timeZone } from './env';
 import { checkpointXp } from './checkpoints';
-import { duePiece } from './pieces';
+import { addDish, duePiece, listDishes } from './pieces';
 import { countedFor, linkByUrl } from './social';
 import { nowIso, nowMs } from './time';
 import { bestCount, BLACK } from '$lib/learn/belt';
@@ -177,7 +177,7 @@ export function learnProgress(userId: string): LearnProgress {
 	const lastCount = Object.keys(counts).sort().at(-1);
 	return {
 		done: ids,
-		ready: readyIds(userId, ids).length + (duePiece(userId) ? 1 : 0),
+		ready: readyIds(userId, ids).length + listDishes(userId).filter((d) => d.ready).length + (duePiece(userId) ? 1 : 0),
 		xp,
 		belt: beltFor(xp, posts.length, bestCount(counts), Number(getMeta(userId, 'belt_seen') || 0)),
 		followers: lastCount ? { count: counts[lastCount], day: lastCount, best: bestCount(counts) } : null,
@@ -235,17 +235,34 @@ export function learnProgress(userId: string): LearnProgress {
 	};
 }
 
+/** When a quest's piece moved on to its own post page. It is no longer waiting here. */
+const movedLessons = (userId: string) => JSON.parse(getMeta(userId, 'lesson_moved') || '{}') as Record<string, string>;
+
+/** A video written in a quest becomes a post of yours: film it, then give it a day. The quest opens for the next one. */
+export function moveLesson(userId: string, lessonId: string): string | null {
+	const found = findLesson(lessonId);
+	const kind = found && kindOf(found.lesson);
+	if ((kind !== 'reel' && kind !== 'film') || !readyIds(userId, [lessonId]).length) return null;
+	return db().transaction(() => {
+		const id = addDish(userId, assemble(found!.lesson, lessonDrafts(userId, lessonId)), kind === 'film' ? 'youtube' : 'instagram', found!.lesson.title);
+		db().prepare('DELETE FROM lesson_draft WHERE user_id = ? AND lesson_id = ?').run(userId, lessonId);
+		setMeta(userId, 'lesson_moved', JSON.stringify({ ...movedLessons(userId), [lessonId]: nowIso() }), '');
+		return id;
+	})();
+}
+
 /** A quest holds a piece once it was finished after its last post. A replay left halfway is not a piece yet. */
 function readyIds(userId: string, doneIds: string[]): string[] {
 	const rows = db()
 		.prepare(
-			`SELECT d.lesson_id FROM lesson_done d
+			`SELECT d.lesson_id, MAX(d.done_at) AS at FROM lesson_done d
 			 WHERE d.user_id = ?
 			 GROUP BY d.lesson_id
 			 HAVING MAX(d.done_at) > COALESCE((SELECT MAX(p.posted_at) FROM post_log p WHERE p.user_id = d.user_id AND p.lesson_id = d.lesson_id), '')`
 		)
-		.all(userId) as { lesson_id: string }[];
-	const open = new Set(rows.map((r) => r.lesson_id));
+		.all(userId) as { lesson_id: string; at: string }[];
+	const moved = movedLessons(userId);
+	const open = new Set(rows.filter((r) => r.at > (moved[r.lesson_id] ?? '')).map((r) => r.lesson_id));
 	return doneIds.filter((id) => open.has(id));
 }
 
