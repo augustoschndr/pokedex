@@ -7,6 +7,6 @@ export const PUT: RequestHandler = async ({ params, request, url, locals }) => {
 	if (!locals.user) return json({ ok: false, error: 'unauthorized' }, 401);
 	const offset = Number(url.searchParams.get('offset'));
 	if (!UPLOAD_ID.test(params.id) || !Number.isInteger(offset) || offset < 0 || offset >= UPLOAD_MAX) return json({ ok: false, error: 'invalid' }, 400);
-	if (offset === 0 && diskFull()) return json({ ok: false, error: 'full' }, 507);
+	if (diskFull()) return json({ ok: false, error: 'full' }, 507);
 	return json({ ok: true, size: addChunk(params.id, offset, Buffer.from(await request.arrayBuffer())) });
 };

@@ -10,11 +10,16 @@
 	let recorder: MediaRecorder | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let gone = false;
+	let starting = false;
 	const clock = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
 	const urls = new Map<File, string>();
 	const urlOf = (file: File) => urls.get(file) ?? (urls.set(file, URL.createObjectURL(file)), urls.get(file)!);
 
 	async function record() {
+		if (recording) return recorder?.stop();
+		// A second tap while the browser asks would open the microphone twice.
+		if (starting) return;
+		starting = true;
 		problem = '';
 		let stream: MediaStream;
 		try {
@@ -22,6 +27,8 @@
 		} catch {
 			problem = 'The microphone is off for Pokedex. Allow it in the browser settings, or add an audio file.';
 			return;
+		} finally {
+			starting = false;
 		}
 		const stop = () => stream.getTracks().forEach((track) => track.stop());
 		if (gone) return stop();
@@ -67,10 +74,11 @@
 </script>
 
 <div class="voice">
-	{#if recording}
-		<button class="tool is-on" type="button" onclick={() => recorder?.stop()}><span class="live" aria-hidden="true"></span>Stop <span class="clock">{clock}</span></button>
-	{:else if files.length < MOST}
-		<button class="tool" type="button" {disabled} onclick={record}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5.75" y="1.5" width="4.5" height="8" rx="2.25" /><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" /></svg>Record it</button>
+	{#if recording || files.length < MOST}
+		<!-- One button for both, so the focus stays on it. -->
+		<button class="tool" class:is-on={recording} type="button" {disabled} onclick={record}>{#if recording}<span class="live" aria-hidden="true"></span>Stop <span class="clock">{clock}</span>{:else}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="5.75" y="1.5" width="4.5" height="8" rx="2.25" /><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2" /></svg>Record it{/if}</button>
+	{/if}
+	{#if !recording && files.length < MOST}
 		<label class="tool">Add audio<input class="visually-hidden" type="file" multiple accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.opus" {disabled} onchange={add} /></label>
 	{/if}
 </div>

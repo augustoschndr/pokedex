@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { formatShort } from '$lib/calendar';
 	import NextUp from '$lib/components/NextUp.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
@@ -36,6 +36,12 @@
 			voice = [];
 		}
 	};
+
+	// What you said or wrote is only here until it is sent.
+	beforeNavigate((to) => {
+		if (!recording && !voice.length && !text.trim()) return;
+		if (to.willUnload ? true : !busy && !confirm('This idea is not sent yet. Leave and lose it?')) to.cancel();
+	});
 
 	/** The recordings go first, in pieces, then the form that names them. */
 	const start: SubmitFunction = async (input) => {

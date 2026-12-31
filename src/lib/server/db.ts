@@ -1024,13 +1024,15 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
            sort_order = excluded.sort_order, title = excluded.title, brand = excluded.brand, channel = excluded.channel,
            part = excluded.part, post_on = excluded.post_on, note = excluded.note, posts_json = excluded.posts_json,
            archived = excluded.archived, updated_at = excluded.updated_at, edited_epoch = NULL
-         WHERE piece.posted_day IS NULL AND piece.id NOT LIKE 'dish-%' AND (piece.edited_epoch IS NULL OR ?)
+         WHERE piece.posted_day IS NULL AND (piece.edited_epoch IS NULL OR ?)
            AND NOT EXISTS (SELECT 1 FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND ${HALF_OUT})`
 			);
 			// The format names a structure, not your words, so it lands on edited and posted pieces too. Left out, it stays.
 			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
 			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ? AND (figma IS NULL OR edited_epoch IS NULL)');
 			payload.pieces.forEach((item, index) => {
+				// One of your own, also one you threw away, never comes from a brief.
+				if (item.id.startsWith('dish-')) return;
 				upsert.run(
 					userId,
 					item.id,

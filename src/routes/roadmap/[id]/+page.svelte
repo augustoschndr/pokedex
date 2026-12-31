@@ -158,7 +158,7 @@
 		</form>
 	{:else}
 		<div class="words">
-		{#if data.dish && !piece.posted_day && !locked}<DishPlan stage={data.dish.stage} dish={data.dish} video={raw} />{/if}
+		{#if data.dish && !piece.posted_day && !locked}<DishPlan stage={data.dish.stage} dish={data.dish} video={raw} {filmed} />{/if}
 		<ol class="posts">
 			{#each piece.posts as post, i}
 				{#if post.text || post.media.length}<li class="card">
@@ -191,7 +191,7 @@
 		</ol>
 		</div>
 		<div class="act">
-		{#if raw && !piece.posted_day && !locked}
+		{#if raw && !locked}
 			{#snippet footage()}
 				{#each takes as name, i (name)}
 					<div class="take">
@@ -201,14 +201,17 @@
 						<form class="post-actions" method="POST" action="?/endTake" use:enhance={keepForm((end) => (error = end === 'saved' ? '' : end === 'offline' ? OFFLINE : 'That did not work. A video over 300 MB can not go out as it is.'))}>
 							<input type="hidden" name="name" value={name} />
 							{#if ending === name}<button class="pill secondary" type="button" onclick={() => (ending = '')} {@attach (button) => button.focus()}>Keep it</button><button class="text-btn is-danger">Delete it for good</button>
-							{:else}<button class="pill secondary" name="use" value="1">Use it as it is</button><button class="text-btn" type="button" onclick={() => (ending = name)}>Delete it</button>{/if}
+							{:else}{#if !piece.posted_day}<button class="pill secondary" name="use" value="1">Use it as it is</button>{/if}<button class="text-btn" type="button" onclick={() => (ending = name)}>Delete it</button>{/if}
 						</form>
 					</div>
 				{/each}
 			{/snippet}
-			{#if takes.length && filmed}<details class="card more footage"><summary>What you filmed</summary>{@render footage()}</details>
+			{#if takes.length && (filmed || piece.posted_day)}<details class="card more footage"><summary>What you filmed</summary>{@render footage()}</details>
 			{:else if takes.length}<div class="card footage">{@render footage()}</div>{/if}
-			{#if !piece.posts.some((p) => p.media.some((name) => name.startsWith('own-')))}<AddMedia raw first={!filmed && !takes.length} any={takes.length > 0} />{/if}
+			{#if !piece.posted_day}
+				{#if !piece.posts.some((p) => p.media.some((name) => name.startsWith('own-')))}<AddMedia raw first={!filmed && !takes.length} any={takes.length > 0} />{/if}
+				{#if own === 'instagram'}<AddMedia first={false} any={filmed} />{/if}
+			{/if}
 		{:else if plan && (plan.platform === 'instagram' || byHand(plan.platform) || data.dish) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} any={filmed} />{/if}
 		{#if pictures}<FromFigma {...data.figma} fixed={locked || piece.posted_day !== null} />{/if}
 		{#if data.dish && !piece.posted_day && !locked}

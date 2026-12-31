@@ -198,12 +198,12 @@ The Bank (`/learn/bank`) is Augusto's own kitchen: raw ideas they just had, writ
 
 | `stage` | Whose turn | What happens |
 | --- | --- | --- |
-| `idea` | Claude | Turn it into a script and a caption, with a place and an action to film |
+| `idea` | Claude | Turn it into a script and a caption, with a place and an action to film. With footage already there, only the words are missing |
 | `film` | Augusto | They film it when they feel like it. Never push for it |
 | `edit` | Claude | Edit the footage in `takes` and send the finished video |
 | `ready` | Claude or Augusto | Give it a day on the Roadmap. An X post has only `idea` and `ready` |
 
-The same answer has `bank`: what waits there without a day, and any that has a day but still waits for Claude (`{ id, title, channel, stage, ready, kept_back, edited, post_on, idea: { text, audio }, film, takes: [{ name, url }], posts }`), and `free_day`, the first day without a post. The links in `audio` and `takes` work for an hour. Look at it on every read, also when there are no new notes.
+The same answer has `bank`: every one that is not out and has no time yet, also with a day (`{ id, title, channel, stage, ready, kept_back, edited, written, post_on, idea: { text, audio }, heard, film, takes: [{ name, url }], posts }`), and `free_day`, the first day without a post. The links in `audio` and `takes` work for an hour. Look at it on every read, also when there are no new notes.
 
 **Turn 1, `idea`.** Listen to `audio` first (transcribe in the language spoken) and send the words back in `heard`. Then send the script:
 
@@ -218,13 +218,13 @@ The same answer has `bank`: what waits there without a day, and any that has a d
 - A video needs a `Script` and a `Caption` part. An X post is one or more parts without a label.
 - Words they changed (`edited: true`) stay theirs: `posts` is refused and the id comes back in `kept.cook`, while `film`, `heard` and `video` still land. `replace_edit: true` only when they asked for it in a note.
 
-**Turn 2, `edit`.** Download every take and edit it as the `talking-videos` skill says (repository `visual-identity`): the smallest cuts, clean sound, one grade, and the drawings on the open side like a white board. Check the sound and look at the frames before sending. Upload the video under a new name that starts with `cut-`, in chunks when it is over 8 MB: `PUT /api/v1/media/cut-<name>.mp4?offset=0&size=<all bytes>`, up to 8 MB each, where the answer's `size` is the next `offset`. A 409 after the last chunk means it is in. Upload `thumb-cut-<name>.webp` and `cover-cut-<name>.webp` too. 300 MB is the most Instagram takes. Then send it, in the same ingest as its day:
+**Turn 2, `edit`.** When `written` is false they filmed before the script: send `posts` (and `heard`) with the video, from what they say in it. Download every take and edit it as the `talking-videos` skill says (repository `visual-identity`): the smallest cuts, clean sound, one grade, and the drawings on the open side like a white board. Check the sound and look at the frames before sending. Upload the video under a new name that starts with `cut-`, in chunks when it is over 8 MB: `PUT /api/v1/media/cut-<name>.mp4?offset=0&size=<all bytes>`, up to 8 MB each, where the answer's `size` is the next `offset`. A 409 after the last chunk means it is in. Upload `thumb-cut-<name>.webp` and `cover-cut-<name>.webp` too. 300 MB is the most Instagram takes. Then send it, in the same ingest as its day:
 
 ```json
-{ "cook": [{ "id": "dish-…", "video": "cut-light-first.mp4" }], "serve": [{ "id": "dish-…", "post_on": "2027-01-03" }] }
+{ "cook": [{ "id": "dish-…", "video": "cut-light-first.mp4", "from": ["raw-….mov"] }], "serve": [{ "id": "dish-…", "post_on": "2027-01-03" }] }
 ```
 
-A new `cut-` takes the place of the last one. When Augusto put a video on the post as it is, that one stays and the id comes back in `kept.cook`. The cut comes from what was really said, so correct the caption when it changed.
+`from` names every take you looked at, used or not. Without it the video is refused, because a take that arrived meanwhile would be missed. A new `cut-` takes the place of the last one, also on one that is `ready`, when they ask for a change in a note. When Augusto put a video on the post as it is, that one stays and the id comes back in `kept.cook`. The cut comes from what was really said, so correct the caption when it changed.
 
 **The day, `ready`.**
 

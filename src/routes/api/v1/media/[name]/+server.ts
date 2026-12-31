@@ -27,7 +27,7 @@ export const PUT: RequestHandler = async ({ params, request, url, getClientAddre
 		const [offset, size] = ['offset', 'size'].map((key) => Number(url.searchParams.get(key)));
 		if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(size) || size <= offset || size > UPLOAD_MAX) return json({ ok: false, error: 'offset and size' }, 400);
 		if (now) return json({ ok: false, error: 'that name is taken, use a new one' }, 409);
-		if (offset === 0 && diskFull()) return json({ ok: false, error: 'full' }, 507);
+		if (diskFull()) return json({ ok: false, error: 'full' }, 507);
 		return json({ ok: true, name: params.name, size: addNamedChunk(params.name, offset, size, bytes) });
 	}
 	if (now && mediaLocked(params.name) && !fs.readFileSync(now.file).equals(bytes)) return json({ ok: false, error: 'this file is on a scheduled post, use a new name' }, 409);

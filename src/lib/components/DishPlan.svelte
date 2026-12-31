@@ -2,7 +2,7 @@
 	import type { Dish, Stage } from '$lib/server/pieces';
 
 	/** Where one of your posts stands, whose turn it is, and Claude's plan to film it. */
-	let { stage, dish, video }: { stage: Stage; dish: Dish; video: boolean } = $props();
+	let { stage, dish, video, filmed }: { stage: Stage; dish: Dish; video: boolean; filmed: boolean } = $props();
 
 	const STEPS = [
 		['idea', 'Idea'],
@@ -14,7 +14,7 @@
 	const at = $derived(steps.findIndex(([id]) => id === stage));
 	const now = $derived(
 		{
-			idea: { title: 'Claude writes it next', line: video ? 'You get a script, a place and an action to film. In a hurry? Film it your way now.' : 'You get it back sharper, ready to post.' },
+			idea: { title: 'Claude writes it next', line: filmed ? 'Your video is in. Its script and caption come next.' : video ? 'You get a script, a place and an action to film. In a hurry? Film it your way now.' : 'You get it back sharper, ready to post.' },
 			film: { title: 'Your turn to film', line: 'When it feels right. It waits here.' },
 			edit: { title: 'Claude edits it next', line: 'Small cuts, clean sound and white drawings around you.' },
 			ready: { title: 'Ready to go out', line: 'Post it, give it a day, or let Claude find its place on the Roadmap.' }
@@ -41,11 +41,12 @@
 	</section>
 {/if}
 
-{#if dish.idea && (stage !== 'idea' || dish.idea.audio.length)}
+{#if dish.idea && (stage !== 'idea' || filmed || dish.idea.audio.length)}
 	<details class="card more" open={stage === 'idea'}>
 		<summary>Your raw idea</summary>
 		{#if dish.idea.text}<p class="raw-text">{dish.idea.text}</p>{/if}
 		{#each dish.idea.audio as name (name)}<audio src="/api/v1/media/{name}" controls preload="metadata" aria-label="Your recording"></audio>{/each}
+		{#if dish.heard}<p class="meta heard">What Claude heard</p><p class="raw-text is-heard">{dish.heard}</p>{/if}
 	</details>
 {/if}
 
@@ -62,5 +63,7 @@
 	dt { font-size: 13px; color: var(--muted); }
 	dd { margin: 2px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
 	.raw-text { margin-top: 16px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; color: var(--ink-soft); }
+	.heard { margin-top: 16px; }
+	.is-heard { margin-top: 4px; }
 	audio { display: block; width: 100%; height: 44px; margin-top: 16px; }
 </style>

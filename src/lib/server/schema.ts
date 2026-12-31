@@ -293,6 +293,7 @@ export const ingestSchema = z.object({
 				film: z.object({ place: z.string().trim().min(1).max(400), action: z.string().trim().min(1).max(600), camera: z.string().trim().min(1).max(400).optional() }).optional(),
 				heard: z.string().trim().min(1).max(20_000).optional(),
 				video: z.string().regex(/^cut-[\w-]+\.(mp4|mov)$/).optional(),
+				from: z.array(z.string().regex(/^raw-[\w-]+\.(mp4|mov)$/)).max(20).optional(),
 				replace_edit: z.boolean().optional()
 			})
 		)

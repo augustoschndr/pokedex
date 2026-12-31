@@ -34,9 +34,7 @@ export const GET: RequestHandler = ({ request, url, getClientAddress }) => {
 	const published = publishedPosts(principal.id)
 		.filter((p) => !since || p.day >= since)
 		.map(({ platform, id, account, url, text, kind, day, replies, likes, views, times, postId }) => ({ platform, id, account, url, text, kind, day, replies, likes, views, times_usual: times && Math.round(times * 10) / 10, post: postId }));
-	// What waits for a day, and what waits for Claude: a script, or the cut of a video. The files open for an hour.
-	const bank = openDishes(principal.id)
-		.filter((dish) => dish.waiting || dish.stage === 'idea' || dish.stage === 'edit')
-		.map(({ id, title, channel, stage, ready, kept_back, edited, post_on, idea, film, takes, posts }) => ({ id, title, channel, stage, ready, kept_back, edited, post_on, idea: idea && { ...idea, audio: idea.audio.map(publicMediaUrl) }, film, takes: takes.map((name) => ({ name, url: publicMediaUrl(name) })), posts }));
+	// Every one that is not out yet, so Claude can also change one that is ready. The files open for an hour.
+	const bank = openDishes(principal.id).map(({ id, title, channel, stage, ready, kept_back, edited, written, post_on, idea, heard, film, takes, posts }) => ({ id, title, channel, stage, ready, kept_back, edited, written, post_on, heard, idea: idea && { ...idea, audio: idea.audio.map(publicMediaUrl) }, film, takes: takes.map((name) => ({ name, url: publicMediaUrl(name) })), posts }));
 	return json({ posts, published, bank, free_day: freeDay(principal.id) });
 };

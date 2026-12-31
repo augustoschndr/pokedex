@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { deserialize } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { beforeNavigate, invalidateAll } from '$app/navigation';
+	import { onDestroy } from 'svelte';
 
 	import { UploadProblem, uploadFile } from '$lib/upload';
 
@@ -9,6 +10,12 @@
 
 	let done = $state<number | null>(null);
 	let problem = $state('');
+	let gone = false;
+	onDestroy(() => (gone = true));
+	// Inside Pokedex the upload goes on; closing it would end it, so the browser asks.
+	beforeNavigate((to) => {
+		if (to.willUnload && done !== null) to.cancel();
+	});
 	const most = $derived(raw ? { size: 4 * 1024 ** 3, says: 'over 4 GB. Send it in two parts.' } : { size: 300 * 1024 * 1024, says: 'over 300 MB, the most Instagram takes.' });
 
 	async function add(event: Event) {
@@ -16,6 +23,8 @@
 		const files = [...(input.files ?? [])];
 		input.value = '';
 		problem = '';
+		// You may be on another page when the last piece is in.
+		const to = location.pathname;
 		for (const file of files) {
 			if (file.size > most.size) {
 				problem = `${file.name} is ${most.says}`;
@@ -25,12 +34,13 @@
 				done = 0;
 				const body = new FormData();
 				for (const [key, value] of Object.entries(await uploadFile(file, (percent) => (done = percent)))) body.set(key, value);
-				const response = await fetch(raw ? '?/take' : '?/attach', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+				const response = await fetch(`${to}?/${raw ? 'take' : 'attach'}`, { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
 				const result = deserialize(await response.text());
 				if (result.type !== 'success') throw new Error('refused');
 				await invalidateAll();
 			} catch (cause) {
 				problem = cause instanceof UploadProblem ? cause.message : `${file.name} did not arrive. Check your connection and add it again.`;
+				if (gone) alert(problem);
 				break;
 			} finally {
 				done = null;
@@ -45,7 +55,7 @@
 		<input class="visually-hidden" type="file" multiple accept={raw ? 'video/mp4,video/quicktime' : 'video/mp4,video/quicktime,image/jpeg,image/png'} disabled={done !== null} onchange={add} />
 	</label>
 	{#if raw && !any}<p class="small muted">Film with the Camera app. For full quality, share the video from Photos, tap Save to Files, and pick it from Files here. Straight from Photos, Safari can send a smaller copy.</p>{/if}
-	{#if done !== null}<p class="small muted">Keep Pokedex open until it is in.</p>{/if}
+	{#if done !== null}<p class="small muted">Keep Pokedex open until it is in. You can look around meanwhile.</p>{/if}
 	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 </div>
 

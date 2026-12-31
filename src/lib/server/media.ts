@@ -62,9 +62,13 @@ export function publicMediaOk(name: string, query: URLSearchParams): boolean {
 export const UPLOAD_MAX = 4 * 1024 ** 3;
 /** The most Instagram takes, so the most a post's own file may be. */
 export const POST_MAX = 300 * 1024 * 1024;
-/** Other apps share this disk: the last tenth of it stays free. */
+/** Other apps share this disk: the last tenth of it stays free. Uploads left halfway a day ago make room first. */
 export function diskFull(): boolean {
 	fs.mkdirSync(mediaDir(), { recursive: true });
+	for (const file of fs.readdirSync(mediaDir())) {
+		const old = path.join(mediaDir(), file);
+		if (file.startsWith('.up-') && nowMs() - (fs.statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? nowMs()) > 86_400_000) fs.rmSync(old, { force: true });
+	}
 	const { bavail, blocks } = fs.statfsSync(mediaDir());
 	return bavail < blocks / 10;
 }
@@ -74,12 +78,6 @@ const partial = (id: string) => path.join(mediaDir(), `.up-${id}`);
 /** Adds one chunk. Returns the size so far, which is where the next chunk starts; a chunk that does not fit there changes nothing. */
 export function addChunk(id: string, offset: number, bytes: Buffer): number {
 	fs.mkdirSync(mediaDir(), { recursive: true });
-	if (offset === 0) {
-		for (const file of fs.readdirSync(mediaDir())) {
-			const old = path.join(mediaDir(), file);
-			if (file.startsWith('.up-') && nowMs() - (fs.statSync(old, { throwIfNoEntry: false })?.mtimeMs ?? 0) > 86_400_000) fs.rmSync(old, { force: true });
-		}
-	}
 	const size = fs.statSync(partial(id), { throwIfNoEntry: false })?.size ?? 0;
 	if (offset === size && size + bytes.length <= UPLOAD_MAX) fs.appendFileSync(partial(id), bytes);
 	return fs.statSync(partial(id), { throwIfNoEntry: false })?.size ?? 0;
@@ -98,6 +96,8 @@ export function finishUpload(id: string, ext: string, size: number, kind: keyof 
 
 /** Claude's edited video is over one request too: chunks under the file's own name, named when the last one is in. Returns the size so far. */
 export function addNamedChunk(name: string, offset: number, size: number, bytes: Buffer): number {
+	// A new render under the same name starts over instead of joining the old half.
+	if (offset === 0) fs.rmSync(partial(name), { force: true });
 	const have = addChunk(name, offset, bytes);
 	if (have === size) fs.renameSync(partial(name), path.join(mediaDir(), name));
 	return have;
@@ -110,4 +110,13 @@ export function rawToOwn(name: string): string | null {
 	const own = name.replace(/^raw-/, 'own-');
 	fs.renameSync(file.file, path.join(mediaDir(), own));
 	return own;
+}
+
+/** Taken off the post again, it is footage once more. */
+export function ownToRaw(name: string): string | null {
+	const file = mediaFile(name);
+	if (!name.startsWith('own-') || !file?.type.startsWith('video/')) return null;
+	const raw = name.replace(/^own-/, 'raw-');
+	fs.renameSync(file.file, path.join(mediaDir(), raw));
+	return raw;
 }
