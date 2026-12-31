@@ -79,7 +79,7 @@
 
 	<section class="section" id="figma">
 		<h2>Figma</h2>
-		<p class="meta does">Brings the slides of a carousel onto its post, and gets them again after you change them in Figma. Pokedex can only read.</p>
+		<p class="meta does">Brings a carousel or a photo onto its post, and gets it again after you change it in Figma. Pokedex can only read.</p>
 		{#if data.figma}
 			<div class="rows">
 				<div class="row">

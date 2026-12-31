@@ -26,6 +26,8 @@
 	const src = (name: string) => `/api/v1/media/${name}`;
 	const own = $derived(ownTarget(piece.channel));
 	const plan = $derived(own && planFor(own, piece.channel, piece.posts));
+	/** A carousel or a photo post, on Instagram or X: its pictures can come from Figma. */
+	const pictures = $derived((own === 'instagram' || own === 'x') && (data.figma.url !== null || (piece.format !== 'ig-reel' && !piece.posts.some((p) => p.label?.startsWith('Script') || p.media.some(isVideo)))));
 	const is = (...status: string[]) => data.outs.some((o) => status.includes(o.status));
 	const sending = $derived(is('sending'));
 	/** Has a time, is going out, or maybe out: its words and files stay as you approved them. */
@@ -179,7 +181,7 @@
 		</ol>
 		<div class="act">
 		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
-		{#if own === 'instagram' && !piece.posted_day && !locked}<FromFigma {...data.figma} />{/if}
+		{#if pictures && !piece.posted_day && !locked}<FromFigma {...data.figma} />{/if}
 		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {hold} {copy} onposted={() => (won = true)} />
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />

@@ -57,7 +57,7 @@ If a profile is missing on Meta's screen, it is a personal account or it belongs
 3. Copy the **Client ID** and **Client secret** into `FIGMA_CLIENT_ID` and `FIGMA_CLIENT_SECRET` in Coolify, then redeploy.
 4. In Pokedex: Settings, Accounts, **Connect Figma**. The sign-in renews itself.
 
-On an Instagram piece, **Get slides from Figma** asks once for a link to a slide. It takes that slide and the ones beside it that have the same size, with less than half a slide between them, left to right. A link to a section takes every frame in it. After a change in Figma, tap **Update from Figma**. The new slides take the place of the pictures on the piece; videos stay. A scheduled piece keeps what you approved, so take it off first.
+On a carousel or photo post for Instagram or X, **Get it from Figma** asks once for a link to a slide. It takes that slide and the ones beside it that have the same size, with less than half a slide between them, left to right. A link to a section takes every frame in it. After a change in Figma, tap **Update from Figma**. The new slides take the place of the pictures on the piece; videos stay. A scheduled piece keeps what you approved, so take it off first.
 
 Each update asks Figma twice. [Figma's limit](https://developers.figma.com/docs/rest-api/rate-limits) follows the team the file is in: about 6 requests a month in a free (Starter) team, 10 a minute in a Professional one.
 
