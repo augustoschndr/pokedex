@@ -28,9 +28,11 @@ export const load: PageServerLoad = ({ locals, params }) => {
 
 const BUSY = 'It has a time, is going out, or may be out already';
 
+const level = z.number().int().min(1).max(100);
+const songSchema = z.object({ id: z.string().regex(/^\d{1,40}$/), title: z.string().max(200), artist: z.string().max(200), volume: level, voice: level });
 const orderSchema = z.object({
 	at: z.object({ day: z.string(), time: z.string() }).nullable(),
-	to: z.array(z.object({ platform: z.enum(TARGETS), account: z.string().max(200), text: z.string().max(25_000).optional(), shown: z.string().max(200_000) })).min(1).max(TARGETS.length)
+	to: z.array(z.object({ platform: z.enum(TARGETS), account: z.string().max(200), text: z.string().max(25_000).optional(), song: songSchema.optional(), shown: z.string().max(200_000) })).min(1).max(TARGETS.length)
 });
 
 export const actions: Actions = {

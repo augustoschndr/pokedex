@@ -89,6 +89,11 @@ const server = http.createServer(async (req, res) => {
 	}
 	if (host === 'graph.facebook.com' && (ig.ended || req.headers.authorization !== 'Bearer long')) return send({ error: { message: 'Session has expired', code: 190 } }, 400);
 	if (at === 'GET graph.facebook.com/v26.0/me/assigned_instagram_accounts') return send({ data: ig.none ? [] : [{ id: '9', username: 'escape' }, { id: '10', username: 'reate' }] });
+	if (at === 'GET graph.facebook.com/v26.0/ig_audio') {
+		const { audio_type, user_id, search_query } = Object.fromEntries(url.searchParams);
+		if (search_query === 'nope') return send({ error: { message: 'Not for this account', code: 10 } }, 400);
+		return send({ audio: audio_type === 'music' && user_id === '9' ? [{ audio_id: '587', title: search_query ?? 'Popular', display_artist: 'Shuba', duration_in_ms: 153760, download_url: 'https://scontent.fbcdn.net/a.m4a' }] : [] });
+	}
 	if (at === 'GET graph.facebook.com/v26.0/10/media') return send({ data: [] });
 	if (at === 'POST graph.facebook.com/v26.0/9/media') {
 		const id = `c${ig.containers.size + 1}`;
@@ -173,7 +178,7 @@ try {
 	/** What the screen sends: `to` is [platform, account, your text]. */
 	const order = (id, to, at = null) => {
 		const { channel, posts_json } = store.prepare('SELECT channel, posts_json FROM piece WHERE id = ?').get(id);
-		return act(`/roadmap/${id}?/publish`, { order: JSON.stringify({ at, to: to.map(([platform, account, text]) => ({ platform, account, text, shown: JSON.stringify(planFor(platform, channel, JSON.parse(posts_json), { text })?.parts ?? []) })) }) });
+		return act(`/roadmap/${id}?/publish`, { order: JSON.stringify({ at, to: to.map(([platform, account, text, song]) => ({ platform, account, text, song, shown: JSON.stringify(planFor(platform, channel, JSON.parse(posts_json), { text, song })?.parts ?? []) })) }) });
 	};
 	const publish = (id, account) => order(id, [[account === '9' ? 'instagram' : 'x', account]]);
 	const failedWith = (result, words) => assert.ok(result.type === 'failure' && result.data.includes(words), `${JSON.stringify(result)} should say ${words}`);
@@ -437,6 +442,22 @@ try {
 	await settled('s5', 'sent', 'x');
 	x.slow = 0;
 	x.breakAt = {};
+
+	// A song under a Reel
+	const look = async (q) => (await get(`/api/v1/social/instagram/songs?account=9&q=${q}`)).json();
+	assert.deepEqual((await look('Birthday')).songs, [{ id: '587', title: 'Birthday', artist: 'Shuba', seconds: 154, preview: 'https://scontent.fbcdn.net/a.m4a' }]);
+	assert.equal((await look('')).songs[0].title, 'Popular');
+	assert.match((await look('nope')).error, /Instagram said: Not for this account/);
+	assert.equal((await fetch(`${origin}/api/v1/social/instagram/songs?account=9`)).status, 401);
+	await ingest([reel('s6')]);
+	await attach('s6');
+	const song = { id: '587', title: 'Birthday', artist: 'Shuba', volume: 20, voice: 100 };
+	failedWith(await order('s6', [['instagram', '9', 'With a song', { ...song, volume: 0 }]]), 'Pick where');
+	assert.equal((await order('s6', [['instagram', '9', 'With a song', song]], tomorrow)).type, 'success');
+	assert.ok((await (await get('/roadmap/s6')).text()).includes('With Birthday by Shuba'));
+	comes('s6');
+	await settled('s6', 'sent');
+	assert.deepEqual(JSON.parse([...ig.containers.values()].at(-1).audio_configuration), { audio_id: '587', audio_volume: 20, video_volume: 100 });
 
 	// Counting: other people's replies only, and never a logged post opened for you
 	x.posts[0].replies += 5;

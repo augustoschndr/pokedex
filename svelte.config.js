@@ -16,7 +16,7 @@ const config = {
 				'script-src': ['self', 'sha256-wvzzTxhmardDbKd8CPlkIzpBKRKEYEOXOO6qoRkOijM='],
 				'style-src': ['self', 'unsafe-inline'],
 				'img-src': ['self', 'data:'],
-				'media-src': ['self', 'blob:', 'mediastream:'],
+				'media-src': ['self', 'blob:', 'mediastream:', 'https://*.fbcdn.net', 'https://*.cdninstagram.com'],
 				'font-src': ['self'],
 				'connect-src': ['self'],
 				'frame-src': ['https://www.youtube-nocookie.com'],

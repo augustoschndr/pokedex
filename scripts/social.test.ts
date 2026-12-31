@@ -85,6 +85,14 @@ test('the post being sent is recognised word for word, however short', () => {
 	assert.ok(!samePost('Day 1 of the trip', 'Day 2 of the trip'));
 });
 
+test('a song goes under one video on Instagram, nowhere else', () => {
+	const song = { id: '5', title: 'S', artist: 'A', volume: 20, voice: 100 };
+	const reel = [{ label: 'Caption', text: 'c', media: ['own-1.mp4'] }];
+	assert.deepEqual(planFor('instagram', 'Instagram', reel, { song })?.parts[0].song, song);
+	assert.equal(planFor('x', 'Instagram', reel, { song })?.parts[0].song, undefined);
+	assert.equal(planFor('instagram', 'Instagram', [{ text: 'c', media: ['a.png', 'v.mp4'] }], { song })?.parts[0].song, undefined);
+});
+
 test('help pictures on a script never go out, and your own files win', () => {
 	const posts = [{ label: 'Script', text: 's', media: ['ref.png'] }, { label: 'Caption', text: 'c', media: ['cover.png'] }];
 	assert.deepEqual(planPost('Instagram', posts)?.parts[0].media, ['cover.png']);

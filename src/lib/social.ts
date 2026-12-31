@@ -44,7 +44,10 @@ export const hasCaption = (posts: Part[]) => captionIndex(posts) >= 0;
 /** Where a finished video or picture goes when you add one to a piece. */
 export const mediaIndex = (posts: Part[]) => Math.max(0, captionIndex(posts));
 
-export type PostPlan = { platform: 'x' | 'instagram'; parts: { text: string; media: string[] }[]; problems: string[]; needsMedia: boolean };
+/** A song Instagram plays under a Reel, and how loud it and the video's own sound are, 1 to 100. */
+export type Song = { id: string; title: string; artist: string; volume: number; voice: number };
+
+export type PostPlan = { platform: 'x' | 'instagram'; parts: { text: string; media: string[]; song?: Song }[]; problems: string[]; needsMedia: boolean };
 
 /** What would go out for a piece, and what still stands in the way. Null when the app can't post it: YouTube, a Letter, a script. */
 export function planPost(channel: string | null, posts: Part[], longPosts = false): PostPlan | null {
@@ -83,7 +86,15 @@ export const ownTarget = (channel: string | null): Target | null => TARGETS.find
 export type TargetPlan = Omit<PostPlan, 'platform'> & { platform: Target; note?: string };
 
 /** The same piece on any platform: its own as written, the others from its caption and files. `text` is your version for this one. Null when it can't go there. */
-export function planFor(target: Target, channel: string | null, posts: Part[], { longPosts = false, text }: { longPosts?: boolean; text?: string } = {}): TargetPlan | null {
+export function planFor(target: Target, channel: string | null, posts: Part[], { song, ...options }: { longPosts?: boolean; text?: string; song?: Song } = {}): TargetPlan | null {
+	const plan = planWords(target, channel, posts, options);
+	return song && plan && takesSong(plan) ? { ...plan, parts: [{ ...plan.parts[0], song: { id: song.id, title: song.title, artist: song.artist, volume: song.volume, voice: song.voice } }] } : plan;
+}
+
+/** Instagram plays a song only under a Reel: one video. */
+export const takesSong = (plan: TargetPlan) => plan.platform === 'instagram' && plan.parts[0].media.length === 1 && isVideo(plan.parts[0].media[0]);
+
+function planWords(target: Target, channel: string | null, posts: Part[], { longPosts = false, text }: { longPosts?: boolean; text?: string }): TargetPlan | null {
 	const own = ownTarget(channel);
 	const written = planPost(own === 'x' ? 'x' : 'instagram', posts, longPosts);
 	const words = text ?? written?.parts.map((p) => p.text).join('\n\n') ?? '';

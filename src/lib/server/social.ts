@@ -227,6 +227,15 @@ async function renew({ user_id, platform, account_id }: Account): Promise<string
 	return unlock(a.token);
 }
 
+/** Only what Instagram opens to apps, so fewer than in its own app. */
+export async function songs(account: Account, words: string): Promise<{ id: string; title: string; artist: string; seconds: number; preview: string | null }[]> {
+	const query = new URLSearchParams({ audio_type: 'music', user_id: account.account_id, ...(words && { search_query: words }) });
+	const { audio } = await call(`${GRAPH}/ig_audio?${query}`, { headers: bearer(await freshToken(account)) });
+	return ((audio ?? []) as Answer[])
+		.filter((a) => a.audio_id && a.title)
+		.map((a) => ({ id: String(a.audio_id), title: String(a.title).slice(0, 200), artist: String(a.display_artist ?? '').slice(0, 200), seconds: Math.round((Number(a.duration_in_ms) || 0) / 1000), preview: String(a.download_url ?? '').startsWith('https://') ? String(a.download_url) : null }));
+}
+
 /* Reading replies */
 
 /** One of your published posts, as its platform shows it. `keys` are the ids a pasted link can hold. */

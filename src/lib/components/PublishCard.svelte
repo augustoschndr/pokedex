@@ -4,12 +4,13 @@
 	import { invalidateAll } from '$app/navigation';
 	import { addDays, whenOf } from '$lib/calendar';
 	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
+	import SongPicker from '$lib/components/SongPicker.svelte';
 	import { keepForm } from '$lib/keep-form';
-	import { byHand, isVideo, ownTarget, planFor, TARGET_NAME, TARGETS, X_LIMIT, xCost, xLength, type Target } from '$lib/social';
+	import { byHand, isVideo, ownTarget, planFor, takesSong, TARGET_NAME, TARGETS, X_LIMIT, xCost, xLength, type Song, type Target } from '$lib/social';
 	import type { PieceView } from '$lib/server/pieces';
 
 	type Account = { platform: Target; id: string; handle: string; longPosts: boolean; problem: string | null };
-	type Out = { status: string; platform: Target; account: string; out: number; of: number; detail: string | null; url: string | null; text?: string; media: string[]; at: string | null };
+	type Out = { status: string; platform: Target; account: string; out: number; of: number; detail: string | null; url: string | null; text?: string; media: string[]; song?: Song; at: string | null };
 	let {
 		piece,
 		outs,
@@ -47,6 +48,7 @@
 	let only = $state<Target | null>(null);
 	let picks = $state<Target[]>([]);
 	let texts = $state<Partial<Record<Target, string>>>({});
+	let song = $state<Song>();
 	let chosen = $state<Partial<Record<Target, string>>>({});
 	let when = $state<'now' | 'time'>('now');
 	let day = $state('');
@@ -74,7 +76,7 @@
 		const id = goingOf(t)?.account ?? chosen[t] ?? last[t];
 		return list.find((a) => a.id === id) ?? (list.length === 1 && !goingOf(t) ? list[0] : null);
 	};
-	const planOf = (t: Target) => planFor(t, piece.channel, piece.posts, { longPosts: accountOf(t)?.longPosts, text: texts[t] });
+	const planOf = (t: Target) => planFor(t, piece.channel, piece.posts, { longPosts: accountOf(t)?.longPosts, text: texts[t], song });
 	const orders = $derived(
 		(only ? [only] : picks).flatMap((platform) => {
 			const plan = planOf(platform);
@@ -118,6 +120,7 @@
 		problem = '';
 		chosen = out ? { [out.platform]: out.account } : {};
 		texts = out?.text !== undefined ? { [out.platform]: out.text } : {};
+		song = out?.song;
 		if (out?.at && out.status === 'scheduled') [day, time] = out.at.split('T');
 		else suggest();
 		when = out?.status === 'scheduled' ? 'time' : 'now';
@@ -162,6 +165,7 @@
 				<div class="body" role={o.status === 'sending' ? 'status' : undefined}>
 					<p class="name">{TARGET_NAME[o.platform]}{#if handleOf(o)}{" "}<span class="who">{handleOf(o)}</span>{/if}</p>
 					<p class="meta" class:bad={o.status === 'failed' || o.status === 'unsure'}>{line(o)}</p>
+					{#if o.song}<p class="meta">With {o.song.title}{o.song.artist && ` by ${o.song.artist}`}</p>{/if}
 					{#if o.detail}<p class="meta">{o.detail}{o.status === 'unsure' ? ' Pokedex looks at your profile before it sends anything more.' : ''}</p>{/if}
 					{#if o.status === 'sending'}
 						<div class="track" aria-hidden="true"><span></span></div>
@@ -212,7 +216,7 @@
 				'order',
 				JSON.stringify({
 					at: when === 'time' ? { day, time } : null,
-					to: orders.map(({ platform, account, plan }) => ({ platform, account: account?.id ?? '', shown: JSON.stringify(plan?.parts), ...(texts[platform] === undefined ? {} : { text: texts[platform] }) }))
+					to: orders.map(({ platform, account, plan }) => ({ platform, account: account?.id ?? '', shown: JSON.stringify(plan?.parts), ...(texts[platform] === undefined ? {} : { text: texts[platform] }), ...(plan?.parts[0]?.song && { song: plan.parts[0].song }) }))
 				})
 			);
 			busy = true;
@@ -264,6 +268,7 @@
 						<label class="words" for="text-{platform}"><span>{platform === 'x' ? 'Text' : platform === 'youtube' ? 'Description' : 'Caption'}</span>{#if platform === 'x' && !accountOf('x')?.longPosts}<span class="n" class:bad={xLength(plan.parts[0].text) > X_LIMIT}>{xLength(plan.parts[0].text)} / {X_LIMIT}</span>{/if}</label>
 						<textarea class="field" id="text-{platform}" rows="4" maxlength="25000" value={plan.parts[0].text} oninput={(event) => (texts[platform] = event.currentTarget.value)}></textarea>
 						<p class="meta">{plan.parts[0].media.length ? `With ${files(plan.parts[0].media)}.` : 'Text only.'}{plan.note ? ` ${plan.note}` : ''}</p>
+						{#if takesSong(plan) && accountOf(platform)}<SongPicker account={accountOf(platform)!.id} bind:song />{/if}
 					{/if}
 				{/if}
 				{#if wrong}<p class="error">{wrong}</p>{/if}

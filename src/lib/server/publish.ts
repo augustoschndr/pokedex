@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { isoDateInZone } from '$lib/calendar';
-import { byHand, hasCaption, mediaIndex, ownTarget, planFor, samePost, TARGET_NAME, type PostPlan, type Target } from '$lib/social';
+import { byHand, hasCaption, mediaIndex, ownTarget, planFor, samePost, TARGET_NAME, type PostPlan, type Song, type Target } from '$lib/social';
 import { randomId } from './crypto';
 import { db, owner } from './db';
 import { timeZone } from './env';
@@ -81,6 +81,7 @@ export function publishViews(userId: string, pieceId: string) {
 			/** What is on its way there, when it is one post. */
 			text: parts.length === 1 ? parts[0].text : undefined,
 			media: parts.flatMap((p) => p.media),
+			song: parts[0]?.song,
 			at: row.at ? formatInZone(row.at).slice(0, 16) : null
 		};
 	});
@@ -102,7 +103,7 @@ export function lastAccounts(userId: string, brand: string | null): Partial<Reco
 }
 
 /** `shown` is what the screen showed you, `text` your version for this platform. */
-export type Order = { platform: Target; account: string; text?: string; shown: string };
+export type Order = { platform: Target; account: string; text?: string; song?: Song; shown: string };
 type Ready = { row: Row; account: Account | null; parts: Parts; look: boolean };
 
 /** Checks one platform. Returns what stands in the way as words, or null when it is going out already. */
@@ -116,7 +117,7 @@ function prepare(userId: string, piece: NonNullable<ReturnType<typeof getPiece>>
 	if (piece.posted_day && platform === ownTarget(piece.channel) && !rowsOf(userId, piece.id).length) return 'This one is already posted.';
 	const account = byHand(platform) ? null : getAccount(userId, platform, order.account);
 	if (!account && !byHand(platform)) return 'Pick the account to post from.';
-	const plan = planFor(platform, piece.channel, piece.posts, { longPosts: account?.long_posts === 1, text: order.text });
+	const plan = planFor(platform, piece.channel, piece.posts, { longPosts: account?.long_posts === 1, text: order.text, song: order.song });
 	if (!plan) return 'This post can not go there.';
 	if (plan.needsMedia) return 'Add the finished video or pictures first.';
 	if (plan.problems.length) return plan.problems[0];
@@ -431,7 +432,7 @@ async function sendToInstagram(account: Account, part: Parts[number], { state, s
 			const file = (name: string) => (mediaFile(name)?.type.startsWith('video/') ? { video_url: publicMediaUrl(name) } : { image_url: publicMediaUrl(name) });
 			if (part.media.length === 1) {
 				const one = file(part.media[0]);
-				state.container = await prepare({ ...one, ...('video_url' in one ? { media_type: 'REELS' } : {}), caption: part.text });
+				state.container = await prepare({ ...one, ...('video_url' in one ? { media_type: 'REELS' } : {}), ...(part.song && { audio_configuration: JSON.stringify({ audio_id: part.song.id, audio_volume: part.song.volume, video_volume: part.song.voice }) }), caption: part.text });
 			} else {
 				const children: string[] = [];
 				for (const name of part.media) {
