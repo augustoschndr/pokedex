@@ -106,7 +106,7 @@ Each update asks Figma twice. [Figma's limit](https://developers.figma.com/docs/
 
 Pictures are copied to Pokedex in a small size, as the platforms' addresses expire. A post you delete there disappears here at the next read (on X only when it is from the last 8 days), and disconnecting an account removes its posts from both pages.
 
-**Posts, Reach** (`/reach`) puts all channels together, over 30 days, 13 weeks or 12 months: views and number of posts on one time line, what each channel gets out of your posts, which formats work, the best posts and Claude's reading. The black card names the channel to post more on. It compares the middle post of each channel over 12 months, only posts older than two days. Platforms give the total of a post, not views per day, so views sit on the day the post went out.
+**Posts, Reach** (`/reach`) puts all channels together, over 30 days, 13 weeks or 12 months: views and number of posts on one time line, what each channel gets out of your posts, which formats work, the best posts and Claude's reading. Pick one or several channels, one format, and views, likes or replies; the page opens the next time the way you left it on that device. The black card names the channel to post more on, over all channels. It compares the middle post of each channel over 12 months, only posts older than two days. Platforms give the total of a post, not views per day, so views sit on the day the post went out.
 
 ## Keys
 

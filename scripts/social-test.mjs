@@ -659,7 +659,7 @@ try {
 	await get('/roadmap/long');
 	assert.equal(row('long').status, 'unsure');
 
-	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review', '/published', '/published?on=x%3A%40baltha', '/published/x/100', '/published/instagram/p1', '/reach', '/reach?days=30&on=x%3A%40baltha', '/reach?days=365', '/reach?days=nope&on=nope', '/published/tiktok/7001']) assert.equal((await get(page)).status, 200, page);
+	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review', '/published', '/published?on=x%3A%40baltha', '/published/x/100', '/published/instagram/p1', '/reach', '/reach?days=30&on=x%3A%40baltha', '/reach?days=365&by=likes&kind=video', '/reach?by=replies&on=x%3A%40baltha&on=tiktok%3A%40baltha', '/reach?days=nope&on=nope&by=nope&kind=nope', '/published/tiktok/7001']) assert.equal((await get(page)).status, 200, page);
 	const exported = await (await get('/api/v1/me/export')).text();
 	assert.ok(exported.includes('"@baltha"') && !/refresh"|"token"/.test(exported), 'the export has no sign-ins');
 	ig.ended = true;

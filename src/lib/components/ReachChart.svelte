@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { ceiling, ORDER, type reach } from '$lib/reach';
+	import { ceiling, metricWord, ORDER, type Metric, type reach } from '$lib/reach';
 	import { compact, PLATFORM_NAME } from '$lib/social';
 	import PlatformIcon from './PlatformIcon.svelte';
 
-	/** Views on top, posts below, on the same days: how much went out, and what it brought. */
-	let { columns, unit }: { columns: ReturnType<typeof reach>['columns']; unit: 'day' | 'week' | 'month' } = $props();
+	/** Views, likes or replies on top, posts below, on the same days: how much went out, and what it brought. */
+	let { columns, unit, by }: { columns: ReturnType<typeof reach>['columns']; unit: 'day' | 'week' | 'month'; by: Metric } = $props();
 
-	const tallest = $derived(columns.reduce((best, c, i) => ((c.views ?? 0) - (columns[best].views ?? 0) || c.posts - columns[best].posts) > 0 ? i : best, 0));
+	const tallest = $derived(columns.reduce((best, c, i) => ((c.count ?? 0) - (columns[best].count ?? 0) || c.posts - columns[best].posts) > 0 ? i : best, 0));
 	// Starts on the best one. The page makes a new chart for another range or channel.
 	let picked = $derived(tallest);
 	const at = $derived(columns[picked] ?? columns[0]);
-	const top = $derived(ceiling(Math.max(...columns.map((c) => c.views ?? 0))));
+	const top = $derived(ceiling(Math.max(...columns.map((c) => c.count ?? 0))));
 	const most = $derived(Math.max(1, ...columns.map((c) => c.posts)));
 	const shown = $derived(ORDER.filter((platform) => columns.some((c) => c.parts.some((p) => p.platform === platform))));
 	const every = $derived(unit === 'month' ? 1 : unit === 'week' ? 4 : 7);
@@ -25,10 +25,10 @@
 </script>
 
 <div class="now">
-	<p class="when"><span>{at.name}</span>{#if picked === tallest && at.views}<span class="tag">Best {unit}</span>{/if}</p>
-	<p class="sum">{#if at.views === null}No views given yet for {posts(at.posts)}{:else}<b>{compact(at.views)}</b> views from {posts(at.posts)}{/if}</p>
+	<p class="when"><span>{at.name}</span>{#if picked === tallest && at.count}<span class="tag">Best {unit}</span>{/if}</p>
+	<p class="sum">{#if at.count === null}No {by} given yet for {posts(at.posts)}{:else}<b>{compact(at.count)}</b> {metricWord(by, at.count)} from {posts(at.posts)}{/if}</p>
 	{#if at.best}
-		<a class="best" href="/published/{at.best.platform}/{at.best.id}"><PlatformIcon platform={at.best.platform} size={14} /><span class="title">{title}</span>{#if at.best.views !== null}<span class="n">{compact(at.best.views)}</span>{/if}</a>
+		<a class="best" href="/published/{at.best.platform}/{at.best.id}"><PlatformIcon platform={at.best.platform} size={14} /><span class="title">{title}</span>{#if at.best.count !== null}<span class="n">{compact(at.best.count)}</span>{/if}</a>
 	{:else}
 		<p class="best is-empty">{at.unknown ? 'No posts known this far back.' : 'Nothing went out.'}</p>
 	{/if}
@@ -37,18 +37,18 @@
 <div class="chart">
 	<!-- The slider below does the same for a keyboard and a screen reader. -->
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="plot" class:is-month={unit === 'month'} style:--n={columns.length} onpointerdown={pick} onpointermove={pick}>
+	<div class="plot" data-drag class:is-month={unit === 'month'} style:--n={columns.length} onpointerdown={pick} onpointermove={pick}>
 		<div class="lines" aria-hidden="true"><span>{compact(top)}</span><span>{compact(top / 2)}</span></div>
 		{#each columns as column, i (column.name)}
 			<div class="col" class:is-on={i === picked} aria-hidden="true">
-				<div class="stack views">{#each column.parts as part (part.platform)}{#if part.views}<i style:height="{(part.views / top) * 100}%" style:background="var(--c-{part.platform})"></i>{/if}{/each}</div>
+				<div class="stack views">{#each column.parts as part (part.platform)}{#if part.count}<i style:height="{(part.count / top) * 100}%" style:background="var(--c-{part.platform})"></i>{/if}{/each}</div>
 				<div class="stack posts">{#each column.parts as part (part.platform)}<i style:height="{(part.posts / most) * 100}%" style:background="var(--c-{part.platform})"></i>{/each}</div>
 				<span class="tick">{(columns.length - 1 - i) % every === 0 ? column.tick : ''}</span>
 			</div>
 		{/each}
 		<span class="row-name is-posts" aria-hidden="true">Posts, up to {most} a {unit}</span>
 	</div>
-	<input class="visually-hidden" type="range" min="0" max={columns.length - 1} step="1" bind:value={picked} aria-label="Pick a {unit}" aria-valuetext="{at.name}: {at.views ?? 'unknown'} views from {posts(at.posts)}{at.parts.map((p) => `, ${PLATFORM_NAME[p.platform]} ${p.views} views from ${p.posts}`).join('')}" />
+	<input class="visually-hidden" type="range" min="0" max={columns.length - 1} step="1" bind:value={picked} aria-label="Pick a {unit}" aria-valuetext="{at.name}: {at.count ?? 'unknown'} {metricWord(by, at.count ?? 0)} from {posts(at.posts)}{at.parts.map((p) => `, ${PLATFORM_NAME[p.platform]} ${p.count} ${metricWord(by, p.count)} from ${p.posts}`).join('')}" />
 </div>
 
 {#if shown.length > 1}
@@ -90,5 +90,5 @@
 	.key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; list-style: none; font-size: 13px; }
 	.key li { display: flex; align-items: center; gap: 8px; }
 	.key i { width: 10px; height: 10px; border-radius: 3px; }
-	@media (min-width: 1100px) { .now { margin-top: 20px; } .plot { --views: 160px; } }
+	@media (min-width: 1100px) { .now { margin-top: 12px; } .plot { --views: 136px; } }
 </style>

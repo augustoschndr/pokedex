@@ -5,7 +5,7 @@ import { advice, ceiling, RANGES, reach, spans, type Seen } from '../src/lib/rea
 const TODAY = '2026-12-31';
 const NOW = Date.parse('2026-12-31T15:00:00Z');
 let n = 0;
-const post = (platform: Seen['platform'], day: string, views: number | null, kind: Seen['kind'] = 'video', account = '@me'): Seen => ({ platform, id: String(++n), account, kind, text: '', day, at: Date.parse(`${day}T12:00:00Z`), views });
+const post = (platform: Seen['platform'], day: string, views: number | null, kind: Seen['kind'] = 'video', account = '@me'): Seen => ({ platform, id: String(++n), account, kind, text: '', day, at: Date.parse(`${day}T12:00:00Z`), views, likes: 3, replies: 1 });
 const many = (count: number, make: (i: number) => Seen) => Array.from({ length: count }, (_, i) => make(i));
 
 test('columns end today, touch each other and never overlap', () => {
@@ -21,19 +21,23 @@ test('columns end today, touch each other and never overlap', () => {
 test('views and posts add up across channels, and one account can stand alone', () => {
 	const all = [post('instagram', '2026-12-10', 500), post('x', '2026-12-10', 20, 'text'), post('x', '2026-12-30', null, 'text'), post('x', '2026-01-02', 9)];
 	const both = reach(all, RANGES[0], TODAY, NOW);
-	assert.deepEqual([both.posts, both.views], [3, 520]);
-	assert.equal(both.columns.reduce((sum, c) => sum + c.views, 0), 520);
-	assert.deepEqual(both.channels.map((c) => [c.platform, c.posts, c.views]), [['instagram', 1, 500], ['x', 2, 20]]);
-	const one = reach(all, RANGES[0], TODAY, NOW, 'x:@me');
-	assert.deepEqual([one.posts, one.views, one.channels.length], [2, 20, 2]);
+	assert.deepEqual([both.posts, both.count], [3, 520]);
+	assert.equal(both.columns.reduce((sum, c) => sum + c.count, 0), 520);
+	assert.deepEqual(both.channels.map((c) => [c.platform, c.posts, c.count]), [['instagram', 1, 500], ['x', 2, 20]]);
+	const one = reach(all, RANGES[0], TODAY, NOW, { on: ['x:@me'] });
+	assert.deepEqual([one.posts, one.count, one.channels.length], [2, 20, 2]);
+	const two = reach([...all, post('youtube', '2026-12-10', 7)], RANGES[0], TODAY, NOW, { on: ['x:@me', 'instagram:@me'], by: 'likes' });
+	assert.deepEqual([two.posts, two.count, two.totals.map((t) => t.count), two.channels.length], [3, 9, [520, 9, 3], 3]);
+	const texts = reach(all, RANGES[0], TODAY, NOW, { kind: 'text' });
+	assert.deepEqual([texts.posts, texts.count, texts.since.length], [2, 20, 1], 'a format does not change how far back is known');
 	assert.deepEqual(reach([], RANGES[1], TODAY, NOW).top, []);
 });
 
 test('the time before is compared only when every channel was read back then', () => {
 	const all = [post('x', '2026-12-10', 300), post('x', '2026-11-10', 100)];
-	assert.equal(reach(all, RANGES[0], TODAY, NOW).viewsChange, null);
-	assert.equal(reach([...all, post('x', '2026-09-10', 1)], RANGES[0], TODAY, NOW).viewsChange, 200);
-	assert.equal(reach([...all, post('x', '2026-09-10', 1), post('instagram', '2026-12-01', 5)], RANGES[0], TODAY, NOW).viewsChange, null);
+	assert.equal(reach(all, RANGES[0], TODAY, NOW).countChange, null);
+	assert.equal(reach([...all, post('x', '2026-09-10', 1)], RANGES[0], TODAY, NOW).countChange, 200);
+	assert.equal(reach([...all, post('x', '2026-09-10', 1), post('instagram', '2026-12-01', 5)], RANGES[0], TODAY, NOW).countChange, null);
 });
 
 test('formats need three posts, and a post of today does not count as typical', () => {
@@ -50,12 +54,12 @@ test('advice points at the strongest channel and says where the posts go instead
 	assert.equal(advice(x, TODAY, NOW), null, 'one channel is nothing to compare');
 	assert.match(advice([...many(5, (i) => post('x', `2026-10-1${i}`, 20)), ...ig], TODAY, NOW)!.body, /Nothing went out/);
 	assert.equal(advice([...x, ...many(5, (i) => post('youtube', `2026-10-1${i}`, 20))], TODAY, NOW), null, 'a tie says nothing');
-	assert.match(advice([...many(5, (i) => post('x', `2026-10-1${i}`, 0)), ...ig], TODAY, NOW)!.title, /600 on X/, 'zero views does not divide');
+	assert.match(advice([...many(5, (i) => post('x', `2026-10-1${i}`, 0)), ...ig], TODAY, NOW)!.title, /more views a post than X/, 'nothing can be a number of times zero');
 });
 
 test('views a platform did not give are unknown, and so is the time before the first known post', () => {
 	const got = reach(many(5, () => post('instagram', '2026-12-20', null)), RANGES[0], TODAY, NOW);
-	assert.deepEqual([got.views, got.channels[0].views, got.typical], [null, null, null]);
+	assert.deepEqual([got.count, got.channels[0].count, got.typical], [null, null, null]);
 	assert.deepEqual([got.columns[0].unknown, got.columns.at(-1)!.unknown, got.since], [true, false, [{ key: 'instagram:@me', day: '2026-12-20' }]]);
 });
 

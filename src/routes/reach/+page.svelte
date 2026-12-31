@@ -1,20 +1,46 @@
 <script lang="ts">
+	import { afterNavigate, goto } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import { formatShort } from '$lib/calendar';
 	import PageHead from '$lib/components/PageHead.svelte';
 	import PlatformIcon from '$lib/components/PlatformIcon.svelte';
 	import ReachChart from '$lib/components/ReachChart.svelte';
 	import Segments from '$lib/components/Segments.svelte';
-	import { RANGES } from '$lib/reach';
+	import { metricWord, RANGES } from '$lib/reach';
 	import { compact, PLATFORM_NAME, WORDS } from '$lib/social';
 
 	let { data } = $props();
-	const link = (days: number, on: string | null = null) => `/reach?${new URLSearchParams({ days: String(days), ...(on && { on }) })}`;
-	const change = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : ''}${n}%`);
+	/** What is picked. While a change loads, already the new view, so a second quick tap adds to it. */
+	const view = $derived.by(() => {
+		const to = navigating.to?.url;
+		if (to?.pathname !== '/reach' || !to.search) return { days: data.range.days as number, on: data.on, by: data.by, kind: data.kind };
+		const on = to.searchParams.getAll('on');
+		return { days: Number(to.searchParams.get('days')), on: on.length ? on : null, by: to.searchParams.get('by') as typeof data.by, kind: to.searchParams.get('kind') as typeof data.kind };
+	});
+	/** The address of this view with one thing changed. */
+	function link(change: Partial<typeof view> = {}) {
+		const { days, on, by, kind } = { ...view, ...change };
+		return `/reach?${new URLSearchParams([['days', String(days)], ['by', by], ...(kind ? [['kind', kind]] : []), ...(on ?? []).map((key) => ['on', key])])}`;
+	}
+	/** From all to one, then one more or one less. */
+	const toggled = (key: string) => (view.on?.includes(key) ? view.on.filter((k) => k !== key) : [...(view.on ?? []), key]);
+	/** Your handle is the same on most channels, so the only account on a platform goes by the platform's name. X's icon is its name. */
+	const alone = (platform: string) => data.picks.filter((n) => n.platform === platform).length === 1;
+	const where = $derived.by(() => {
+		const some = data.names.filter((n) => data.on?.includes(n.key));
+		if (!some.length) return 'on all your channels';
+		return some.length === 1 ? `${some[0].handle} on ${PLATFORM_NAME[some[0].platform]}` : `on ${some.length} of your channels`;
+	});
+	// Here and not on the server, as a link you only hover is loaded there too.
+	afterNavigate(({ to }) => {
+		if (to?.url.pathname === '/reach' && to.url.search) document.cookie = `pokedex_reach=${encodeURIComponent(to.url.search.slice(1))}; Path=/reach; Max-Age=31536000; SameSite=Lax`;
+	});
 	const before = $derived(`on the ${data.range.label} before`);
 	const share = (n: number) => `${Math.round(n * 100)}%`;
 	const said = (n: number) => (n > 0 && n < 0.005 ? '<1%' : share(n));
 	const head = (text: string, day: string) => text.split('\n').find((line) => line.trim()) ?? `Post of ${formatShort(day)}`;
 	const known = $derived(data.since.flatMap((s) => { const n = data.names.find((n) => n.key === s.key); return n ? `${n.handle} on ${PLATFORM_NAME[n.platform]} starts on ${formatShort(s.day)}` : []; }).join('; '));
+	const WORD = { views: 'Views', likes: 'Likes', replies: 'Replies' };
 	const best = $derived(data.formats[0]?.typical || 1);
 </script>
 
@@ -24,15 +50,35 @@
 
 <main>
 	<PageHead n="04" text={data.range.label} />
-	<Segments tab="/roadmap" at="/reach" />
-	<div class="top">
-		<h1>Reach <span class="soft">{data.on ? `${data.on.handle} on ${PLATFORM_NAME[data.on.platform]}` : 'on all your channels'}</span></h1>
-		{#if data.names.length}
-			<nav class="ranges" aria-label="Time">
-				{#each RANGES as range (range.days)}
-					<a class="chip" href={link(range.days, data.on?.key)} aria-current={range.days === data.range.days ? 'page' : undefined} data-sveltekit-noscroll data-sveltekit-replacestate>{range.label}</a>
+	<div class="head">
+		<Segments tab="/roadmap" at="/reach" />
+		<h1>Reach <span class="soft">{where}</span></h1>
+		{#if data.picks.length > 1}
+			<nav class="channels" aria-label="Channels" data-drag>
+				<a class="chip" href={link({ on: null })} aria-current={view.on ? undefined : 'true'} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate>All</a>
+				{#each data.picks as name (name.key)}
+					<a class="chip" href={link({ on: toggled(name.key) })} aria-current={view.on?.includes(name.key) ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate><PlatformIcon platform={name.platform} named={alone(name.platform) && name.platform !== 'x'} />{alone(name.platform) ? (name.platform === 'x' ? '' : PLATFORM_NAME[name.platform]) : name.handle}</a>
 				{/each}
 			</nav>
+		{/if}
+		{#if data.names.length}
+			<div class="also">
+				<nav class="ranges" aria-label="Time">
+					{#each RANGES as range (range.days)}
+						<a href={link({ days: range.days })} aria-label={range.label} aria-current={range.days === view.days ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate>{range.short}</a>
+					{/each}
+				</nav>
+				{#if data.kinds.length > 1}
+					<label class="chip kind" class:is-on={view.kind}>
+						<span class="visually-hidden">Format</span>
+						<select value={view.kind ?? ''} onchange={(e) => goto(link({ kind: (e.currentTarget.value || null) as typeof data.kind }), { noScroll: true, replaceState: true, keepFocus: true })}>
+							<option value="">All formats</option>
+							{#each data.kinds as kind (kind)}<option value={kind}>{WORDS[kind][0].toUpperCase() + WORDS[kind].slice(1)}</option>{/each}
+						</select>
+						<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6.5 8 10.5l4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+					</label>
+				{/if}
+			</div>
 		{/if}
 	</div>
 
@@ -46,12 +92,13 @@
 
 		<div class="first" class:is-alone={!data.tip}>
 			<section class="panel" aria-label="Views and posts">
-				<div class="figures">
-					<div class="big"><b>{data.views === null ? '?' : compact(data.views)}</b><span>{data.views === null ? 'views not given' : 'views'}</span>{#if data.viewsChange !== null}<small>{change(data.viewsChange)} {before}</small>{/if}</div>
-					<div><b>{data.posts}</b><span>{data.posts === 1 ? 'post' : 'posts'}</span>{#if data.postsChange !== null}<small>{change(data.postsChange)}</small>{/if}</div>
-					{#if data.typical !== null}<div><b>{compact(Math.round(data.typical))}</b><span>typical post</span></div>{/if}
-				</div>
-				{#if data.posts}{#key `${data.range.days} ${data.on?.key}`}<ReachChart columns={data.columns} unit={data.range.unit} />{/key}{:else}<p class="lede empty">Nothing went out in this time.</p>{/if}
+				<nav class="figures" aria-label="What to count">
+					{#each data.totals as t (t.by)}
+						<a href={link({ by: t.by })} aria-current={t.by === view.by ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate><b>{t.count === null ? '?' : compact(t.count)}</b><span>{metricWord(t.by, t.count ?? 0)}</span></a>
+					{/each}
+				</nav>
+				{#if data.posts}<p class="sum"><b>{data.posts} {data.posts === 1 ? 'post' : 'posts'}</b>{#if data.typical !== null}, {compact(data.typical)} {metricWord(data.by, data.typical)} on a typical one{/if}.{#if data.countChange !== null}{' '}{WORD[data.by]} {data.countChange ? `${data.countChange < 0 ? 'down' : 'up'} ${Math.abs(data.countChange)}% ${before}` : `the same as in the ${data.range.label} before`}.{/if}</p>{/if}
+				{#if data.posts}{#key [data.range.days, data.by, data.kind, data.on].join()}<ReachChart columns={data.columns} unit={data.range.unit} by={data.by} />{/key}{:else}<p class="lede empty">Nothing in this view. Try a longer time or another format.</p>{/if}
 			</section>
 
 			{#if data.tip}
@@ -59,9 +106,9 @@
 					<p class="hero-lead">Do more of this</p>
 					<h2>{data.tip.title}</h2>
 					<p class="hero-body">{data.tip.body}</p>
-					<dl class="versus" aria-label="Views of a typical post, last 12 months">
+					<dl class="versus" aria-label="{WORD[data.by]} of a typical post, last 12 months">
 						{#each data.tip.versus as v (v.platform)}
-							<div><dt>{PLATFORM_NAME[v.platform]}</dt><dd>{compact(Math.round(v.typical))} a post</dd><span class="track"><i style:width="{Math.max(1, (v.typical / data.tip.versus[0].typical) * 100)}%"></i></span></div>
+							<div><dt>{PLATFORM_NAME[v.platform]}</dt><dd>{compact(v.typical)} a post</dd><span class="track"><i style:width="{Math.max(1, (v.typical / data.tip.versus[0].typical) * 100)}%"></i></span></div>
 						{/each}
 					</dl>
 					{#if data.tip.piece}
@@ -78,14 +125,14 @@
 			{#if data.channels.length > 1 || data.on}
 				<section class="section">
 					<h2>Channels</h2>
-					{#if data.on}<a class="all" href={link(data.range.days)} data-sveltekit-noscroll data-sveltekit-replacestate>Show all channels</a>{:else}<p class="meta hint">What you put in, and the views it brought. Tap one to see it alone.</p>{/if}
+					<p class="meta hint">What you put in, and the {data.by} it brought. Tap one to see it alone.</p>
 					<ul class="rows">
 						{#each data.channels as c (c.key)}
 							<li>
-								<a class="row channel" href={link(data.range.days, c.key)} aria-current={data.on?.key === c.key ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-replacestate>
-									<span class="line"><span class="row-title"><PlatformIcon platform={c.platform} />{c.account}</span><span class="row-end">{#if c.typical !== null}{compact(Math.round(c.typical))} a post{/if}</span></span>
+								<a class="row channel" href={link({ on: [c.key] })} aria-current={data.on?.includes(c.key) ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate>
+									<span class="line"><span class="row-title"><PlatformIcon platform={c.platform} />{c.account}</span><span class="row-end">{#if c.typical !== null}{compact(c.typical)} a post{/if}</span></span>
 									<span class="pair"><span>{c.posts} {c.posts === 1 ? 'post' : 'posts'}</span><span class="track"><i style:width={share(c.postShare)}></i></span><span class="pct">{said(c.postShare)}</span></span>
-									{#if c.views === null}<span class="row-sub">Its views are not given</span>{:else}<span class="pair"><span>{compact(c.views)} views</span><span class="track"><i style:width={share(c.viewShare)} style:background="var(--c-{c.platform})"></i></span><span class="pct">{said(c.viewShare)}</span></span>{/if}
+									{#if c.count === null}<span class="row-sub">Its {data.by} are not given</span>{:else}<span class="pair"><span>{compact(c.count)} {metricWord(data.by, c.count)}</span><span class="track"><i style:width={share(c.share)} style:background="var(--c-{c.platform})"></i></span><span class="pct">{said(c.share)}</span></span>{/if}
 								</a>
 							</li>
 						{/each}
@@ -96,11 +143,11 @@
 			{#if data.formats.length}
 				<section class="section">
 					<h2>What works</h2>
-					<p class="meta hint">Views of a typical post, by format.</p>
+					<p class="meta hint">{WORD[data.by]} of a typical post, by format.</p>
 					<ol class="rows">
 						{#each data.formats as f (f.key)}
 							<li class="row format">
-								<span class="line"><span class="row-title"><PlatformIcon platform={f.platform} /><span class="cap">{WORDS[f.kind]}</span></span><b>{compact(Math.round(f.typical))}</b></span>
+								<span class="line"><span class="row-title"><PlatformIcon platform={f.platform} /><span class="cap">{WORDS[f.kind]}</span></span><b>{compact(f.typical)}</b></span>
 								<span class="track"><i style:width="{Math.max(1, (f.typical / best) * 100)}%" style:background="var(--c-{f.platform})"></i></span>
 								<span class="row-sub">{f.posts} posts, last on {formatShort(f.last)}</span>
 							</li>
@@ -119,7 +166,7 @@
 									<span class="row-n" aria-hidden="true">{i + 1}</span>
 									<span class="shot">{#if post.picture}<img src="/api/v1/media/{post.picture}" alt="" loading="lazy" decoding="async" />{:else}<PlatformIcon platform={post.platform} size={18} named />{/if}</span>
 									<span class="row-main"><span class="row-title clamp">{head(post.text, post.day)}</span><span class="row-sub">{PLATFORM_NAME[post.platform]}, {formatShort(post.day)}</span></span>
-									<span class="row-end score"><b>{compact(post.views ?? 0)}</b>{#if post.times && post.times >= 1.5}<span class="is-hot">{post.times.toFixed(1)}× usual</span>{/if}</span>
+									<span class="row-end score"><b>{compact(post.count ?? 0)}</b>{#if data.by === 'views' && post.times && post.times >= 1.5}<span class="is-hot">{post.times.toFixed(1)}× usual</span>{/if}</span>
 								</a>
 							</li>
 						{/each}
@@ -127,7 +174,7 @@
 				</section>
 			{/if}
 
-			{#if (data.claude && !data.on) || data.lines.length}
+			{#if !data.kind && data.by === 'views' && ((data.claude && !data.on) || data.lines.length)}
 				<section class="section">
 					<h2>Reading</h2>
 					{#if data.claude && !data.on}
@@ -140,22 +187,35 @@
 				</section>
 			{/if}
 		</div>
-		<p class="small muted note">Views are counted on the day the post went out, and each channel has its own way to count one. The same person can be in there more than once.{#if known}{' '}Older posts are not known here: {known}.{/if}</p>
+		<p class="small muted note">Everything is counted on the day the post went out, and each channel has its own way to count a view. The same person can be in there more than once.{#if known}{' '}Older posts are not known here: {known}.{/if}</p>
 	{/if}
 </main>
 
 <style>
-	.ranges { display: flex; gap: 8px; margin-top: 20px; }
-	.ranges .chip { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
-	.ranges .chip[aria-current] { background: var(--ink); color: var(--bg); }
+	.head { display: grid; grid-template-columns: minmax(0, 1fr); }
+	.head h1 { overflow-wrap: anywhere; }
+	/* On a phone the channels slide sideways, out to the edge of the screen. */
+	.channels { display: flex; gap: 8px; margin: 20px calc(var(--gutter, 20px) * -1) 0; padding: 0 var(--gutter, 20px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+	.channels::-webkit-scrollbar { display: none; }
+	.channels .chip, .kind { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: opacity 110ms var(--ease); }
+	.channels .chip[aria-current], .kind.is-on { background: var(--ink); color: var(--bg); }
+	.also { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; }
+	.ranges { display: flex; padding: 0 3px; border-radius: 999px; background: var(--fill); }
+	.ranges a { display: grid; place-items: center; min-width: 48px; min-height: 44px; border-radius: 999px; background-clip: content-box; padding: 3px 0; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; transition: opacity 110ms var(--ease); }
+	.ranges a[aria-current] { background-color: var(--card); font-weight: 600; }
+	.kind { position: relative; padding: 0; }
+	.kind select { appearance: none; min-height: 44px; margin: 0; padding: 0 36px 0 16px; border: 0; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 16px; }
+	.kind option { background: var(--card); color: var(--ink); }
+	.kind svg { position: absolute; right: 14px; pointer-events: none; }
+	.channels a:active, .ranges a:active, .figures a:active { opacity: 0.55; }
 	.panel { margin-top: 28px; }
-	.figures { display: flex; align-items: flex-start; gap: 24px; }
-	.figures > div { display: grid; }
-	.figures .big { flex: 1; }
-	.figures b { font-size: 26px; font-weight: 400; line-height: 48px; letter-spacing: -0.035em; }
-	.figures .big b { font-size: 56px; letter-spacing: -0.05em; }
-	.figures span { margin-top: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-	.figures small { margin-top: 6px; font-size: 13px; color: var(--muted); }
+	.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0 -12px; }
+	.figures a { display: grid; padding: 10px 12px; border-radius: 14px; color: var(--ink); text-decoration: none; transition: opacity 110ms var(--ease); }
+	.figures a[aria-current] { background: var(--fill); }
+	.figures b { font-size: 34px; font-weight: 400; line-height: 40px; letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
+	.figures span { margin-top: 2px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+	.sum { margin-top: 12px; font-size: 14px; line-height: 1.4; color: var(--muted); }
+	.sum b { font-weight: 600; color: var(--ink); }
 	.empty { margin-top: 24px; }
 	.hero-card { margin-top: 28px; }
 	.hero-card h2 { margin-top: 16px; font-size: 30px; line-height: 1.06; letter-spacing: -0.035em; color: inherit; }
@@ -166,7 +226,6 @@
 	.versus .track i { background: currentColor; }
 	.waiting { margin-top: 16px; padding-top: 16px; border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 	.hint { margin: 8px 0 0; }
-	.all { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; color: var(--accent); }
 	li:last-child > .row, li.row:last-child { border-bottom: 0; }
 	.channel, .format { display: grid; gap: 8px; padding: 16px 0; }
 	.channel[aria-current] .row-title { color: var(--accent); }
@@ -193,12 +252,14 @@
 	.facts li:last-child { border-bottom: 0; }
 	.by + .facts { border-top: 1px solid var(--line); }
 	.note { margin-top: 24px; max-width: 60ch; }
-	@media (max-width: 359px) { .ranges .chip { padding: 0 12px; } .figures { gap: 16px; } .figures .big b { font-size: 44px; } }
 	@media (min-width: 744px) {
 		.panel, .more > .section { border: var(--hairline) solid var(--line); border-radius: 20px; background: var(--card); padding: 24px; }
 		.panel, .hero-card { margin-top: 0; }
-		.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
-		.ranges { margin-top: 0; }
+		.head { grid-template: 'views also' 'title title' 'channels channels' / minmax(0, 1fr) auto; column-gap: 24px; }
+		.head > :global(.segments) { grid-area: views; }
+		.head h1 { grid-area: title; }
+		.channels { grid-area: channels; flex-wrap: wrap; margin-inline: 0; padding: 0; }
+		.also { grid-area: also; align-self: start; margin: 4px 0 0; }
 		.first { display: grid; gap: 16px; margin-top: 20px; }
 		.more { margin-top: 16px; }
 		.more > .section { margin: 0 0 16px; }
@@ -212,4 +273,11 @@
 		.more { columns: 2; column-gap: 16px; }
 		.more > .section { break-inside: avoid; }
 	}
+	@media (min-width: 1100px) {
+		.head { column-gap: 16px; grid-template: 'views views also' 'title channels channels' / minmax(0, auto) minmax(0, 1fr) auto; }
+		.channels { align-self: end; justify-content: flex-end; gap: 6px; }
+		.channels .chip { padding: 0 14px; }
+	}
+	@media (pointer: fine) { .kind select { font-size: 14px; } }
+	@media (max-width: 359px) { .ranges a { min-width: 40px; } .kind select { padding-left: 12px; } }
 </style>
