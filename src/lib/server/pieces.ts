@@ -84,10 +84,10 @@ function opening(text: string, most: number): string {
 }
 
 /** What a post of yours carries on its way: the raw idea, Claude's plan to film it, and your footage. */
-export type Dish = { idea: { text: string; audio: string[] } | null; film: { place: string; action: string; camera?: string } | null; /** Claude wrote its words. */ cooked: boolean; takes: string[]; /** You filmed something Claude has not edited yet. */ fresh: boolean };
+export type Dish = { idea: { text: string; audio: string[] } | null; film: { place: string; action: string; camera?: string } | null; /** Claude wrote its words. */ cooked: boolean; takes: string[]; /** The takes Claude's cut was made from. */ done: string[] };
 export type Stage = 'idea' | 'film' | 'edit' | 'ready';
 
-const readDish = (json: string | null): Dish => ({ idea: null, film: null, cooked: false, takes: [], fresh: false, ...(json ? (JSON.parse(json) as Partial<Dish>) : {}) });
+const readDish = (json: string | null): Dish => ({ idea: null, film: null, cooked: false, takes: [], done: [], ...(json ? (JSON.parse(json) as Partial<Dish>) : {}) });
 export const dishOf = (userId: string, id: string): Dish => readDish((db().prepare('SELECT dish_json FROM piece WHERE user_id = ? AND id = ?').pluck().get(userId, id) as string | null | undefined) ?? null);
 const saveDish = (userId: string, id: string, dish: Dish) => void db().prepare('UPDATE piece SET dish_json = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(dish), nowIso(), userId, id);
 
@@ -97,7 +97,7 @@ export function stageOf(piece: PieceView, dish: Dish): Stage {
 	if (ownTarget(piece.channel) === 'x') return written ? 'ready' : 'idea';
 	const files = piece.posts.flatMap((p) => p.media).filter(isYours);
 	// A new take after a cut asks for a new cut; a video you picked yourself stands.
-	if (files.length && !(dish.fresh && files.every((name) => name.startsWith('cut-')))) return 'ready';
+	if (files.length && !(dish.takes.some((take) => !dish.done.includes(take)) && files.every((name) => name.startsWith('cut-')))) return 'ready';
 	return dish.takes.length ? 'edit' : written ? 'film' : 'idea';
 }
 
@@ -135,7 +135,7 @@ export function addTake(userId: string, id: string, name: string): boolean {
 	const piece = getPiece(userId, id);
 	const dish = dishOf(userId, id);
 	if (!piece || !isDish(id) || piece.posted_day || dish.takes.length >= 10) return false;
-	saveDish(userId, id, { ...dish, takes: [...dish.takes, name], fresh: true });
+	saveDish(userId, id, { ...dish, takes: [...dish.takes, name] });
 	return true;
 }
 
@@ -151,8 +151,7 @@ export function endTake(userId: string, id: string, name: string, use: boolean):
 		for (const cut of piece.posts.flatMap((p) => p.media).filter((file) => file.startsWith('cut-'))) changeMedia(userId, id, cut, false);
 		changeMedia(userId, id, own, true);
 	} else removeMedia(name);
-	const takes = dish.takes.filter((take) => take !== name);
-	saveDish(userId, id, { ...dish, takes, fresh: dish.fresh && takes.length > 0 });
+	saveDish(userId, id, { ...dish, takes: dish.takes.filter((take) => take !== name) });
 	return true;
 }
 
@@ -176,7 +175,7 @@ export function cookDishes(userId: string, items: IngestPayload['cook'] = []): s
 		if (video) posts = posts.map((post, i) => ({ ...post, media: i === mediaIndex(posts) ? [video] : [] }));
 		db().prepare('UPDATE piece SET title = ?, posts_json = ?, edited_epoch = CASE WHEN ? THEN NULL ELSE edited_epoch END, updated_at = ? WHERE user_id = ? AND id = ?').run((words && item.title) || piece.title, JSON.stringify(posts), words ? 1 : 0, nowIso(), userId, item.id);
 		const idea = dish.idea ?? { text: '', audio: [] };
-		saveDish(userId, item.id, { ...dish, fresh: dish.fresh && !video, film: item.film ?? dish.film, cooked: dish.cooked || words !== null, idea: item.heard && !idea.text ? { ...idea, text: item.heard } : dish.idea });
+		saveDish(userId, item.id, { ...dish, done: video ? dish.takes : dish.done, film: item.film ?? dish.film, cooked: dish.cooked || words !== null, idea: item.heard && !idea.text ? { ...idea, text: item.heard } : dish.idea });
 		if (video) for (const name of files) if (name !== video) dropFile(userId, name);
 		return Boolean((item.posts && !words) || (item.video && !video));
 	}).map((item) => item.id);
