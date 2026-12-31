@@ -544,6 +544,8 @@ try {
 	figma.ended = false;
 	assert.equal((await order('fig', [['instagram', '9']], tomorrow)).type, 'success');
 	failedWith(await act('/roadmap/fig?/figma', { link }), 'has a time');
+	const waits = await (await get('/roadmap/fig')).text();
+	assert.deepEqual([waits.includes('Open in Figma'), waits.includes('Update from Figma')], [true, false]);
 
 	// Counting: other people's replies only, and never a logged post opened for you
 	x.posts[0].replies += 5;

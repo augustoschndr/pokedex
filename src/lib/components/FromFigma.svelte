@@ -2,8 +2,8 @@
 	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 
-	/** `on`: Figma is connected. `url`: where the slides of this post are drawn, once you gave a link. */
-	let { on, ready, url }: { on: boolean; ready: boolean; url: string | null } = $props();
+	/** `on`: Figma is connected. `url`: where the slides of this post are drawn, once you gave a link. `fixed`: it has a time or is posted, so its pictures stay. */
+	let { on, ready, url, fixed }: { on: boolean; ready: boolean; url: string | null; fixed: boolean } = $props();
 
 	let asks = $state(false);
 	let busy = $state(false);
@@ -32,7 +32,11 @@
 </script>
 
 <div class="figma">
-	{#if !on}
+	{#if fixed || !on}
+		{#if url}<a class="text-btn" href={url} target="_blank" rel="noreferrer">Open in Figma</a>{/if}
+	{/if}
+	{#if fixed}<!-- Only the way to the design. -->
+	{:else if !on}
 		<p class="small muted"><a href="/settings/accounts#figma">{ready ? 'Connect Figma' : 'Set up Figma'}</a> to bring your design here.</p>
 	{:else if url && !asks}
 		<form method="POST" action="?/figma" use:enhance={send}>

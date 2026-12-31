@@ -181,7 +181,7 @@
 		</ol>
 		<div class="act">
 		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
-		{#if pictures && !piece.posted_day && !locked}<FromFigma {...data.figma} />{/if}
+		{#if pictures}<FromFigma {...data.figma} fixed={locked || piece.posted_day !== null} />{/if}
 		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {hold} {copy} onposted={() => (won = true)} />
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />
