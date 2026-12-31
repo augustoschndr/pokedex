@@ -12,7 +12,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import sharp from 'sharp';
 import { generateVAPIDKeys } from 'web-push';
-import { planPost } from '../src/lib/social.ts';
+import { planFor } from '../src/lib/social.ts';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const port = 3457;
@@ -168,13 +168,14 @@ try {
 		const response = await fetch(origin + url, { method: 'POST', headers: { cookie, origin, 'x-sveltekit-action': 'true' }, body: new URLSearchParams(fields) });
 		return response.json();
 	};
-	const row = (id) => store.prepare('SELECT * FROM publish WHERE piece_id = ?').get(id);
-	const settled = (id, status) => until(() => row(id)?.status === status, `${id} is ${status}`);
-	const shown = (id) => {
+	const row = (id, platform = '%') => store.prepare('SELECT * FROM publish WHERE piece_id = ? AND platform LIKE ?').get(id, platform);
+	const settled = (id, status, platform) => until(() => row(id, platform)?.status === status, `${id} is ${status}`);
+	/** What the screen sends: `to` is [platform, account, your text]. */
+	const order = (id, to, at = null) => {
 		const { channel, posts_json } = store.prepare('SELECT channel, posts_json FROM piece WHERE id = ?').get(id);
-		return JSON.stringify(planPost(channel, JSON.parse(posts_json)).parts);
+		return act(`/roadmap/${id}?/publish`, { order: JSON.stringify({ at, to: to.map(([platform, account, text]) => ({ platform, account, text, shown: JSON.stringify(planFor(platform, channel, JSON.parse(posts_json), { text })?.parts ?? []) })) }) });
 	};
-	const publish = (id, account) => act(`/roadmap/${id}?/publish`, { account, shown: shown(id) });
+	const publish = (id, account) => order(id, [[account === '9' ? 'instagram' : 'x', account]]);
 	const failedWith = (result, words) => assert.ok(result.type === 'failure' && result.data.includes(words), `${JSON.stringify(result)} should say ${words}`);
 
 	const png = await sharp({ create: { width: 40, height: 40, channels: 4, background: { r: 200, g: 30, b: 30, alpha: 0.5 } } }).png().toBuffer();
@@ -187,7 +188,7 @@ try {
 	const reel = (id) => piece(id, 'Instagram', [{ label: 'Script', text: 'Say this' }, { label: 'Caption', text: `The caption of ${id} for Instagram` }]);
 	const ingest = (pieces) =>
 		fetch(`${origin}/api/v1/ingest`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'b1', type: 'ad_hoc', pieces }) }).then(async (r) => (assert.equal(r.status, 200), r.json()));
-	await ingest([thread('t1'), thread('t2'), thread('t3'), thread('t4'), thread('t5'), piece('long', 'X', [{ text: 'a'.repeat(281) }]), reel('r1'), reel('r2'), reel('r3'), piece('c1', 'Instagram', [{ text: 'A carousel caption', media: ['a.png', 'v.mp4'] }]), ...['X', 'Instagram'].map((channel) => piece(`twin-${channel}`, channel, [{ text: 'Exactly the same words went out in two places' }])), piece('short', 'X', [{ text: 'New: reate.app & more' }]), piece('taken', 'X', [{ text: 'One that gets taken over' }, { text: 'And its second' }]), piece('odd', 'X', [{ text: 'A text that X changes' }])]);
+	await ingest([thread('t1'), thread('t2'), thread('t3'), thread('t4'), thread('t5'), piece('long', 'X', [{ text: 'a'.repeat(281) }]), reel('r1'), reel('r2'), reel('r3'), piece('c1', 'Instagram', [{ text: 'A carousel caption', media: ['a.png', 'v.mp4'] }]), ...['X', 'Instagram'].map((channel) => piece(`twin-${channel}`, channel, [{ text: 'Exactly the same words went out in two places' }])), piece('short', 'X', [{ text: 'New: reate.app & more' }]), piece('taken', 'X', [{ text: 'One that gets taken over' }, { text: 'And its second' }]), piece('odd', 'X', [{ text: 'A text that X changes' }]), reel('s1'), piece('s2', 'X', [{ text: 'One that waits for its time' }]), piece('s3', 'X', [{ text: 'By hand first, with a picture', media: ['a.png'] }])]);
 
 	// Signing in
 	assert.equal((await fetch(`${origin}/api/v1/social/x/start`, { redirect: 'manual' })).headers.get('location'), '/login', 'signing in needs a session');
@@ -268,7 +269,7 @@ try {
 	assert.equal((await act('/roadmap/odd?/posted', {})).type, 'success');
 
 	// Another server took this one over: the first stops before its next post
-	failedWith(await act('/roadmap/taken?/publish', { account: '77', shown: '[]' }), 'changed since');
+	failedWith(await act('/roadmap/taken?/publish', { order: JSON.stringify({ at: null, to: [{ platform: 'x', account: '77', shown: '[]' }] }) }), 'changed since');
 	x.slow = 400;
 	await publish('taken', '77');
 	await until(() => x.posts.length === 15, 'the first post is out');
@@ -344,6 +345,98 @@ try {
 	const kids = [...ig.containers.values()].slice(-3);
 	assert.deepEqual([kids[0].is_carousel_item, kids[1].media_type, kids[2].media_type], [true, 'VIDEO', 'CAROUSEL']);
 	assert.equal((await sharp(kids[0].file.bytes).metadata()).format, 'jpeg');
+
+	// With a time: approved now, sent then, on several platforms with their own words
+	const soon = (ms) => {
+		const clock = new Date(Date.now() + ms - 3 * 3600e3).toISOString();
+		return { day: clock.slice(0, 10), time: clock.slice(11, 16) };
+	};
+	const comes = (id, ms = 1) => store.prepare("UPDATE publish SET at = ? WHERE piece_id = ? AND status = 'scheduled'").run(Date.now() - ms, id);
+	const clip = await attach('s1');
+	failedWith(await order('s1', [['instagram', '9']], soon(-3600e3)), 'time is over');
+	failedWith(await order('s1', [['instagram', '9']], { day: '2027-02-31', time: '10:00' }), 'Pick a day');
+	failedWith(await order('s1', [['instagram', '9'], ['x', '77', 'b'.repeat(281)]], soon(864e5)), 'X: The post is 1 over');
+	assert.equal(row('s1'), undefined, 'one that can not go keeps all of them back');
+	const [xBefore, igBefore] = [x.posts.length, ig.posts.length];
+	const tomorrow = soon(864e5);
+	assert.equal((await order('s1', [['instagram', '9', 'My own caption'], ['x', '77', 'Shorter for X'], ['youtube', ''], ['tiktok', '']], tomorrow)).type, 'success');
+	const s1 = store.prepare("SELECT * FROM piece WHERE id = 's1'").get();
+	assert.equal(s1.post_on, tomorrow.day, 'it moves to its day');
+	assert.ok(s1.posts_json.includes('My own caption') && !s1.posts_json.includes('Shorter for X'));
+	assert.equal(new Date(row('s1', 'x').at).toISOString().slice(0, 16), new Date(Date.parse(`${tomorrow.day}T${tomorrow.time}:00-03:00`)).toISOString().slice(0, 16));
+	assert.ok((await (await get('/roadmap')).text()).includes(tomorrow.time));
+	failedWith(await act('/roadmap/s1?/save', { text: 'Other words' }), 'has a time');
+	const replace = (body) => fetch(`${origin}/api/v1/media/${clip}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'video/mp4' }, body }).then((r) => r.status);
+	assert.equal(await replace(Buffer.from('another file')), 409, 'the file you approved can not be swapped');
+	assert.equal(await replace(Buffer.from(await (await get(`/api/v1/media/${clip}`)).arrayBuffer())), 200, 'the same file again is fine');
+	failedWith(await act('/roadmap/s1?/detach', { name: clip }), 'has a time');
+	failedWith(await act('/roadmap/s1?/posted', {}), 'has a time already');
+	assert.deepEqual((await ingest([{ ...reel('s1'), archived: true, replace_edit: true }])).kept.pieces, ['s1'], 'a brief can not change what you approved');
+	await new Promise((resolve) => setTimeout(resolve, 600));
+	assert.deepEqual([x.posts.length, ig.posts.length], [xBefore, igBefore], 'nothing before its time');
+	// Changed, then its time comes, also over a restart
+	assert.equal((await order('s1', [['x', '77', 'Better for X']], tomorrow)).type, 'success');
+	await stop();
+	comes('s1');
+	await start();
+	await settled('s1', 'sent', 'x');
+	await settled('s1', 'sent', 'instagram');
+	await settled('s1', 'reminded', 'youtube');
+	assert.deepEqual([x.posts.length, ig.posts.length], [xBefore + 1, igBefore + 1]);
+	assert.deepEqual([x.posts.at(-1).text, x.posts.at(-1).media.length, ig.posts.at(-1).caption], ['Better for X', 1, 'My own caption']);
+	const paid = () => store.prepare("SELECT xp FROM post_log WHERE lesson_id = 'piece:s1'").all().length;
+	assert.equal(paid(), 1, 'four platforms, one post in the log');
+	assert.equal(store.prepare("SELECT COUNT(DISTINCT post_id) AS n, COUNT(*) AS links FROM post_link WHERE post_id = (SELECT id FROM post_log WHERE lesson_id = 'piece:s1')").get().links, 2, 'both count for it');
+	assert.equal((await act('/roadmap/s1?/posted', { platform: 'youtube' })).type, 'success');
+	failedWith(await act('/roadmap/s1?/posted', { platform: 'youtube' }), 'nothing to mark');
+	assert.equal((await act('/roadmap/s1?/unschedule', { platform: 'tiktok' })).type, 'success');
+	assert.equal(row('s1', 'tiktok'), undefined);
+	assert.equal(paid(), 1);
+	failedWith(await order('s1', [['x', '77', 'Better for X']]), 'already posted');
+
+	// Taken off again, too late, and an account that is gone
+	await order('s2', [['x', '77']], tomorrow);
+	assert.equal((await act('/roadmap/s2?/unschedule', { platform: 'x' })).type, 'success');
+	assert.equal((await act('/roadmap/s2?/save', { text: 'New words, free again' })).type, 'success');
+	await order('s2', [['x', '77']], tomorrow);
+	comes('s2', 2 * 3600e3);
+	await settled('s2', 'failed');
+	assert.match(row('s2').detail, /was off at that time/);
+	await order('s2', [['x', '77']], tomorrow);
+	store.prepare("UPDATE publish SET account_id = 'gone' WHERE piece_id = 's2'").run();
+	comes('s2');
+	await settled('s2', 'failed');
+	assert.match(row('s2').detail, /no longer connected/);
+	assert.equal(x.posts.length, xBefore + 1);
+	// Posted by hand, then on another platform: not offered on its own again
+	assert.equal((await act('/roadmap/s3?/posted', {})).type, 'success');
+	assert.equal((await order('s3', [['instagram', '9']])).type, 'success');
+	await settled('s3', 'sent', 'instagram');
+	failedWith(await order('s3', [['x', '77']]), 'already posted');
+
+	// Out on one platform and unclear on the other: each has its own way out, and nothing goes out twice
+	await ingest([piece('s4', 'Instagram', [{ text: 'Two places, one unclear', media: ['a.png'] }]), piece('s5', 'X', [{ text: 'Refused, then skipped' }])]);
+	x.breakAt = { [x.posts.length]: 'drop-after' };
+	await order('s4', [['instagram', '9'], ['x', '77']]);
+	await settled('s4', 'sent', 'instagram');
+	await settled('s4', 'unsure', 'x');
+	const igNow = ig.posts.length;
+	failedWith(await act('/roadmap/s4?/unpost', {}), 'another platform');
+	failedWith(await act('/roadmap/s4?/unschedule', { platform: 'x' }), 'Too late');
+	assert.equal((await act('/roadmap/s4?/posted', { platform: 'x' })).type, 'success');
+	assert.deepEqual([row('s4', 'x').status, ig.posts.length], ['sent', igNow]);
+	x.breakAt = { [x.posts.length]: 'refuse' };
+	await order('s5', [['x', '77']]);
+	await settled('s5', 'failed', 'x');
+	assert.equal((await act('/roadmap/s5?/unschedule', { platform: 'x' })).type, 'success', 'one that never went out can be skipped');
+	// A change that comes while it is leaving is not called saved
+	x.slow = 400;
+	await order('s5', [['x', '77']]);
+	failedWith(await order('s5', [['x', '77', 'Changed too late']]), 'going out already');
+	assert.equal((await order('s5', [['x', '77']])).type, 'success', 'a double tap is fine');
+	await settled('s5', 'sent', 'x');
+	x.slow = 0;
+	x.breakAt = {};
 
 	// Counting: other people's replies only, and never a logged post opened for you
 	x.posts[0].replies += 5;

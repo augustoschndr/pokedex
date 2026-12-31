@@ -4,7 +4,7 @@ import { POST_XP } from '$lib/learn/course';
 import { mediaIndex } from '$lib/social';
 import { db } from './db';
 import { timeZone } from './env';
-import { nowIso, nowMs } from './time';
+import { formatInZone, nowIso, nowMs } from './time';
 import { mediaFile, mediaType, removeMedia, saveMedia } from './media';
 
 /** One post of a thread, with the files that go on it. */
@@ -22,13 +22,16 @@ export type PieceView = {
 	format: string | null;
 	posts: PiecePost[];
 	posted_day: string | null;
+	/** The next time it goes out by itself, as `2026-12-31T18:00` in the app's zone. */
+	goes_at: string | null;
 	edited: boolean;
 };
 
-type Row = Omit<PieceView, 'posts' | 'edited'> & { posts_json: string; edited_epoch: number | null };
+type Row = Omit<PieceView, 'posts' | 'edited' | 'goes_at'> & { posts_json: string; edited_epoch: number | null; at: number | null };
 
-const view = ({ posts_json, edited_epoch, ...row }: Row): PieceView => ({ ...row, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
-const COLUMNS = 'id, title, brand, channel, part, post_on, note, format, posts_json, posted_day, edited_epoch';
+const view = ({ posts_json, edited_epoch, at, ...row }: Row): PieceView => ({ ...row, goes_at: at ? formatInZone(at).slice(0, 16) : null, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
+const COLUMNS =
+	"id, title, brand, channel, part, post_on, note, format, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at";
 
 /** Everything Claude wrote for you to post, in the order it goes out. */
 export function listPieces(userId: string): PieceView[] {
@@ -66,12 +69,12 @@ export function pieceDay(piece: PieceView, due: string | undefined, today: strin
 	return piece.posted_day ?? (piece.id === due ? today : piece.post_on);
 }
 
-/** The one piece to post now: the oldest whose day has come, and nothing more on a day you already posted one. */
+/** The one piece to post now: the oldest whose day has come, and nothing more on a day that already has one, posted or with a time. */
 export function duePiece(userId: string): PieceView | null {
 	const today = isoDateInZone(nowMs(), timeZone());
 	const pieces = listPieces(userId);
-	if (pieces.some((p) => p.posted_day === today)) return null;
-	return pieces.find((p) => !p.posted_day && p.post_on !== null && p.post_on <= today) ?? null;
+	if (pieces.some((p) => p.posted_day === today || (!p.posted_day && p.goes_at?.startsWith(today)))) return null;
+	return pieces.find((p) => !p.posted_day && !p.goes_at && p.post_on !== null && p.post_on <= today) ?? null;
 }
 
 /** Your words win: a later brief leaves an edited piece alone. */
@@ -113,6 +116,12 @@ export function postPiece(userId: string, id: string, sent?: string): boolean {
 	return true;
 }
 
+/** On several platforms, and the app put it on one of them: taking all of it back would let it go out there twice. */
+export const keepsPosted = (userId: string, id: string): boolean => {
+	const rows = db().prepare("SELECT account_id, status, out FROM publish WHERE user_id = ? AND piece_id = ? AND status != 'scheduled'").all(userId, id) as { account_id: string; status: string; out: number }[];
+	return rows.some((r) => r.status === 'sending' || (rows.length > 1 && r.account_id && (r.out > 0 || r.status === 'sent' || r.status === 'unsure')));
+};
+
 /** A mistaken tap: takes the post and its XP back. */
 export function unpostPiece(userId: string, id: string): boolean {
 	return db().transaction(() => {
@@ -120,7 +129,7 @@ export function unpostPiece(userId: string, id: string): boolean {
 		if (changed) {
 			db().prepare('DELETE FROM post_link WHERE user_id = ? AND post_id IN (SELECT id FROM post_log WHERE user_id = ? AND lesson_id = ?)').run(userId, userId, `piece:${id}`);
 			db().prepare('DELETE FROM post_log WHERE user_id = ? AND lesson_id = ?').run(userId, `piece:${id}`);
-			db().prepare('DELETE FROM publish WHERE user_id = ? AND piece_id = ?').run(userId, id);
+			db().prepare("DELETE FROM publish WHERE user_id = ? AND piece_id = ? AND status != 'scheduled'").run(userId, id);
 		}
 		return changed;
 	})();

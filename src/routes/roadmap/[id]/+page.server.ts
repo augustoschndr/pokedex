@@ -1,21 +1,24 @@
 import { error, fail } from '@sveltejs/kit';
 import { finishUpload, mediaFile, removeMedia } from '$lib/server/media';
 import { listNotes } from '$lib/server/notes';
-import { changeMedia, editPiece, getPiece, makeStills, postPiece, unpostPiece } from '$lib/server/pieces';
-import { isLocked, isSending, lastAccountFor, publishView, startPublish } from '$lib/server/publish';
+import { changeMedia, editPiece, getPiece, keepsPosted, makeStills, unpostPiece } from '$lib/server/pieces';
+import { isLocked, lastAccounts, postedByHand, publishViews, startPublish, unschedule } from '$lib/server/publish';
 import { accounts, accountView } from '$lib/server/social';
-import { planPost } from '$lib/social';
+import { formatInZone, nowMs, zonedEpoch } from '$lib/server/time';
+import { TARGETS } from '$lib/social';
+import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, params }) => {
 	if (!locals.user) error(401, 'Unauthorized');
 	const piece = getPiece(locals.user.id, params.id);
 	if (!piece) error(404, 'Not found');
-	const platform = planPost(piece.channel, piece.posts)?.platform;
 	return {
-		publish: publishView(locals.user.id, piece.id),
-		accounts: accounts(locals.user.id).filter((a) => a.platform === platform).map(accountView),
-		lastAccount: platform ? lastAccountFor(locals.user.id, piece.brand, platform) : null,
+		keepsPosted: keepsPosted(locals.user.id, piece.id),
+		outs: publishViews(locals.user.id, piece.id),
+		accounts: accounts(locals.user.id).filter((a) => a.platform !== 'youtube').map(accountView),
+		last: lastAccounts(locals.user.id, piece.brand),
+		now: formatInZone(nowMs()).slice(0, 16),
 		// A file that was never uploaded is left out rather than shown broken.
 		piece: { ...piece, posts: piece.posts.map((post) => ({ ...post, media: post.media.filter((name) => mediaFile(name)) })) },
 		missing: piece.posts.flatMap((post) => post.media).filter((name) => !mediaFile(name)).length,
@@ -23,14 +26,30 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	};
 };
 
-const BUSY = 'It is going out, or may be out already';
+const BUSY = 'It has a time, is going out, or may be out already';
+
+const orderSchema = z.object({
+	at: z.object({ day: z.string(), time: z.string() }).nullable(),
+	to: z.array(z.object({ platform: z.enum(TARGETS), account: z.string().max(200), text: z.string().max(25_000).optional(), shown: z.string().max(200_000) })).min(1).max(TARGETS.length)
+});
 
 export const actions: Actions = {
 	publish: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
-		const form = await request.formData();
-		const problem = startPublish(locals.user.id, params.id, String(form.get('account') ?? ''), String(form.get('shown') ?? ''));
+		let order: z.infer<typeof orderSchema>;
+		try {
+			order = orderSchema.parse(JSON.parse(String((await request.formData()).get('order'))));
+		} catch {
+			return fail(400, { message: 'Pick where and when it goes out.' });
+		}
+		const at = order.at && zonedEpoch(order.at.day, order.at.time);
+		if (order.at && !at) return fail(400, { message: 'Pick a day and a time.' });
+		const problem = startPublish(locals.user.id, params.id, order.to, at);
 		return problem ? fail(400, { message: problem }) : { ok: true };
+	},
+	unschedule: async ({ locals, params, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		return unschedule(locals.user.id, params.id, String((await request.formData()).get('platform'))) ? { ok: true } : fail(409, { message: 'Too late, it is going out already.' });
 	},
 	attach: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
@@ -56,13 +75,15 @@ export const actions: Actions = {
 		const texts = (await request.formData()).getAll('text').map((t) => String(t).replaceAll('\r\n', '\n').slice(0, 4000));
 		return editPiece(locals.user.id, params.id, texts) ? { ok: true } : fail(400, { message: 'A post needs some text' });
 	},
-	posted: ({ locals, params }) => {
+	posted: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
-		if (isSending(locals.user.id, params.id)) return fail(409, { message: BUSY });
-		return postPiece(locals.user.id, params.id) ? { ok: true } : fail(400, { message: 'Already posted' });
+		const platform = (await request.formData()).get('platform');
+		const problem = postedByHand(locals.user.id, params.id, platform ? String(platform) : undefined);
+		return problem ? fail(409, { message: problem }) : { ok: true };
 	},
 	unpost: ({ locals, params }) => {
 		if (!locals.user) error(401, 'Unauthorized');
+		if (keepsPosted(locals.user.id, params.id)) return fail(409, { message: 'It is out on another platform' });
 		return unpostPiece(locals.user.id, params.id) ? { ok: true } : fail(400, { message: 'Not posted yet' });
 	}
 };

@@ -96,6 +96,9 @@ export function formatShort(iso: string): string {
 	return `${WEEKDAYS_SHORT[weekdayIndex(iso)]}, ${MONTHS[m - 1]} ${d}`;
 }
 
+/** "Thu, Dec 31 at 18:00", from `2026-12-31T18:00`. */
+export const whenOf = (at: string) => `${formatShort(at.slice(0, 10))} at ${at.slice(11, 16)}`;
+
 export function formatDayNum(iso: string): string {
 	const { d } = parseIso(iso);
 	return `${WEEKDAYS_SHORT[weekdayIndex(iso)]} ${d}`;

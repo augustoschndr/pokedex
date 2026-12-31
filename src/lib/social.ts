@@ -2,6 +2,12 @@
 export type Platform = 'x' | 'instagram' | 'youtube';
 export const PLATFORM_NAME: Record<Platform, string> = { x: 'X', instagram: 'Instagram', youtube: 'YouTube' };
 
+/** Where a post can go. YouTube and TikTok hide what an unaudited app uploads, so there Pokedex reminds you and you post it. */
+export type Target = Platform | 'tiktok';
+export const TARGETS = ['instagram', 'x', 'youtube', 'tiktok'] as const satisfies Target[];
+export const TARGET_NAME: Record<Target, string> = { ...PLATFORM_NAME, tiktok: 'TikTok' };
+export const byHand = (target: Target): target is 'youtube' | 'tiktok' => target === 'youtube' || target === 'tiktok';
+
 /** What a published post shows first. */
 export type PostKind = 'text' | 'picture' | 'video' | 'carousel';
 
@@ -32,6 +38,8 @@ export const xCost = (texts: string[]) => texts.reduce((sum, text) => sum + (has
 export const isVideo = (name: string) => /\.(mp4|mov)$/i.test(name);
 
 const captionIndex = (posts: Part[]) => (posts.length === 1 ? 0 : posts.findIndex((p) => /^caption/i.test(p.label ?? '')));
+
+export const hasCaption = (posts: Part[]) => captionIndex(posts) >= 0;
 
 /** Where a finished video or picture goes when you add one to a piece. */
 export const mediaIndex = (posts: Part[]) => Math.max(0, captionIndex(posts));
@@ -67,6 +75,30 @@ export function planPost(channel: string | null, posts: Part[], longPosts = fals
 		return { platform: 'instagram', parts: [{ text, media }], problems, needsMedia: media.length === 0 };
 	}
 	return null;
+}
+
+/** The platform a piece was written for. */
+export const ownTarget = (channel: string | null): Target | null => TARGETS.find((t) => TARGET_NAME[t].toLowerCase() === channel?.trim().toLowerCase()) ?? null;
+
+export type TargetPlan = Omit<PostPlan, 'platform'> & { platform: Target; note?: string };
+
+/** The same piece on any platform: its own as written, the others from its caption and files. `text` is your version for this one. Null when it can't go there. */
+export function planFor(target: Target, channel: string | null, posts: Part[], { longPosts = false, text }: { longPosts?: boolean; text?: string } = {}): TargetPlan | null {
+	const own = ownTarget(channel);
+	const written = planPost(own === 'x' ? 'x' : 'instagram', posts, longPosts);
+	const words = text ?? written?.parts.map((p) => p.text).join('\n\n') ?? '';
+	// Without a caption you write one here, and the files you added yourself still go along.
+	const files = written ? written.parts.flatMap((p) => p.media) : posts.flatMap((p) => p.media).filter((name) => name.startsWith('own-'));
+	if (byHand(target)) {
+		const media = files.filter(isVideo);
+		return target === own || media.length ? { platform: target, parts: [{ text: words, media }], problems: [], needsMedia: false } : null;
+	}
+	if (!written && !files.length) return null;
+	if (written && target === own && (text === undefined || written.parts.length > 1)) return written;
+	const media = target === 'x' && target !== own ? (files[0] && isVideo(files[0]) ? files.slice(0, 1) : files.filter((f) => !isVideo(f)).slice(0, 4)) : files;
+	const plan = planPost(target, [{ text: words, media }], longPosts)!;
+	if (!words.trim()) plan.problems.push('Write the text first.');
+	return { ...plan, note: media.length < files.length ? `X takes 4 pictures or 1 video, so the first ${media.length === 1 ? 'one goes' : `${media.length} go`} out.` : undefined };
 }
 
 const bare = (text: string) =>

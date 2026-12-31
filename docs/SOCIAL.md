@@ -6,7 +6,7 @@ Pokedex talks to X, Instagram and YouTube directly. No other service sits in bet
 | --- | --- | --- | --- |
 | X | text, pictures, video, threads | once a day, posts of the last 8 days (90 the first time) | US$0.015 a post, US$0.20 with a link in it, US$0.001 per post read ([prices](https://docs.x.com/x-api/getting-started/pricing), December 2026) |
 | Instagram | Reels, pictures, carousels | every 3 hours, last 50 posts (views are refreshed for 35 days, then kept) | free |
-| YouTube | no, by hand | every 3 hours, last 50 videos | free |
+| YouTube | a reminder, by hand | every 3 hours, last 50 videos | free |
 
 YouTube uploads stay by hand because Google keeps every upload from an app it has not audited private.
 
@@ -51,11 +51,17 @@ If a profile is missing on Meta's screen, it is a personal account or it belongs
 
 ## How posting works
 
-- A Roadmap piece for X or Instagram gets a **Post to …** button. It asks once, with the account, what goes out and the price.
+- A Roadmap piece gets a **Post or schedule** button. Pick the platforms, the account and the text for each, then **Now** or a day and time (São Paulo time). It shows the price before you confirm. Nothing goes out without that tap: a brief cannot schedule.
+- One piece can go to several platforms. Each has its own row, text and state, so one can fail while another goes out. The piece pays its XP once.
+- X takes 4 pictures or 1 video a post, so of a longer carousel the first 4 go out there. The sheet says so.
+- YouTube and TikTok are **reminders**: at the time you get a push, and the piece has the text to copy, the video to save and "I posted it". Google and TikTok keep uploads from apps they have not audited private.
+- The text and files are fixed when you schedule. While a piece waits it can't be edited, and a new brief leaves it alone. Change it with **Change**, or **Take it off**.
+- A server timer sends what is due every 15 seconds, so your phone can be off. If the server was down and a post is more than an hour late, it does not go out, and you get a push to pick a new time.
 - An Instagram piece posts its **Caption** part with the files you added. Pictures on a script or shot list stay out of it. Add the finished video or pictures on the piece first (MP4, MOV, JPG or PNG, up to 300 MB each). PNG is turned into JPEG on the way, as Instagram takes nothing else.
 - Sending runs on the server, so you can close the app. If something goes wrong you get a push.
 - A post is never sent twice on purpose. When a platform refuses, the next try goes on after the last post that went out. When it gives no answer, or Pokedex restarts in the middle, the piece is locked and the next try first looks at your profile, a minute later at the earliest.
-- While a piece is going out, may be out, or is half out, a new brief leaves it alone and lists it under `kept`.
+- When one platform fails or gives no answer, its own row has the way out: try again, **It is out**, or **Skip it** if nothing went out. A piece the app put out on one of several platforms can no longer be marked as not posted, as it would go out there twice.
+- While a piece is scheduled, going out, may be out, or is half out, a new brief leaves it alone and lists it under `kept`.
 - Posted pieces land in Posted, pay their XP and are counted from then on.
 
 ## How counting works

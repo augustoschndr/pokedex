@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hasLink, planPost, reading, readPostLink, samePost, sameText, threadReplies, timesUsual, xCost, xLength } from '../src/lib/social.ts';
+import { hasLink, planFor, planPost, reading, readPostLink, samePost, sameText, threadReplies, timesUsual, xCost, xLength } from '../src/lib/social.ts';
 
 test('X length: links are 23, emoji 2, plain letters 1', () => {
 	assert.equal(xLength('hello'), 5);
@@ -30,6 +30,26 @@ test('the plan says what goes out and what blocks it', () => {
 	assert.equal(planPost('Instagram', [{ label: 'Script', text: 's', media: [] }, { label: 'Slides', text: 's', media: [] }]), null);
 	assert.equal(planPost('YouTube', reel), null);
 	assert.equal(planPost(null, reel), null);
+});
+
+test('one piece goes to other platforms with its caption and files', () => {
+	const five = [{ label: 'Caption', text: 'Brasília', media: ['1.jpg', '2.jpg', '3.jpg', '4.jpg'] }, { label: 'Slide 5', text: 'The last', media: ['5.jpg'] }];
+	assert.equal(planFor('instagram', 'Instagram', five)?.parts[0].media.length, 5);
+	const x = planFor('x', 'Instagram', five);
+	assert.deepEqual([x?.parts[0].media.length, x?.problems.length, x?.note?.includes('first 4')], [4, 0, true]);
+	assert.equal(planFor('youtube', 'Instagram', five), null);
+	const thread = [{ text: 'One', media: ['a.mp4'] }, { text: 'Two', media: [] }];
+	assert.deepEqual(planFor('instagram', 'X', thread)?.parts, [{ text: 'One\n\nTwo', media: ['a.mp4'] }]);
+	assert.equal(planFor('x', 'X', thread, { text: 'ignored' })?.parts.length, 2);
+	assert.deepEqual(planFor('tiktok', 'X', thread, { text: 'Mine' })?.parts, [{ text: 'Mine', media: ['a.mp4'] }]);
+	assert.equal(planFor('instagram', 'X', [{ text: 'Only words', media: [] }])?.needsMedia, true);
+	assert.equal(planFor('x', 'Instagram', five, { text: ' ' })?.problems.length, 1);
+	assert.equal(planFor('x', 'YouTube', [{ label: 'Script', text: 's', media: [] }, { label: 'Notes', text: 'n', media: [] }]), null);
+	const filmed = [{ label: 'Script', text: 's', media: ['ref.png', 'own-1.mp4'] }, { label: 'Notes', text: 'n', media: [] }];
+	assert.deepEqual(planFor('youtube', 'YouTube', filmed)?.parts, [{ text: '', media: ['own-1.mp4'] }], 'the script is not the text, your video goes along');
+	assert.deepEqual(planFor('instagram', 'YouTube', filmed, { text: 'Hi' })?.problems, []);
+	assert.deepEqual(planFor('instagram', 'YouTube', filmed)?.problems, ['Write the text first.']);
+	assert.ok(planFor('youtube', 'YouTube', [{ label: 'Script', text: 's', media: [] }, { label: 'Notes', text: 'n', media: [] }]));
 });
 
 test('a published post finds its logged text', () => {

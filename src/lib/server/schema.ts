@@ -273,7 +273,7 @@ export const ingestSchema = z.object({
 				note: text.optional(),
 				format: id.optional(),
 				posts: z
-					.array(z.object({ label: z.string().trim().min(1).max(40).optional(), text: z.string().min(1).max(4000), media: z.array(z.string().regex(MEDIA_NAME)).max(4).default([]) }))
+					.array(z.object({ label: z.string().trim().min(1).max(40).optional(), text: z.string().min(1).max(4000), media: z.array(z.string().regex(MEDIA_NAME)).max(10).default([]) }))
 					.min(1)
 					.max(25),
 				archived: z.boolean().optional(),

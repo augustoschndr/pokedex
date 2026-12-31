@@ -3,12 +3,12 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
-	import { formatShort } from '$lib/calendar';
+	import { formatShort, whenOf } from '$lib/calendar';
 	import AddMedia from '$lib/components/AddMedia.svelte';
 	import NextUp from '$lib/components/NextUp.svelte';
 	import Notes from '$lib/components/Notes.svelte';
 	import PublishCard from '$lib/components/PublishCard.svelte';
-	import { isVideo, planPost, PLATFORM_NAME, X_LIMIT, xLength } from '$lib/social';
+	import { byHand, isVideo, ownTarget, planFor, X_LIMIT, xLength } from '$lib/social';
 	import { scriptReader } from '$lib/script-reader';
 	import Won from '$lib/components/Won.svelte';
 	import { keepForm } from '$lib/keep-form';
@@ -23,18 +23,23 @@
 	const heading = (i: number) => piece.posts[i].label ?? (many ? `${i + 1} of ${piece.posts.length}` : '');
 	const thread = $derived(many && !piece.posts.some((post) => post.label));
 	const src = (name: string) => `/api/v1/media/${name}`;
-	const plan = $derived(planPost(piece.channel, piece.posts));
-	const sending = $derived(data.publish?.status === 'sending');
-	/** Going out, or maybe out: its words and files stay as they were sent. */
-	const locked = $derived(sending || data.publish?.status === 'unsure');
+	const own = $derived(ownTarget(piece.channel));
+	const plan = $derived(own && planFor(own, piece.channel, piece.posts));
+	const is = (...status: string[]) => data.outs.some((o) => status.includes(o.status));
+	const sending = $derived(is('sending'));
+	/** Has a time, is going out, or maybe out: its words and files stay as you approved them. */
+	const locked = $derived(sending || is('scheduled', 'reminded', 'unsure'));
+	const ownOut = $derived(data.outs.find((o) => o.platform === own));
 
-	// A video takes minutes, so the page asks how it is going until it is out.
+	// A video takes minutes, so the page asks how it is going until it is out. While one waits for its time, it looks now and then.
+	const every = $derived(sending ? 2500 : is('scheduled') ? 15_000 : 0);
 	$effect(() => {
-		if (!sending) return;
+		if (!every) return;
 		const timer = setInterval(async () => {
+			const before = piece.posted_day;
 			await invalidateAll();
-			if (data.publish?.status === 'sent') won = true;
-		}, 2500);
+			if (!before && piece.posted_day) won = true;
+		}, every);
 		return () => clearInterval(timer);
 	});
 
@@ -49,13 +54,16 @@
 	let error = $state('');
 	let won = $state(false);
 
-	async function copy(index: number, text: string) {
+	/** `index` is the post it belongs to, or -1 for one that shows its own answer. */
+	async function copy(index: number, text: string): Promise<boolean> {
 		error = '';
 		try {
 			await navigator.clipboard.writeText(text);
 			copied = index;
+			return true;
 		} catch {
 			error = 'The browser blocked the copy. Press and hold the text instead.';
+			return false;
 		}
 	}
 
@@ -90,7 +98,7 @@
 	<Back href="/roadmap" label="Roadmap" />
 	<h1 style="margin-top: 16px">{piece.title}</h1>
 	<div class="chips">
-		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
+		{#if piece.posted_day}<span class="chip">Posted {formatShort(piece.posted_day)}</span>{:else if piece.goes_at}<span class="chip">Goes out {whenOf(piece.goes_at)}</span>{:else if piece.post_on}<span class="chip">{formatShort(piece.post_on)}</span>{/if}
 		{#if piece.brand}<span class="chip">{piece.brand}</span>{/if}
 		{#if piece.channel}<span class="chip">{piece.channel}</span>{/if}
 		{#if thread}<span class="chip">Thread of {piece.posts.length}</span>{/if}
@@ -156,17 +164,13 @@
 			{/each}
 		</ol>
 		<div class="act">
-		{#if plan?.platform === 'instagram' && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
-		{#if data.publish?.status === 'sent' && data.publish.url}
-			<p class="see"><a class="pill secondary" href={data.publish.url} target="_blank" rel="noreferrer">See it on {PLATFORM_NAME[data.publish.platform]}</a></p>
-		{:else if plan && !piece.posted_day}
-			<PublishCard {piece} publish={data.publish} accounts={data.accounts} last={data.lastAccount} missing={data.missing > 0} />
-		{/if}
+		{#if plan && (plan.platform === 'instagram' || byHand(plan.platform)) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} />{/if}
+		<PublishCard {piece} outs={data.outs} accounts={data.accounts} last={data.last} missing={data.missing > 0} now={data.now} {save} {copy} onposted={() => (won = true)} />
 		{#if piece.posted_day}
 			<NextUp except={piece.id} />
 			<a class="row brought" href="/learn/review"><div class="row-main"><p class="row-title">What it brought</p><p class="row-sub">Log its replies, chats and clients</p></div><span class="row-end"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg></span></a>
-			<form class="undo" method="POST" action="?/unpost" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : ''))}><button class="text-btn">It did not go out after all</button></form>
-		{:else if !sending}
+			{#if !data.keepsPosted}<form class="undo" method="POST" action="?/unpost" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : ''))}><button class="text-btn">It did not go out after all</button></form>{/if}
+		{:else if !sending && (!ownOut || ownOut.status === 'failed')}
 			<form
 				class="finish"
 				method="POST"
@@ -176,7 +180,7 @@
 					error = end === 'offline' ? OFFLINE : '';
 				})}
 			>
-				{#if data.accounts.length}<button class="text-btn">I posted it by hand · +{POST_XP} XP</button>{:else}<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>{/if}
+				{#if ownOut}<!-- Its row above has the way out. -->{:else if plan && !plan.needsMedia}<button class="text-btn">I posted it by hand · +{POST_XP} XP</button>{:else}<button class="pill-btn"><span>I posted it · +{POST_XP} XP</span><span class="arr" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9h10M10 5l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></span></button>{/if}
 				{#if !locked}<button class="text-btn" type="button" onclick={() => { drafts = piece.posts.map((p) => p.text); editing = true; }}>Edit the text</button>{/if}
 			</form>
 		{/if}
@@ -208,7 +212,6 @@
 	.post-text { font-size: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 	img, video { display: block; width: 100%; height: auto; margin-top: 16px; border-radius: 12px; background: var(--fill); }
 	.post-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-	.see { margin-top: 24px; text-align: center; }
 	.undo { margin-top: 8px; text-align: center; }
 	.finish { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 24px; }
 	.edit-label { display: flex; justify-content: space-between; margin: 24px 0 8px; font-size: 14px; font-weight: 500; }

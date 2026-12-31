@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
 import { mediaFile, mediaType, publicMediaOk, saveMedia } from '$lib/server/media';
+import { mediaLocked } from '$lib/server/publish';
 import type { RequestHandler } from './$types';
 
 /** Uploads one picture or video for a piece. The body is the file itself, up to BODY_SIZE_LIMIT. */
@@ -20,6 +21,8 @@ export const PUT: RequestHandler = async ({ params, request, getClientAddress })
 	if (!mediaType(params.name)) return json({ ok: false, error: 'use a png, jpg, webp, mp4 or mov name' }, 400);
 	const bytes = Buffer.from(await request.arrayBuffer());
 	if (!bytes.length) return json({ ok: false, error: 'empty' }, 400);
+	const now = mediaFile(params.name);
+	if (now && mediaLocked(params.name) && !fs.readFileSync(now.file).equals(bytes)) return json({ ok: false, error: 'this file is on a scheduled post, use a new name' }, 409);
 	saveMedia(params.name, bytes);
 	return json({ ok: true, name: params.name, size: bytes.length });
 };

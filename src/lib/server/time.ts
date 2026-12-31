@@ -8,6 +8,16 @@ export function nowMs(): number {
 	return Date.now();
 }
 
+/** The instant of a day and time on the clock of the app's zone. Null when it is not a real one. */
+export function zonedEpoch(day: string, time: string, zone = timeZone()): number | null {
+	const wall = Date.parse(`${day}T${time}:00Z`);
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(time) || Number.isNaN(wall)) return null;
+	// Twice, as the offset can differ between the guess and the answer around a clock change.
+	const offset = (at: number) => Date.parse(`${formatInZone(at, zone).slice(0, 19)}Z`) - at;
+	const at = wall - offset(wall - offset(wall));
+	return formatInZone(at, zone).startsWith(`${day}T${time}`) ? at : null;
+}
+
 /** Format an instant as ISO-8601 with the zone's numeric offset, e.g. 2026-11-20T10:15:00-03:00. */
 export function formatInZone(ms: number, zone = timeZone()): string {
 	const date = new Date(ms);
