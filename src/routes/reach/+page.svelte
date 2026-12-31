@@ -31,6 +31,22 @@
 		if (!some.length) return 'on all your channels';
 		return some.length === 1 ? `${some[0].handle} on ${PLATFORM_NAME[some[0].platform]}` : `on ${some.length} of your channels`;
 	});
+	/** The channels fade out where the row goes on, and the picked one is in sight when the page opens. */
+	function row(node: HTMLElement) {
+		const fade = () => {
+			node.style.setProperty('--l', `${Math.min(48, Math.max(0, node.scrollLeft))}px`);
+			node.style.setProperty('--r', `${Math.min(48, Math.max(0, node.scrollWidth - node.clientWidth - node.scrollLeft))}px`);
+		};
+		const on = node.querySelector<HTMLElement>('[aria-current]');
+		if (on) node.scrollLeft = on.offsetLeft - node.offsetLeft - (node.clientWidth - on.offsetWidth) / 2;
+		const size = new ResizeObserver(fade);
+		size.observe(node);
+		node.addEventListener('scroll', fade, { passive: true });
+		return () => {
+			size.disconnect();
+			node.removeEventListener('scroll', fade);
+		};
+	}
 	// Here and not on the server, as a link you only hover is loaded there too.
 	afterNavigate(({ to }) => {
 		if (to?.url.pathname === '/reach' && to.url.search) document.cookie = `pokedex_reach=${encodeURIComponent(to.url.search.slice(1))}; Path=/reach; Max-Age=31536000; SameSite=Lax`;
@@ -54,7 +70,7 @@
 		<Segments tab="/roadmap" at="/reach" />
 		<h1>Reach <span class="soft">{where}</span></h1>
 		{#if data.picks.length > 1}
-			<nav class="channels" aria-label="Channels" data-drag>
+			<nav class="channels" aria-label="Channels" data-drag {@attach row}>
 				<a class="chip" href={link({ on: null })} aria-current={view.on ? undefined : 'true'} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate>All</a>
 				{#each data.picks as name (name.key)}
 					<a class="chip" href={link({ on: toggled(name.key) })} aria-current={view.on?.includes(name.key) ? 'true' : undefined} data-sveltekit-noscroll data-sveltekit-keepfocus data-sveltekit-replacestate><PlatformIcon platform={name.platform} named={alone(name.platform) && name.platform !== 'x'} />{alone(name.platform) ? (name.platform === 'x' ? '' : PLATFORM_NAME[name.platform]) : name.handle}</a>
@@ -194,8 +210,8 @@
 <style>
 	.head { display: grid; grid-template-columns: minmax(0, 1fr); }
 	.head h1 { overflow-wrap: anywhere; }
-	/* On a phone the channels slide sideways, out to the edge of the screen. */
-	.channels { display: flex; gap: 8px; margin: 20px calc(var(--gutter, 20px) * -1) 0; padding: 0 var(--gutter, 20px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+	/* One row that slides sideways, on a phone out to the edge of the screen. The 4px keep the focus ring whole. */
+	.channels { display: flex; gap: 8px; margin: 16px calc(var(--pad) * -1) -4px; padding: 4px var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 var(--l, 0px), #000 calc(100% - var(--r, 0px)), transparent); }
 	.channels::-webkit-scrollbar { display: none; }
 	.channels .chip, .kind { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; transition: opacity 110ms var(--ease); }
 	.channels .chip[aria-current], .kind.is-on { background: var(--ink); color: var(--bg); }
@@ -258,7 +274,7 @@
 		.head { grid-template: 'views also' 'title title' 'channels channels' / minmax(0, 1fr) auto; column-gap: 24px; }
 		.head > :global(.segments) { grid-area: views; }
 		.head h1 { grid-area: title; }
-		.channels { grid-area: channels; flex-wrap: wrap; margin-inline: 0; padding: 0; }
+		.channels { grid-area: channels; justify-self: start; max-width: calc(100% + 8px); margin-inline: -4px; padding: 4px; }
 		.also { grid-area: also; align-self: start; margin: 4px 0 0; }
 		.first { display: grid; gap: 16px; margin-top: 20px; }
 		.more { margin-top: 16px; }
@@ -275,7 +291,7 @@
 	}
 	@media (min-width: 1100px) {
 		.head { column-gap: 16px; grid-template: 'views views also' 'title channels channels' / minmax(0, auto) minmax(0, 1fr) auto; }
-		.channels { align-self: end; justify-content: flex-end; gap: 6px; }
+		.channels { align-self: end; justify-self: end; gap: 6px; }
 		.channels .chip { padding: 0 14px; }
 	}
 	@media (pointer: fine) { .kind select { font-size: 14px; } }
