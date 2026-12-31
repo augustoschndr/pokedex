@@ -94,9 +94,9 @@ export const GRAPH = 'https://graph.facebook.com/v26.0';
 
 const env = (key: string) => process.env[key]?.trim() || '';
 
-/** What you sign in to: two platforms, and Figma for the slides. */
-export type SignIn = 'x' | 'instagram' | 'figma';
-export const SIGN_INS: Record<SignIn, string> = { x: 'X', instagram: 'Instagram', figma: 'Figma' };
+/** What you sign in to: three platforms, and Figma for the slides. */
+export type SignIn = 'x' | 'instagram' | 'tiktok' | 'figma';
+export const SIGN_INS: Record<SignIn, string> = { x: 'X', instagram: 'Instagram', tiktok: 'TikTok', figma: 'Figma' };
 export const isSignIn = (name: string): name is SignIn => name in SIGN_INS;
 
 export const configured = (platform: Platform | 'figma'): boolean =>
@@ -106,7 +106,9 @@ export const configured = (platform: Platform | 'figma'): boolean =>
 		? Boolean(env('X_CLIENT_ID') && env('X_CLIENT_SECRET'))
 		: platform === 'instagram'
 			? Boolean(env('META_APP_ID') && env('META_APP_SECRET') && env('META_CONFIG_ID'))
-			: Boolean(env('YOUTUBE_API_KEY') && env('YOUTUBE_CHANNEL'));
+			: platform === 'tiktok'
+				? Boolean(env('TIKTOK_CLIENT_KEY') && env('TIKTOK_CLIENT_SECRET'))
+				: Boolean(env('YOUTUBE_API_KEY') && env('YOUTUBE_CHANNEL'));
 
 export type Account = {
 	user_id: string;
@@ -180,6 +182,7 @@ export function signInUrl(userId: string, platform: SignIn): string {
 	if (platform === 'x') {
 		return `https://x.com/i/oauth2/authorize?${new URLSearchParams({ ...common, client_id: env('X_CLIENT_ID'), scope: X_SCOPES, code_challenge: challenge, code_challenge_method: 'S256' })}`;
 	}
+	if (platform === 'tiktok') return `https://www.tiktok.com/v2/auth/authorize/?${new URLSearchParams({ ...common, client_key: env('TIKTOK_CLIENT_KEY'), scope: 'user.info.basic,user.info.profile,video.list' })}`;
 	// prompt=login offers the Instagram sign-in too, also when Facebook is open in this browser. What it may do is set in the configuration.
 	return `https://www.facebook.com/dialog/oauth?${new URLSearchParams({ ...common, client_id: env('META_APP_ID'), config_id: env('META_CONFIG_ID'), prompt: 'login' })}`;
 }
@@ -215,6 +218,14 @@ export async function finishSignIn(platform: SignIn, state: string, code: string
 		firstCount(row.user_id, 'x', me.id);
 		return `@${me.username}`;
 	}
+	if (platform === 'tiktok') {
+		const t = await tiktokToken(grant);
+		if (!String(t.scope).split(',').includes('video.list')) throw new Refused("Leave access to your videos on, on TikTok's screen.", 400);
+		const me = tiktokData(await call('https://open.tiktokapis.com/v2/user/info/?fields=open_id,username', { headers: bearer(t.access_token) })).user;
+		saveAccount(row.user_id, 'tiktok', { id: me.open_id, handle: `@${me.username}`, token: t.access_token, refresh: t.refresh_token, expiresIn: t.expires_in });
+		firstCount(row.user_id, 'tiktok', me.open_id);
+		return `@${me.username}`;
+	}
 	// One sign-in covers every profile you tick on Meta's screen, and they share its key.
 	const t = await call(`${GRAPH}/oauth/access_token?${new URLSearchParams({ ...grant, client_id: env('META_APP_ID'), client_secret: env('META_APP_SECRET') })}`);
 	const mine = ((await call(`${GRAPH}/me/assigned_instagram_accounts?fields=id,username&limit=100`, { headers: bearer(t.access_token) })).data ?? []) as Answer[];
@@ -222,6 +233,17 @@ export async function finishSignIn(platform: SignIn, state: string, code: string
 	for (const { id, username } of mine) saveAccount(row.user_id, 'instagram', { id: String(id), handle: `@${username}`, token: t.access_token, expiresIn: t.expires_in });
 	firstCount(row.user_id, 'instagram', ...mine.map((m) => String(m.id)));
 	return mine.map((m) => `@${m.username}`).join(', ');
+}
+
+/** TikTok can say no with a 200, on both of its shapes of answer. */
+async function tiktokToken(grant: Record<string, string>): Promise<Answer> {
+	const t = await call('https://open.tiktokapis.com/v2/oauth/token/', { method: 'POST', body: new URLSearchParams({ ...grant, client_key: env('TIKTOK_CLIENT_KEY'), client_secret: env('TIKTOK_CLIENT_SECRET') }) });
+	if (!t.access_token) throw new Refused(reason(t, 400), grant.grant_type === 'refresh_token' ? 401 : 400);
+	return t;
+}
+function tiktokData(body: Answer): Answer {
+	if (body.error?.code && body.error.code !== 'ok') throw new Refused(reason(body, 400), body.error.code === 'access_token_invalid' ? 401 : 400);
+	return body.data ?? {};
 }
 
 const tried = new Map<string, number>();
@@ -259,6 +281,14 @@ async function renew({ user_id, platform, account_id }: Account): Promise<string
 		const refresh = unlock(a.refresh);
 		const t = await call('https://api.figma.com/v1/oauth/refresh', { method: 'POST', headers: basic('FIGMA'), body: new URLSearchParams({ refresh_token: refresh }) });
 		store(t.access_token, t.refresh_token ?? refresh, t.expires_in ?? 90 * 86_400);
+		return t.access_token;
+	}
+	if (platform === 'tiktok') {
+		if (left > 5 * 60_000) return unlock(a.token);
+		if (!a.refresh) throw new Refused('Sign in again', 401);
+		const refresh = unlock(a.refresh);
+		const t = await tiktokToken({ grant_type: 'refresh_token', refresh_token: refresh });
+		store(t.access_token, t.refresh_token ?? refresh, t.expires_in ?? 86_400);
 		return t.access_token;
 	}
 	// Instagram's lasts as long as the Meta configuration says. When it ends, you sign in again.
@@ -370,6 +400,21 @@ async function readPosts(account: Account, since: number): Promise<Remote[]> {
 			})
 			.filter((m) => m.at >= since);
 	}
+	if (account.platform === 'tiktok') {
+		const headers = { ...bearer(await freshToken(account)), 'content-type': 'application/json' };
+		const videos: Answer[] = [];
+		// 20 a page is TikTok's most, and a page can hold less. Goes on to 50, as `keepPosts` takes fewer for all there is.
+		for (let page = 0, cursor: number | undefined; videos.length < 50; page++) {
+			if (page === 20) throw new Error('it sends almost empty pages');
+			const data = tiktokData(await call('https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,view_count,like_count,comment_count', { method: 'POST', headers, body: JSON.stringify({ max_count: 20, cursor }) }));
+			videos.push(...(data.videos ?? []));
+			if (!data.has_more) break;
+			cursor = data.cursor;
+		}
+		return videos
+			.map((v) => ({ id: String(v.id), keys: [String(v.id)], url: v.share_url ?? '', text: v.video_description || v.title || '', at: v.create_time * 1000, replies: v.comment_count ?? 0, likes: v.like_count ?? null, views: v.view_count ?? null, kind: 'video' as PostKind, picture: v.cover_image_url ?? null }))
+			.filter((v) => v.at >= since);
+	}
 	const key = { 'x-goog-api-key': env('YOUTUBE_API_KEY') };
 	// Every channel's uploads are a playlist named after it: UC… becomes UU….
 	const list = await call(`https://www.googleapis.com/youtube/v3/playlistItems?${new URLSearchParams({ part: 'contentDetails', maxResults: '50', playlistId: account.account_id.replace(/^UC/, 'UU') })}`, { headers: key });
@@ -470,7 +515,7 @@ export function noteProblem(account: Account, error: unknown): void {
 	if (!before && !said) void pushToUser(account.user_id, { title: `${account.platform === 'figma' ? 'Figma' : PLATFORM_NAME[account.platform]} stopped answering`, body: `${account.handle}: ${text}`, url: '/settings/accounts' }).catch(() => undefined);
 }
 
-const EVERY: Record<Platform, number> = { x: DAY, instagram: 3 * 3_600_000, youtube: 3 * 3_600_000 };
+const EVERY: Record<Platform, number> = { x: DAY, instagram: 3 * 3_600_000, youtube: 3 * 3_600_000, tiktok: 3 * 3_600_000 };
 
 /** Reads every account that is due. `now` reads them all, for the button. */
 export async function countReplies(userId: string, now = false): Promise<string[]> {
@@ -498,10 +543,19 @@ export async function countReplies(userId: string, now = false): Promise<string[
 	return problems;
 }
 
+/** TikTok's app copies a short link. It says where it leads in a header, and nothing else is opened. */
+async function openShort(link: string): Promise<string> {
+	const short = /^https:\/\/(?:(?:vm|vt)\.tiktok\.com|(?:www\.)?tiktok\.com\/t)\/[\w-]+/.exec(link.trim())?.[0];
+	if (!short) return link;
+	const stub = process.env.SOCIAL_STUB;
+	const response = await fetch(stub ? short.replace('https://', `${stub}/`) : short, { redirect: 'manual', signal: AbortSignal.timeout(10_000) }).catch(() => null);
+	return response?.headers.get('location') ?? link;
+}
+
 /** You pasted a post's link: finds it among your own posts and counts it from now on. Returns what went wrong, or null. */
 export async function linkByUrl(userId: string, postId: number, link: string): Promise<string | null> {
-	const target = readPostLink(link);
-	if (!target) return 'That is not a link to a post on X, Instagram or YouTube.';
+	const target = readPostLink(await openShort(link));
+	if (!target) return 'That is not a link to a post on X, Instagram, YouTube or TikTok.';
 	const row = db().prepare('SELECT day FROM post_log WHERE user_id = ? AND id = ?').get(userId, postId) as { day: string } | undefined;
 	if (!row) return 'That post is gone.';
 	const mine = accounts(userId).filter((a) => a.platform === target.platform && configured(a.platform));

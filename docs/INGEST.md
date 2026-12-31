@@ -194,7 +194,7 @@ Read them at the start of every update, change what they ask for, and answer wit
 
 ### Claude's reading
 
-The Posted page (`/published`) opens with Claude's reading of all of it: the newest note whose id starts with `reading-`, such as `reading-2026-12-28`. Send one with the Sunday answer, and when something clearly changed, not every day. Keep it to two to four plain sentences: what worked and why, what did not, and the one thing to do next. Name posts by their first words, and only claim what the numbers show.
+The Reach page (`/reach`) shows Claude's reading of all of it: the newest note whose id starts with `reading-`, such as `reading-2026-12-28`. Send one with the Sunday answer, and when something clearly changed, not every day. Keep it to two to four plain sentences: what worked and why, what did not, and the one thing to do next. Name posts by their first words, and only claim what the numbers show.
 
 The Sunday review (`/learn/review`) ends with a note to Claude that starts `Sunday review, next week:`. Answer it by reading the week's posts here, keeping the formats and topics that brought conversations and clients, and sending next week's pieces in the next ingest.
 

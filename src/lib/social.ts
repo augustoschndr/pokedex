@@ -1,11 +1,11 @@
-/** What the app knows about X, Instagram and YouTube without asking them. Pure, so the screen and the server agree. */
-export type Platform = 'x' | 'instagram' | 'youtube';
-export const PLATFORM_NAME: Record<Platform, string> = { x: 'X', instagram: 'Instagram', youtube: 'YouTube' };
+/** What the app knows about X, Instagram, YouTube and TikTok without asking them. Pure, so the screen and the server agree. */
+export type Platform = 'x' | 'instagram' | 'youtube' | 'tiktok';
+export const PLATFORM_NAME: Record<Platform, string> = { x: 'X', instagram: 'Instagram', youtube: 'YouTube', tiktok: 'TikTok' };
 
 /** Where a post can go. YouTube and TikTok hide what an unaudited app uploads, so there Pokedex reminds you and you post it. */
-export type Target = Platform | 'tiktok';
+export type Target = Platform;
 export const TARGETS = ['instagram', 'x', 'youtube', 'tiktok'] as const satisfies Target[];
-export const TARGET_NAME: Record<Target, string> = { ...PLATFORM_NAME, tiktok: 'TikTok' };
+export const TARGET_NAME: Record<Target, string> = PLATFORM_NAME;
 export const byHand = (target: Target): target is 'youtube' | 'tiktok' => target === 'youtube' || target === 'tiktok';
 
 /** What a published post shows first. */
@@ -137,6 +137,7 @@ export function readPostLink(link: string): { platform: Platform; key: string } 
 	const find = (platform: Platform, key: string | null | undefined) => (key ? { platform, key } : null);
 	if (host === 'x.com' || host === 'twitter.com') return find('x', /\/status\/(\d+)/.exec(url.pathname)?.[1]);
 	if (host === 'instagram.com') return find('instagram', /\/(?:p|reels?)\/([\w-]+)/.exec(url.pathname)?.[1]);
+	if (host === 'tiktok.com') return find('tiktok', /\/(?:video|photo)\/(\d+)/.exec(url.pathname)?.[1]);
 	if (host === 'youtu.be') return find('youtube', /^\/([\w-]{6,})/.exec(url.pathname)?.[1]);
 	if (host === 'youtube.com') return find('youtube', url.searchParams.get('v') ?? /^\/(?:shorts|live)\/([\w-]{6,})/.exec(url.pathname)?.[1]);
 	return null;
@@ -160,14 +161,14 @@ export const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'c
 
 type Measured = { platform: Platform; account: string; kind: PostKind; text: string; at: number; views: number | null };
 
-const median = (list: number[]) => {
+export const median = (list: number[]) => {
 	const sorted = [...list].sort((a, b) => a - b);
 	const mid = sorted.length >> 1;
 	return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
 
 /** A post is still collecting views for its first two days, so it is not compared yet. */
-const settledBy = (now: number) => now - 2 * 86_400_000;
+export const settledBy = (now: number) => now - 2 * 86_400_000;
 
 /** Below this there is no "usual" to compare with. */
 const ENOUGH = 4;
@@ -182,7 +183,7 @@ export function timesUsual<T extends Measured>(posts: T[], now: number): (T & { 
 	});
 }
 
-const WORDS: Record<PostKind, string> = { text: 'plain texts', picture: 'pictures', video: 'videos', carousel: 'carousels' };
+export const WORDS: Record<PostKind, string> = { text: 'plain texts', picture: 'pictures', video: 'videos', carousel: 'carousels' };
 
 /** The plain facts across all posts, each a full sentence. Says nothing it has too few posts to say. `stale` accounts could not be read lately, so their silence means nothing. */
 export function reading(posts: (Measured & { times: number | null })[], now: number, stale: string[] = []): string[] {

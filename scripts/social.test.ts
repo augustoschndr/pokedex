@@ -63,6 +63,7 @@ test('a published post finds its logged text', () => {
 test('links read into ids', () => {
 	assert.deepEqual(readPostLink('https://x.com/a/status/123?s=20'), { platform: 'x', key: '123' });
 	assert.deepEqual(readPostLink('https://www.instagram.com/reel/DAb_1-x/?igsh=1'), { platform: 'instagram', key: 'DAb_1-x' });
+	assert.deepEqual(readPostLink('https://www.tiktok.com/@baltha/video/7001?is_from_webapp=1'), { platform: 'tiktok', key: '7001' });
 	assert.deepEqual(readPostLink('https://youtube.com/shorts/abcdefghijk'), { platform: 'youtube', key: 'abcdefghijk' });
 	assert.deepEqual(readPostLink('https://www.youtube.com/watch?v=abcdefghijk&t=1'), { platform: 'youtube', key: 'abcdefghijk' });
 	assert.equal(readPostLink('https://example.com/status/1'), null);

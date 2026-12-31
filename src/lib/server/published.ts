@@ -40,7 +40,7 @@ export function keepPosts(account: Account, posts: Remote[], start: number): voi
 			   replies = excluded.replies, likes = excluded.likes, views = COALESCE(excluded.views, views), epoch = excluded.epoch`
 		);
 		for (const p of posts) put.run(account.user_id, account.platform, p.id, account.account_id, p.url, p.shown ?? p.text, p.kind, p.replies, p.likes, p.views, p.at, nowMs());
-		// Instagram and YouTube answer with everything up to 50; X only with its last days.
+		// The others answer with everything up to 50; X only with its last days.
 		const from = account.platform !== 'x' && posts.length < 50 ? 0 : Math.min(...posts.map((p) => p.at));
 		// A row written after this read began came from a newer one, so it is not deleted, only unknown here.
 		const old = db().prepare('SELECT remote_id, picture FROM remote_post WHERE user_id = ? AND platform = ? AND account_id = ? AND at_epoch >= ? AND epoch < ?').all(...mine, from, start) as { remote_id: string; picture: string | null }[];
@@ -70,15 +70,15 @@ export function dropPosts(userId: string, platform: string, accountId: string): 
 	for (const { picture } of rows) if (picture) removeMedia(picture);
 }
 
-/** Every post on your connected accounts, newest first, each measured against its account's usual. */
-export function publishedPosts(userId: string) {
+/** The posts on your connected accounts, newest first, each measured against its account's usual. */
+export function publishedPosts(userId: string, limit = 600) {
 	const rows = db()
 		.prepare(
 			`SELECT r.platform, r.remote_id, a.handle AS account, r.url, r.text, r.kind, r.picture, r.replies, r.likes, r.views, r.at_epoch, r.epoch, l.post_id
 			 FROM remote_post r JOIN social_account a USING (user_id, platform, account_id) LEFT JOIN post_link l USING (user_id, platform, remote_id)
-			 WHERE r.user_id = ? ORDER BY r.at_epoch DESC LIMIT 600`
+			 WHERE r.user_id = ? ORDER BY r.at_epoch DESC LIMIT ?`
 		)
-		.all(userId) as Row[];
+		.all(userId, limit) as Row[];
 	return timesUsual(rows.map(({ remote_id, at_epoch, epoch, post_id, ...r }) => ({ ...r, id: remote_id, at: at_epoch, day: formatInZone(at_epoch, timeZone()).slice(0, 10), read: epoch, postId: post_id })), nowMs());
 }
 export type PublishedPost = ReturnType<typeof publishedPosts>[number];

@@ -24,7 +24,7 @@
 	{/if}
 
 	{#if !data.names.length}
-		<p class="lede" style="margin-top: 12px">Connect X, Instagram or YouTube and every post you published shows here, with its picture and its numbers.</p>
+		<p class="lede" style="margin-top: 12px">Connect X, Instagram, YouTube or TikTok and every post you published shows here, with its picture and its numbers.</p>
 		<a class="pill connect" href="/settings/accounts">Connect accounts</a>
 	{:else}
 		{#if data.names.length > 1}
@@ -45,19 +45,6 @@
 			<div class="lstat" class:is-hot={m.chats > 0}><b>{m.chats}</b><span>{m.chats === 1 ? 'chat' : 'chats'}</span></div>
 			<div class="lstat" class:is-hot={m.clients > 0}><b>{m.clients}</b><span>{m.clients === 1 ? 'client' : 'clients'}</span></div>
 		</div>
-
-		{#if (data.claude && !data.picked) || data.lines.length}
-			<section class="section">
-				<h2>Reading</h2>
-				{#if data.claude && !data.picked}
-					<p class="claude">{data.claude.text}</p>
-					<p class="small muted by">Claude, {formatShort(data.claude.day)}</p>
-				{/if}
-				{#if data.lines.length}
-					<ul class="lines">{#each data.lines as line (line)}<li>{line}</li>{/each}</ul>
-				{/if}
-			</section>
-		{/if}
 
 		<section class="section">
 			<h2>{data.posts.length} {data.posts.length === 1 ? 'post' : 'posts'}</h2>
@@ -125,11 +112,7 @@
 	.lstats { margin-top: 24px; }
 	.is-hot b { color: var(--accent); }
 	.section > h2 { margin-bottom: 12px; }
-	.claude { font-size: 20px; line-height: 1.4; letter-spacing: -0.01em; white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
 	.by { margin-top: 12px; }
-	.lines { margin: 0; padding: 0; list-style: none; }
-	.lines li { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
-	.by + .lines { margin-top: 16px; border-top: 1px solid var(--line); }
 	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 6px; margin: 0; padding: 0; list-style: none; }
 	.grid a { display: grid; gap: 8px; color: var(--ink); text-decoration: none; }
 	.tile { position: relative; display: block; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: var(--fill); }

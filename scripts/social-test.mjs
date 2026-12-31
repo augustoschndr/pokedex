@@ -35,6 +35,7 @@ const x = { posts: [], uploads: new Map(), breakAt: null, tokens: 0 };
 const ig = { containers: new Map(), posts: [], breakPublish: null };
 const pic = await sharp({ create: { width: 900, height: 1200, channels: 3, background: '#c33' } }).png().toBuffer();
 const yt = { comments: '4' };
+const tt = { tokens: 0 };
 
 const server = http.createServer(async (req, res) => {
 	const chunks = [];
@@ -142,6 +143,22 @@ const server = http.createServer(async (req, res) => {
 	if (at === 'GET www.googleapis.com/youtube/v3/channels') return send({ items: url.searchParams.get('forHandle') === '@escape' ? [{ id: 'UCabc' }] : [] });
 	if (at === 'GET www.googleapis.com/youtube/v3/playlistItems') return send({ items: url.searchParams.get('playlistId') === 'UUabc' ? [{ contentDetails: { videoId: 'vid12345678' } }] : [] });
 	if (at === 'GET www.googleapis.com/youtube/v3/videos') return send({ items: [{ id: 'vid12345678', snippet: { title: 'A film with another name', publishedAt: new Date().toISOString() }, statistics: { commentCount: yt.comments } }] });
+	// TikTok says no with a 200 too
+	if (at === 'POST open.tiktokapis.com/v2/oauth/token/') {
+		const ok = body.client_key === 'tk' && body.client_secret === 'ts' && (body.grant_type === 'refresh_token' ? body.refresh_token === `tr${tt.tokens}` : body.code === 'k' && body.redirect_uri === `${origin}/api/v1/social/tiktok/callback`);
+		if (!ok) return send({ error: 'invalid_grant', error_description: 'It is expired' });
+		tt.tokens++;
+		return send({ open_id: 'open-id-tiktok', access_token: `t${tt.tokens}`, refresh_token: `tr${tt.tokens}`, expires_in: 86_400, scope: 'user.info.basic,video.list' });
+	}
+	if (host === 'open.tiktokapis.com' && req.headers.authorization !== `Bearer t${tt.tokens}`) return send({ data: {}, error: { code: 'access_token_invalid', message: 'No' } });
+	if (at === 'GET open.tiktokapis.com/v2/user/info/') return send({ data: { user: { open_id: 'open-id-tiktok', username: 'baltha' } }, error: { code: 'ok', message: '' } });
+	if (at === 'GET vm.tiktok.com/ZMabc') return res.writeHead(301, { location: 'https://www.tiktok.com/@baltha/video/7001?_r=1' }).end();
+	if (at === 'POST open.tiktokapis.com/v2/video/list/') {
+		const video = (id) => ({ id, title: '', video_description: `Clip ${id}`, create_time: Math.floor(Date.now() / 1000) - 3600, cover_image_url: 'https://cdn.test/pic.png', share_url: `https://www.tiktok.com/@baltha/video/${id}`, view_count: 700, like_count: 8, comment_count: 3 });
+		// Four short pages of 16, and more behind them
+		if (tt.many) return send({ data: { videos: Array.from({ length: 16 }, (_, i) => ({ ...video(String(7001 + (body.cursor ?? 0) + i)), create_time: Math.floor(Date.now() / 1000) - 3600 - (body.cursor ?? 0) - i })), cursor: (body.cursor ?? 0) + 16, has_more: true }, error: { code: 'ok' } });
+		return send({ data: body.cursor ? { videos: [video('7002')], has_more: false } : { videos: [video('7001')], cursor: 5, has_more: true }, error: { code: 'ok', message: '' } });
+	}
 	send({ error: `no stand-in for ${at}` }, 404);
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -156,7 +173,7 @@ async function start() {
 		env: {
 			...process.env, NODE_ENV: 'production', PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin, DATABASE_PATH: dbPath, INGEST_TOKEN: token, SESSION_SECRET: sessionSecret,
 			VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: 'mailto:test@example.com', WEBAUTHN_RP_ID: '127.0.0.1', TZ: 'America/Sao_Paulo', SEED_DEMO: '0', BODY_SIZE_LIMIT: '8388608',
-			SOCIAL_STUB: `http://127.0.0.1:${server.address().port}`, X_CLIENT_ID: 'xid', X_CLIENT_SECRET: 'xs', META_APP_ID: 'mid', META_APP_SECRET: 'ms', META_CONFIG_ID: 'mc', YOUTUBE_API_KEY: 'yk', FIGMA_CLIENT_ID: 'fid', FIGMA_CLIENT_SECRET: 'fs', YOUTUBE_CHANNEL: 'escape'
+			SOCIAL_STUB: `http://127.0.0.1:${server.address().port}`, X_CLIENT_ID: 'xid', X_CLIENT_SECRET: 'xs', META_APP_ID: 'mid', META_APP_SECRET: 'ms', META_CONFIG_ID: 'mc', YOUTUBE_API_KEY: 'yk', TIKTOK_CLIENT_KEY: 'tk', TIKTOK_CLIENT_SECRET: 'ts', FIGMA_CLIENT_ID: 'fid', FIGMA_CLIENT_SECRET: 'fs', YOUTUBE_CHANNEL: 'escape'
 		},
 		stdio: ['ignore', 'pipe', 'pipe']
 	});
@@ -604,7 +621,7 @@ try {
 	assert.equal((await sharp(Buffer.from(await (await get(`/api/v1/media/${picture}`)).arrayBuffer())).metadata()).width, 720);
 	assert.equal((await fetch(`${origin}/api/v1/media/${picture}`)).status, 401);
 	await fetch(`${origin}/api/v1/ingest`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'b2', type: 'ad_hoc', notes: [{ id: 'reading-1', text: 'The motorcycle posts carry the week.' }] }) });
-	assert.ok((await (await get('/published')).text()).includes('The motorcycle posts carry the week.'));
+	assert.ok((await (await get('/reach')).text()).includes('The motorcycle posts carry the week.'));
 	assert.equal((await act('/published/x/100?/result', { id: t1.id, replies: 20, convos: 2, clients: 0 })).type, 'success');
 	assert.equal((await get('/published/x/nope')).status, 404);
 	// A read that began before a newer one saved a post must not take that post away
@@ -614,6 +631,27 @@ try {
 	assert.equal((await get('/published/instagram/p2')).status, 404, 'deleted there, gone here');
 	assert.equal((await get('/published/instagram/newer')).status, 200);
 
+	// TikTok: numbers only, both pages of them, and a key that renews itself
+	const toTiktok = new URL((await get('/api/v1/social/tiktok/start')).headers.get('location'));
+	assert.deepEqual([toTiktok.origin, toTiktok.searchParams.get('client_key'), toTiktok.searchParams.get('scope')], ['https://www.tiktok.com', 'tk', 'user.info.basic,user.info.profile,video.list']);
+	assert.match(await callback('tiktok', toTiktok.searchParams.get('state')), /connected=%40baltha/);
+	const clips = () => store.prepare("SELECT remote_id, text, url, replies, likes, views, picture IS NOT NULL AS pic FROM remote_post WHERE platform = 'tiktok' ORDER BY remote_id").all();
+	await until(() => clips().length === 2 && clips().every((c) => c.pic), 'the first count');
+	assert.deepEqual(clips()[0], { remote_id: '7001', text: 'Clip 7001', url: 'https://www.tiktok.com/@baltha/video/7001', replies: 3, likes: 8, views: 700, pic: 1 });
+	store.prepare("UPDATE social_account SET expires_epoch = 1 WHERE platform = 'tiktok'").run();
+	assert.equal((await act('/settings/accounts?/count', {})).type, 'success');
+	assert.equal(tt.tokens, 2, 'renewed once');
+	assert.ok(!(await (await get('/roadmap/s1')).text()).includes('open-id-tiktok'), 'nothing can be posted to it');
+	const loggedClip = Number(store.prepare("INSERT INTO post_log (user_id, lesson_id, text, xp, day, posted_at) VALUES (?, 'clip', 'Clip', 0, date('now'), datetime('now')) RETURNING id").get(user).id);
+	assert.equal((await act('/learn/review?/link', { id: loggedClip, link: 'https://vm.tiktok.com/ZMabc/' })).type, 'success', "the app's short link");
+	store.prepare("INSERT INTO remote_post (user_id, platform, remote_id, account_id, url, text, kind, replies, at_epoch, epoch) VALUES (?, 'tiktok', 'old', 'open-id-tiktok', '', 'Old', 'video', 0, 1, 1)").run(user);
+	tt.many = true;
+	assert.equal((await act('/settings/accounts?/count', {})).type, 'success');
+	assert.deepEqual([clips().length, clips().at(-1).remote_id], [65, 'old'], 'one older than this read stays');
+	tt.many = false;
+	tt.tokens = 9;
+	assert.match(JSON.stringify(await act('/settings/accounts?/count', {})), /TikTok @baltha: sign in again/, 'an ended sign-in says so');
+
 	// A restart in the middle of sending
 	store.prepare("INSERT INTO publish (user_id, piece_id, platform, account_id, status, run, parts_json, state_json, epoch, started_epoch) VALUES (?, 'long', 'x', '77', 'sending', 'gone', '[]', '{\"ids\":[]}', 1, 1)").run(user);
 	await stop();
@@ -621,7 +659,7 @@ try {
 	await get('/roadmap/long');
 	assert.equal(row('long').status, 'unsure');
 
-	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review', '/published', '/published?on=x%3A%40baltha', '/published/x/100', '/published/instagram/p1']) assert.equal((await get(page)).status, 200, page);
+	for (const page of ['/settings/accounts', '/roadmap/t1', '/roadmap/long', '/learn/bank', '/learn/review', '/published', '/published?on=x%3A%40baltha', '/published/x/100', '/published/instagram/p1', '/reach', '/reach?days=30&on=x%3A%40baltha', '/reach?days=365&by=likes&kind=video', '/reach?by=replies&on=x%3A%40baltha&on=tiktok%3A%40baltha', '/reach?days=nope&on=nope&by=nope&kind=nope', '/published/tiktok/7001']) assert.equal((await get(page)).status, 200, page);
 	const exported = await (await get('/api/v1/me/export')).text();
 	assert.ok(exported.includes('"@baltha"') && !/refresh"|"token"/.test(exported), 'the export has no sign-ins');
 	ig.ended = true;
