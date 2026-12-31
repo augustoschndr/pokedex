@@ -244,7 +244,7 @@ export function moveLesson(userId: string, lessonId: string): string | null {
 	const kind = found && kindOf(found.lesson);
 	if ((kind !== 'reel' && kind !== 'film') || !readyIds(userId, [lessonId]).length) return null;
 	return db().transaction(() => {
-		const id = addDish(userId, assemble(found!.lesson, lessonDrafts(userId, lessonId)), kind === 'film' ? 'youtube' : 'instagram', found!.lesson.title);
+		const id = addDish(userId, assemble(found!.lesson, lessonDrafts(userId, lessonId)), kind === 'film' ? 'youtube' : 'instagram', { title: found!.lesson.title });
 		db().prepare('DELETE FROM lesson_draft WHERE user_id = ? AND lesson_id = ?').run(userId, lessonId);
 		setMeta(userId, 'lesson_moved', JSON.stringify({ ...movedLessons(userId), [lessonId]: nowIso() }), '');
 		return id;

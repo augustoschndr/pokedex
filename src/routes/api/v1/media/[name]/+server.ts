@@ -3,12 +3,12 @@ import { Readable } from 'node:stream';
 import sharp from 'sharp';
 import { allow, principalForToken } from '$lib/server/db';
 import { clientKey, json, readBearer } from '$lib/server/http';
-import { mediaFile, mediaType, publicMediaOk, saveMedia } from '$lib/server/media';
+import { addNamedChunk, diskFull, mediaFile, mediaType, publicMediaOk, saveMedia, UPLOAD_MAX } from '$lib/server/media';
 import { mediaLocked } from '$lib/server/publish';
 import type { RequestHandler } from './$types';
 
 /** Uploads one picture or video for a piece. The body is the file itself, up to BODY_SIZE_LIMIT. */
-export const PUT: RequestHandler = async ({ params, request, getClientAddress }) => {
+export const PUT: RequestHandler = async ({ params, request, url, getClientAddress }) => {
 	let address = 'unknown';
 	try {
 		address = getClientAddress();
@@ -22,6 +22,14 @@ export const PUT: RequestHandler = async ({ params, request, getClientAddress })
 	const bytes = Buffer.from(await request.arrayBuffer());
 	if (!bytes.length) return json({ ok: false, error: 'empty' }, 400);
 	const now = mediaFile(params.name);
+	// Bigger than one request: in chunks, always under a new name, so nothing that stands on a post changes halfway.
+	if (url.searchParams.has('offset')) {
+		const [offset, size] = ['offset', 'size'].map((key) => Number(url.searchParams.get(key)));
+		if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(size) || size <= offset || size > UPLOAD_MAX) return json({ ok: false, error: 'offset and size' }, 400);
+		if (now) return json({ ok: false, error: 'that name is taken, use a new one' }, 409);
+		if (offset === 0 && diskFull()) return json({ ok: false, error: 'full' }, 507);
+		return json({ ok: true, name: params.name, size: addNamedChunk(params.name, offset, size, bytes) });
+	}
 	if (now && mediaLocked(params.name) && !fs.readFileSync(now.file).equals(bytes)) return json({ ok: false, error: 'this file is on a scheduled post, use a new name' }, 409);
 	saveMedia(params.name, bytes);
 	return json({ ok: true, name: params.name, size: bytes.length });

@@ -3,6 +3,9 @@ import { contentBank, markPosted, moveLesson } from '$lib/server/learn';
 import { addDish, duePiece, freeDay, getPiece, inBank, listDishes, serveDish } from '$lib/server/pieces';
 import { isLocked } from '$lib/server/publish';
 import { resultActions } from '$lib/server/result-actions';
+import { finishUpload, removeMedia } from '$lib/server/media';
+import { wakeClaude } from '$lib/server/wake';
+import { z } from 'zod';
 import { TARGETS } from '$lib/social';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,10 +19,18 @@ export const actions: Actions = {
 	start: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');
 		const form = await request.formData();
+		const voice = z.array(z.object({ upload: z.string(), ext: z.string(), size: z.coerce.number() })).max(5).safeParse(JSON.parse(String(form.get('voice') ?? '[]'))).data;
 		const text = String(form.get('text') ?? '').replaceAll('\r\n', '\n').trim();
 		const target = TARGETS.find((t) => t === form.get('target'));
-		if (!text || text.length > 4000 || !target) return fail(400, { message: 'Write what you want to say first.' });
-		redirect(303, `/roadmap/${addDish(locals.user.id, text, target)}`);
+		if (!voice || (!text && !voice.length) || text.length > 4000 || !target) return fail(400, { message: 'Write it or say it first.' });
+		const audio = voice.map((part) => finishUpload(part.upload, part.ext, part.size, 'voice'));
+		if (audio.includes(null)) {
+			for (const name of audio) if (name) removeMedia(name);
+			return fail(400, { message: 'The recording did not arrive.' });
+		}
+		const id = addDish(locals.user.id, text, target, { idea: { text, audio: audio as string[] } });
+		wakeClaude();
+		redirect(303, `/roadmap/${id}`);
 	},
 	serve: async ({ locals, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');

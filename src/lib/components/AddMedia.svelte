@@ -2,27 +2,14 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 
-	/** `first`: nothing is there yet, so this is the next step. */
-	let { first, any = !first, mine = false }: { first: boolean; /** A file of yours is on it. */ any?: boolean; /** You film this one yourself; a phone offers its camera here. */ mine?: boolean } = $props();
+	import { UploadProblem, uploadFile } from '$lib/upload';
 
-	const CHUNK = 4 * 1024 * 1024;
+	/** `first`: nothing is there yet, so this is the next step. `raw`: footage of yours that Claude edits. */
+	let { first, any = !first, raw = false }: { first: boolean; /** A file of yours is on it. */ any?: boolean; raw?: boolean } = $props();
+
 	let done = $state<number | null>(null);
 	let problem = $state('');
-
-	/** Sends one chunk, twice more if the signal drops. The server says how much it has, so nothing is sent double. */
-	async function send(id: string, file: File, offset: number): Promise<number> {
-		for (let attempt = 0; ; attempt++) {
-			try {
-				// SvelteKit drops a body that comes without a type.
-				const response = await fetch(`/api/v1/me/media/${id}?offset=${offset}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file.slice(offset, offset + CHUNK) });
-				if (!response.ok) throw new Error('refused');
-				return (await response.json()).size;
-			} catch (cause) {
-				if (attempt === 2) throw cause;
-				await new Promise((resolve) => setTimeout(resolve, 1500));
-			}
-		}
-	}
+	const most = $derived(raw ? { size: 4 * 1024 ** 3, says: 'over 4 GB. Send it in two parts.' } : { size: 300 * 1024 * 1024, says: 'over 300 MB, the most Instagram takes.' });
 
 	async function add(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
@@ -30,29 +17,20 @@
 		input.value = '';
 		problem = '';
 		for (const file of files) {
-			if (file.size > 300 * 1024 * 1024) {
-				problem = `${file.name} is over 300 MB, the most Instagram takes.`;
+			if (file.size > most.size) {
+				problem = `${file.name} is ${most.says}`;
 				break;
 			}
 			try {
-				const id = crypto.randomUUID();
 				done = 0;
-				for (let sent = 0; sent < file.size; ) {
-					const next = await send(id, file, sent);
-					if (next <= sent) throw new Error('stuck');
-					sent = next;
-					done = Math.round((sent / file.size) * 100);
-				}
 				const body = new FormData();
-				body.set('upload', id);
-				body.set('ext', file.name.split('.').pop() ?? '');
-				body.set('size', String(file.size));
-				const response = await fetch('?/attach', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+				for (const [key, value] of Object.entries(await uploadFile(file, (percent) => (done = percent)))) body.set(key, value);
+				const response = await fetch(raw ? '?/take' : '?/attach', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
 				const result = deserialize(await response.text());
 				if (result.type !== 'success') throw new Error('refused');
 				await invalidateAll();
-			} catch {
-				problem = `${file.name} did not arrive. Check your connection and add it again.`;
+			} catch (cause) {
+				problem = cause instanceof UploadProblem ? cause.message : `${file.name} did not arrive. Check your connection and add it again.`;
 				break;
 			} finally {
 				done = null;
@@ -63,9 +41,11 @@
 
 <div class="add">
 	<label class="pill" class:secondary={!first} class:is-busy={done !== null}>
-		{done !== null ? `Adding ${done}%` : any ? 'Add another' : mine ? 'Film it or add the video' : 'Add the finished video or pictures'}
-		<input class="visually-hidden" type="file" multiple accept="video/mp4,video/quicktime,image/jpeg,image/png" disabled={done !== null} onchange={add} />
+		{done !== null ? `Adding ${done}%` : raw ? (any ? 'Add another take' : 'Add your video') : any ? 'Add another' : 'Add the finished video or pictures'}
+		<input class="visually-hidden" type="file" multiple accept={raw ? 'video/mp4,video/quicktime' : 'video/mp4,video/quicktime,image/jpeg,image/png'} disabled={done !== null} onchange={add} />
 	</label>
+	{#if raw && !any}<p class="small muted">Film with the Camera app. For full quality, share the video from Photos, tap Save to Files, and pick it from Files here. Straight from Photos, Safari can send a smaller copy.</p>{/if}
+	{#if done !== null}<p class="small muted">Keep Pokedex open until it is in.</p>{/if}
 	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 </div>
 
@@ -73,5 +53,6 @@
 	.add { margin-top: 16px; text-align: center; }
 	.add label { position: relative; font-variant-numeric: tabular-nums; cursor: pointer; }
 	.add label:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+	.small { margin-top: 12px; }
 	.is-busy { opacity: 0.6; }
 </style>

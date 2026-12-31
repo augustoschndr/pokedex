@@ -3,10 +3,11 @@ import { figmaUrl, readFigmaLink } from '$lib/figma';
 import { updateFromFigma } from '$lib/server/figma';
 import { finishUpload, mediaFile, removeMedia } from '$lib/server/media';
 import { listNotes } from '$lib/server/notes';
-import { changeMedia, dropDish, editPiece, freeDay, getPiece, inBank, isDish, keepsPosted, makeStills, serveDish, unpostPiece } from '$lib/server/pieces';
+import { addTake, changeMedia, dishOf, dropDish, editPiece, endTake, freeDay, getPiece, inBank, isDish, keepsPosted, makeStills, serveDish, stageOf, unpostPiece } from '$lib/server/pieces';
 import { isLocked, lastAccounts, postedByHand, publishViews, startPublish, unschedule } from '$lib/server/publish';
 import { accounts, accountView, configured, figmaAccount } from '$lib/server/social';
 import { formatInZone, nowMs, zonedEpoch } from '$lib/server/time';
+import { wakeClaude } from '$lib/server/wake';
 import { byHand, TARGETS } from '$lib/social';
 import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,7 +17,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 	const piece = getPiece(locals.user.id, params.id);
 	if (!piece) error(404, 'Not found');
 	return {
-		dish: isDish(piece.id) ? { waiting: inBank(piece), free: freeDay(locals.user.id) } : null,
+		dish: isDish(piece.id) ? { ...dishOf(locals.user.id, piece.id), stage: stageOf(piece, dishOf(locals.user.id, piece.id)), waiting: inBank(piece), free: freeDay(locals.user.id) } : null,
 		keepsPosted: keepsPosted(locals.user.id, piece.id),
 		outs: publishViews(locals.user.id, piece.id),
 		accounts: accounts(locals.user.id).filter((a) => !byHand(a.platform)).map(accountView),
@@ -88,6 +89,24 @@ export const actions: Actions = {
 		}
 		if (name) removeMedia(name);
 		return fail(400, { message: 'That file was not added. Try once more.' });
+	},
+	take: async ({ locals, params, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
+		const form = await request.formData();
+		const name = finishUpload(String(form.get('upload')), String(form.get('ext')), Number(form.get('size')), 'raw');
+		if (name && addTake(locals.user.id, params.id, name)) {
+			wakeClaude();
+			return { ok: true };
+		}
+		if (name) removeMedia(name);
+		return fail(400, { message: 'That video was not added. Try once more.' });
+	},
+	endTake: async ({ locals, params, request }) => {
+		if (!locals.user) error(401, 'Unauthorized');
+		if (isLocked(locals.user.id, params.id)) return fail(409, { message: BUSY });
+		const form = await request.formData();
+		return endTake(locals.user.id, params.id, String(form.get('name')), form.get('use') === '1') ? { ok: true } : fail(400, { message: 'That video stays' });
 	},
 	detach: async ({ locals, params, request }) => {
 		if (!locals.user) error(401, 'Unauthorized');

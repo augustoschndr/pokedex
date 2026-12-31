@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { addDays, isIsoDate, isoDateInZone } from '$lib/calendar';
 import { POST_XP } from '$lib/learn/course';
 import { figmaUrl, readFigmaLink, type FigmaSpot } from '$lib/figma';
-import { isVideo, isYours, mediaIndex, ownTarget, TARGET_NAME, type Target } from '$lib/social';
-import { db } from './db';
+import { hasCaption, isVideo, isYours, mediaIndex, ownTarget, TARGET_NAME, type Target } from '$lib/social';
+import { db, HALF_OUT } from './db';
+import type { IngestPayload } from './schema';
 import { timeZone } from './env';
 import { mediaLocked } from './publish';
 import { formatInZone, nowIso, nowMs } from './time';
-import { mediaFile, mediaType, removeMedia, saveMedia } from './media';
+import { mediaFile, mediaType, rawToOwn, removeMedia, saveMedia } from './media';
 
 /** One post of a thread, with the files that go on it. */
 export type PiecePost = { label?: string; text: string; media: string[] };
@@ -82,24 +83,103 @@ function opening(text: string, most: number): string {
 	return first.length > most ? `${first.slice(0, most - 1).trimEnd()}…` : first;
 }
 
-/** One you make yourself. A video gets its script and a caption, X only its text. It counts as edited from the start, so a brief never rewords it. */
-export function addDish(userId: string, text: string, target: Target, title = opening(text, 80)): string {
+/** What a post of yours carries on its way: the raw idea, Claude's plan to film it, and your footage. */
+export type Dish = { idea: { text: string; audio: string[] } | null; film: { place: string; action: string; camera?: string } | null; /** Claude wrote its words. */ cooked: boolean; takes: string[]; /** You filmed something Claude has not edited yet. */ fresh: boolean };
+export type Stage = 'idea' | 'film' | 'edit' | 'ready';
+
+const readDish = (json: string | null): Dish => ({ idea: null, film: null, cooked: false, takes: [], fresh: false, ...(json ? (JSON.parse(json) as Partial<Dish>) : {}) });
+export const dishOf = (userId: string, id: string): Dish => readDish((db().prepare('SELECT dish_json FROM piece WHERE user_id = ? AND id = ?').pluck().get(userId, id) as string | null | undefined) ?? null);
+const saveDish = (userId: string, id: string, dish: Dish) => void db().prepare('UPDATE piece SET dish_json = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(dish), nowIso(), userId, id);
+
+/** Whose turn it is: Claude writes (idea), you film, Claude edits, then it can go out. Words you changed yourself count as written. */
+export function stageOf(piece: PieceView, dish: Dish): Stage {
+	const written = dish.cooked || piece.edited;
+	if (ownTarget(piece.channel) === 'x') return written ? 'ready' : 'idea';
+	const files = piece.posts.flatMap((p) => p.media).filter(isYours);
+	// A new take after a cut asks for a new cut; a video you picked yourself stands.
+	if (files.length && !(dish.fresh && files.every((name) => name.startsWith('cut-')))) return 'ready';
+	return dish.takes.length ? 'edit' : written ? 'film' : 'idea';
+}
+
+/** One you make yourself. A video gets its script and a caption, X only its text. `idea` is one Claude still turns into a script; a quest's own script is left as you wrote it. */
+export function addDish(userId: string, text: string, target: Target, { title, idea }: { title?: string; idea?: Dish['idea'] } = {}): string {
 	const words = text.trim();
 	// One quest writes its caption too, under this heading.
 	const [script, caption] = words.split('\n\nCAPTION:\n');
 	const posts: PiecePost[] = target === 'x' ? [{ text: words, media: [] }] : [{ label: 'Script', text: script, media: [] }, { label: 'Caption', text: caption?.trim() || opening(script, 200), media: [] }];
 	const id = `dish-${randomUUID()}`;
 	db()
-		.prepare('INSERT INTO piece (user_id, id, title, channel, posts_json, edited_epoch, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-		.run(userId, id, title, TARGET_NAME[target], JSON.stringify(posts), nowMs(), nowIso());
+		.prepare('INSERT INTO piece (user_id, id, title, channel, posts_json, edited_epoch, dish_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+		.run(userId, id, title ?? (opening(text, 80) || 'Spoken idea'), TARGET_NAME[target], JSON.stringify(posts), idea ? null : nowMs(), idea ? JSON.stringify({ idea }) : null, nowIso());
 	return id;
 }
 
-export function listDishes(userId: string) {
-	const back = new Set(db().prepare('SELECT id FROM piece WHERE user_id = ? AND kept_back = 1').pluck().all(userId));
+/** Yours that wait in the Bank. */
+export const listDishes = (userId: string) => openDishes(userId).filter((dish) => dish.waiting);
+
+/** Every one of yours that is not out yet, also the ones that have a day and still miss their script or their cut. */
+export function openDishes(userId: string) {
+	const more = new Map((db().prepare("SELECT id, dish_json, kept_back FROM piece WHERE user_id = ? AND id LIKE 'dish-%'").all(userId) as { id: string; dish_json: string | null; kept_back: number }[]).map((row) => [row.id, row]));
 	return listPieces(userId)
-		.filter(inBank)
-		.map((piece) => ({ id: piece.id, title: piece.title, channel: piece.channel, posts: piece.posts, kept_back: back.has(piece.id), thumb: stillOf(piece, 'thumb'), ready: ownTarget(piece.channel) === 'x' || piece.posts.some((p) => p.media.some(isYours)) }));
+		.filter((piece) => isDish(piece.id) && !piece.posted_day && !piece.goes_at)
+		.map((piece) => {
+			const { dish_json, kept_back } = more.get(piece.id)!;
+			const dish = readDish(dish_json);
+			const stage = stageOf(piece, dish);
+			return { id: piece.id, title: piece.title, channel: piece.channel, posts: piece.posts, post_on: piece.post_on, edited: piece.edited, ...dish, stage, waiting: inBank(piece), kept_back: kept_back === 1, thumb: stillOf(piece, 'thumb'), ready: stage === 'ready' };
+		});
+}
+
+/** Your footage, for Claude to edit. */
+export function addTake(userId: string, id: string, name: string): boolean {
+	const piece = getPiece(userId, id);
+	const dish = dishOf(userId, id);
+	if (!piece || !isDish(id) || piece.posted_day || dish.takes.length >= 10) return false;
+	saveDish(userId, id, { ...dish, takes: [...dish.takes, name], fresh: true });
+	return true;
+}
+
+/** Takes footage away, or puts it on the post as it is. False when it is not there, or too big to post. */
+export function endTake(userId: string, id: string, name: string, use: boolean): boolean {
+	const piece = getPiece(userId, id);
+	const dish = dishOf(userId, id);
+	if (!piece || piece.posted_day || !dish.takes.includes(name) || (use && piece.posts.flatMap((p) => p.media).length >= 10)) return false;
+	const own = use ? rawToOwn(name) : null;
+	if (use && !own) return false;
+	if (own) {
+		// Your pick takes the place of Claude's cut.
+		for (const cut of piece.posts.flatMap((p) => p.media).filter((file) => file.startsWith('cut-'))) changeMedia(userId, id, cut, false);
+		changeMedia(userId, id, own, true);
+	} else removeMedia(name);
+	const takes = dish.takes.filter((take) => take !== name);
+	saveDish(userId, id, { ...dish, takes, fresh: dish.fresh && takes.length > 0 });
+	return true;
+}
+
+/** Claude's part of your posts: the script and caption, where and how to film it, what a recording says, and the edited video. Returns the ones where something did not land, because you changed the words or picked the video yourself, or it is on its way out. */
+export function cookDishes(userId: string, items: IngestPayload['cook'] = []): string[] {
+	const out = db().prepare(`SELECT 1 FROM publish WHERE user_id = ? AND piece_id = ? AND ${HALF_OUT}`);
+	return items.filter((item) => {
+		const piece = getPiece(userId, item.id);
+		if (!piece || !isDish(item.id) || piece.posted_day || out.get(userId, item.id)) return true;
+		const dish = dishOf(userId, item.id);
+		const labels = item.posts?.some((p) => p.label);
+		const fits = item.posts && (ownTarget(piece.channel) === 'x' ? !labels : labels && hasCaption(item.posts.map((p) => ({ ...p, media: [] }))));
+		const words = fits && (!piece.edited || item.replace_edit) ? item.posts! : null;
+		let posts: PiecePost[] = piece.posts;
+		if (words) {
+			posts = words.map((post) => ({ ...post, media: [] }));
+			posts[mediaIndex(posts)].media = piece.posts.flatMap((p) => p.media);
+		}
+		const files = posts.flatMap((p) => p.media);
+		const video = item.video && mediaFile(item.video) && files.every((name) => name.startsWith('cut-')) ? item.video : null;
+		if (video) posts = posts.map((post, i) => ({ ...post, media: i === mediaIndex(posts) ? [video] : [] }));
+		db().prepare('UPDATE piece SET title = ?, posts_json = ?, edited_epoch = CASE WHEN ? THEN NULL ELSE edited_epoch END, updated_at = ? WHERE user_id = ? AND id = ?').run((words && item.title) || piece.title, JSON.stringify(posts), words ? 1 : 0, nowIso(), userId, item.id);
+		const idea = dish.idea ?? { text: '', audio: [] };
+		saveDish(userId, item.id, { ...dish, fresh: dish.fresh && !video, film: item.film ?? dish.film, cooked: dish.cooked || words !== null, idea: item.heard && !idea.text ? { ...idea, text: item.heard } : dish.idea });
+		if (video) for (const name of files) if (name !== video) dropFile(userId, name);
+		return Boolean((item.posts && !words) || (item.video && !video));
+	}).map((item) => item.id);
 }
 
 /** The first day from today that has no post yet. */
@@ -124,11 +204,13 @@ export function serveDish(userId: string, id: string, day: string | null): boole
 export function dropDish(userId: string, id: string): boolean {
 	const piece = getPiece(userId, id);
 	if (!piece || !isDish(id) || piece.posted_day) return false;
+	const { takes, idea } = dishOf(userId, id);
 	db().prepare('DELETE FROM piece WHERE user_id = ? AND id = ?').run(userId, id);
 	db().prepare('DELETE FROM publish WHERE user_id = ? AND piece_id = ?').run(userId, id);
 	// What you two said stays, without a link to a page that is gone.
 	db().prepare("UPDATE note SET about_kind = NULL, about_id = NULL WHERE user_id = ? AND about_kind = 'piece' AND about_id = ?").run(userId, id);
 	for (const name of piece.posts.flatMap((p) => p.media)) dropFile(userId, name);
+	for (const name of [...takes, ...(idea?.audio ?? [])]) removeMedia(name);
 	return true;
 }
 
@@ -156,7 +238,7 @@ export function editPiece(userId: string, id: string, texts: string[]): PieceVie
 	return getPiece(userId, id);
 }
 
-const OWN_FILE = /^(own|fig)-[\w-]+\.\w+$/;
+const OWN_FILE = /^(own|fig|cut)-[\w-]+\.\w+$/;
 
 /** Deletes a file you took off, unless another piece or a post that is going out still has it. */
 function dropFile(userId: string, name: string): void {
@@ -164,14 +246,14 @@ function dropFile(userId: string, name: string): void {
 	if (OWN_FILE.test(name) && !used) for (const file of [name, stillName(name, 'thumb'), stillName(name, 'cover')]) removeMedia(file);
 }
 
-/** Adds or takes away a finished video or picture. Counts as your edit, so a later brief leaves the piece alone. */
+/** Adds or takes away a finished video or picture. Counts as your edit, so a later brief leaves the piece alone; on one of your own the words stay open for Claude. */
 export function changeMedia(userId: string, id: string, name: string, add: boolean): boolean {
 	const piece = getPiece(userId, id);
 	if (!piece || piece.posted_day || !OWN_FILE.test(name)) return false;
 	const target = mediaIndex(piece.posts);
 	if (add ? piece.posts.flatMap((p) => p.media).length >= 10 : !piece.posts.some((p) => p.media.includes(name))) return false;
 	const posts = piece.posts.map((post, i) => ({ ...post, media: add ? (i === target ? [...post.media, name] : post.media) : post.media.filter((m) => m !== name) }));
-	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), nowMs(), nowIso(), userId, id);
+	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), isDish(id) && !piece.edited ? null : nowMs(), nowIso(), userId, id);
 	if (!add) dropFile(userId, name);
 	return true;
 }

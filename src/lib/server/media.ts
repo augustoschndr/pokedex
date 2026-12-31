@@ -5,7 +5,9 @@ import { randomId, safeEqual, signBody } from './crypto';
 import { nowMs } from './time';
 import { MEDIA_NAME } from './schema';
 
-const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime' };
+const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', mp4: 'video/mp4', mov: 'video/quicktime', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm' };
+/** A spoken idea. It never goes on a post, so it is not one of the MEDIA_NAMEs. */
+const VOICE_NAME = /^voice-[\w-]+\.(m4a|mp3|wav|aac|ogg|opus|webm)$/;
 
 /** Beside the database, so it lives on the same persistent volume. */
 function mediaDir(): string {
@@ -13,7 +15,7 @@ function mediaDir(): string {
 }
 
 export function mediaType(name: string): string | null {
-	return MEDIA_NAME.test(name) ? (TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? null) : null;
+	return MEDIA_NAME.test(name) || VOICE_NAME.test(name) ? (TYPES[name.slice(name.lastIndexOf('.') + 1)] ?? null) : null;
 }
 
 export function mediaFile(name: string): { file: string; size: number; type: string; version: string } | null {
@@ -56,7 +58,16 @@ export function publicMediaOk(name: string, query: URLSearchParams): boolean {
 
 /* A phone video is bigger than one request may be, so it comes in pieces and is joined here. */
 
-export const UPLOAD_MAX = 300 * 1024 * 1024;
+/** Raw footage: a few minutes of 4K. */
+export const UPLOAD_MAX = 4 * 1024 ** 3;
+/** The most Instagram takes, so the most a post's own file may be. */
+export const POST_MAX = 300 * 1024 * 1024;
+/** Other apps share this disk: the last tenth of it stays free. */
+export function diskFull(): boolean {
+	fs.mkdirSync(mediaDir(), { recursive: true });
+	const { bavail, blocks } = fs.statfsSync(mediaDir());
+	return bavail < blocks / 10;
+}
 export const UPLOAD_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const partial = (id: string) => path.join(mediaDir(), `.up-${id}`);
 
@@ -74,10 +85,29 @@ export function addChunk(id: string, offset: number, bytes: Buffer): number {
 	return fs.statSync(partial(id), { throwIfNoEntry: false })?.size ?? 0;
 }
 
+/** The start of its name says what a file is: `own` goes on a post, `raw` is footage to edit, `voice` a spoken idea. */
+const KINDS = { own: { is: /^(image|video)/, most: POST_MAX }, raw: { is: /^video/, most: UPLOAD_MAX }, voice: { is: /^audio/, most: POST_MAX } };
+
 /** The whole file arrived: gives it its name. Null when some of it is missing. */
-export function finishUpload(id: string, ext: string, size: number): string | null {
-	const name = `own-${id}.${ext.toLowerCase()}`;
-	if (!UPLOAD_ID.test(id) || !mediaType(name) || !size || fs.statSync(partial(id), { throwIfNoEntry: false })?.size !== size) return null;
+export function finishUpload(id: string, ext: string, size: number, kind: keyof typeof KINDS = 'own'): string | null {
+	const name = `${kind}-${id}.${ext.toLowerCase()}`;
+	if (!UPLOAD_ID.test(id) || !KINDS[kind].is.test(mediaType(name) ?? '') || !size || size > KINDS[kind].most || fs.statSync(partial(id), { throwIfNoEntry: false })?.size !== size) return null;
 	fs.renameSync(partial(id), path.join(mediaDir(), name));
 	return name;
+}
+
+/** Claude's edited video is over one request too: chunks under the file's own name, named when the last one is in. Returns the size so far. */
+export function addNamedChunk(name: string, offset: number, size: number, bytes: Buffer): number {
+	const have = addChunk(name, offset, bytes);
+	if (have === size) fs.renameSync(partial(name), path.join(mediaDir(), name));
+	return have;
+}
+
+/** Footage you decide to post as it is becomes a post's own file. */
+export function rawToOwn(name: string): string | null {
+	const file = mediaFile(name);
+	if (!name.startsWith('raw-') || !file || file.size > POST_MAX) return null;
+	const own = name.replace(/^raw-/, 'own-');
+	fs.renameSync(file.file, path.join(mediaDir(), own));
+	return own;
 }

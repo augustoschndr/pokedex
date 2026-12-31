@@ -93,7 +93,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// SvelteKit rejects as a cross-site form submission.
 	response.headers.set('referrer-policy', 'same-origin');
 	response.headers.set('x-frame-options', 'DENY');
-	// Camera, microphone, and location stay blocked.
-	response.headers.set('permissions-policy', 'camera=(), microphone=(), geolocation=()');
+	// The microphone is for spoken ideas in the Bank. Camera and location stay blocked.
+	response.headers.set('permissions-policy', 'camera=(), microphone=(self), geolocation=()');
 	return response;
 };

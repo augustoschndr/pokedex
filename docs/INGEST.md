@@ -194,18 +194,43 @@ Read them at the start of every update, change what they ask for, and answer wit
 
 ### The Bank
 
-The Bank (`/learn/bank`) is Augusto's own kitchen: posts they make right now from what they just learned, filmed by themselves. The pieces in a brief are the menu, and the Roadmap is where both are served.
+The Bank (`/learn/bank`) is Augusto's own kitchen: raw ideas they just had, written or spoken, that become a post they film themselves. The pieces in a brief are the menu, and the Roadmap is where both are served. An idea goes back and forth, and Claude has two turns in it:
 
-The same answer has `bank`, every post that waits there without a day (`{ id, title, channel, ready, kept_back, posts }`; `ready` means the video is on it, or it is for X and needs none), and `free_day`, the first day without a post. Each time you read it, look whether one belongs on the Roadmap, and give it a day in the next ingest:
+| `stage` | Whose turn | What happens |
+| --- | --- | --- |
+| `idea` | Claude | Turn it into a script and a caption, with a place and an action to film |
+| `film` | Augusto | They film it when they feel like it. Never push for it |
+| `edit` | Claude | Edit the footage in `takes` and send the finished video |
+| `ready` | Claude or Augusto | Give it a day on the Roadmap. An X post has only `idea` and `ready` |
+
+The same answer has `bank`: what waits there without a day, and any that has a day but still waits for Claude (`{ id, title, channel, stage, ready, kept_back, edited, post_on, idea: { text, audio }, film, takes: [{ name, url }], posts }`), and `free_day`, the first day without a post. The links in `audio` and `takes` work for an hour. Look at it on every read, also when there are no new notes.
+
+**Turn 1, `idea`.** Listen to `audio` first (transcribe in the language spoken) and send the words back in `heard`. Then send the script:
 
 ```json
-{ "serve": [{ "id": "dish-…", "post_on": "2027-01-03" }] }
+{ "cook": [{ "id": "dish-…", "title": "Light first", "heard": "What the recording says",
+  "posts": [{ "label": "Script", "text": "…" }, { "label": "Caption", "text": "…" }],
+  "film": { "place": "By the kitchen window, morning light", "action": "Open the curtain while you say the first line", "camera": "Upright, you on the right third" } }] }
 ```
 
+- Adapt it freely for marketing and reach: a strong first line, one idea, an end that makes people answer or send it on. Keep what they meant and the language they used. Never add a scene, a number or a quote they did not give, and promise no results.
+- `place` and `action` are something they can do today, alone, with a phone. The action helps the idea; it is not decoration.
+- A video needs a `Script` and a `Caption` part. An X post is one or more parts without a label.
+- Words they changed (`edited: true`) stay theirs: `posts` is refused and the id comes back in `kept.cook`, while `film`, `heard` and `video` still land. `replace_edit: true` only when they asked for it in a note.
+
+**Turn 2, `edit`.** Download every take and edit it as the `talking-videos` skill says (repository `visual-identity`): the smallest cuts, clean sound, one grade, and the drawings on the open side like a white board. Check the sound and look at the frames before sending. Upload the video under a new name that starts with `cut-`, in chunks when it is over 8 MB: `PUT /api/v1/media/cut-<name>.mp4?offset=0&size=<all bytes>`, up to 8 MB each, where the answer's `size` is the next `offset`. A 409 after the last chunk means it is in. Upload `thumb-cut-<name>.webp` and `cover-cut-<name>.webp` too. 300 MB is the most Instagram takes. Then send it, in the same ingest as its day:
+
+```json
+{ "cook": [{ "id": "dish-…", "video": "cut-light-first.mp4" }], "serve": [{ "id": "dish-…", "post_on": "2027-01-03" }] }
+```
+
+A new `cut-` takes the place of the last one. When Augusto put a video on the post as it is, that one stays and the id comes back in `kept.cook`. The cut comes from what was really said, so correct the caption when it changed.
+
+**The day, `ready`.**
+
 - `kept_back` means Augusto took it back to the Bank. Leave it there; they serve it themselves.
-- Serve the other `ready` ones, one a day. Something about this week goes on `free_day`; anything else goes where it fits the posts around it. Say in a note about the piece why that day.
-- For one that is not `ready`, send a note about it when you can make it better: a stronger first line, or a caption to copy.
-- Only the day changes. The words are Augusto's, and nothing goes out until they send it or give it a time. A post that has a day already keeps it, and a day that is over is refused; both come back in `kept.serve`. Never send one of these in `pieces`: `replace_edit` would write over Augusto's own words.
+- Serve the others, one a day. Something about this week goes on `free_day`; anything else goes where it fits the posts around it. Say in a note about the piece why that day.
+- Nothing goes out until they send it or give it a time. A post that has a day already keeps it, and a day that is over is refused; both come back in `kept.serve`. Never send one of these in `pieces`: it is refused.
 
 ### Claude's reading
 
