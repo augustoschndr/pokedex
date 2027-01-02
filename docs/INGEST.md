@@ -143,6 +143,10 @@ A piece with several `posts` is a thread. When the parts belong to one post, giv
 
 Every carousel and photo post, on Instagram or X, should be drawn in Figma and carry `"figma"`: a figma.com link to its first slide or its one picture. Augusto then never has to paste one. Augusto then gets the slides with **Update from Figma**, and that counts as an edit. The link stays when you leave it out. It also lands on a posted piece, and on an edited one that has none, but never replaces one there: Augusto may have changed it.
 
+Every video made in HyperFrames should carry `"hyperframes"`: the name of its project folder on the Mac, such as `how-far` (lowercase letters, digits and dashes). It works in `pieces` and in `cook`, and stays when you leave it out. The post then shows **Open in HyperFrames** and **Update from HyperFrames** on the Mac.
+
+Both are links the launcher on the Mac answers (`skills/talking-videos/tools/hyperframes` in `visual-identity`): `pokedex-video://open/<project>` opens the editor, and `pokedex-video://send/<project>?piece=&user=&until=&sig=` exports the video and sends it with `PUT /api/v1/pieces/<piece>/video`. That takes the same `user`, `until` and `sig`, plus `upload` (a new lowercase UUID), `offset` and `size` (all bytes, 300 MB at most), and the body is a chunk of at most 8 MB with the content type `video/mp4`. The answer's `size` is the next `offset`, and `done` is true when the video is on the post. The link is good for a day and for that one post.
+
 `timezone` defaults to `America/Sao_Paulo`. `type` is `daily`, `weekly`, or `ad_hoc`. `for_date` is `YYYY-MM-DD` when present. Status `tone` is `default`, `warning`, `success`, or `info`.
 
 The phone does not treat `date_label` as the current day. It uses the real date in the server timezone. When `for_date` is still in the future, Today is a prep day and counts down to that date. A week shot's plan date is its `date` field when you send one, otherwise the `YYYY-MM-DD` prefix on its id. After a lost day the phone may show a later day. See [Dates and lost days](#dates-and-lost-days). Days with no item stay empty.

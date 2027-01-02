@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { figmaUrl, readFigmaLink } from '$lib/figma';
 import { updateFromFigma } from '$lib/server/figma';
+import { sendLink } from '$lib/server/hyperframes';
 import { finishUpload, mediaFile, removeMedia } from '$lib/server/media';
 import { listNotes } from '$lib/server/notes';
 import { addTake, changeMedia, dishOf, dropDish, editPiece, endTake, freeDay, getPiece, inBank, isDish, keepsPosted, makeStills, serveDish, stageOf, unpostPiece } from '$lib/server/pieces';
@@ -23,6 +24,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 		accounts: accounts(locals.user.id).filter((a) => !byHand(a.platform)).map(accountView),
 		last: lastAccounts(locals.user.id, piece.brand),
 		figma: { on: Boolean(figmaAccount(locals.user.id)), ready: configured('figma'), url: piece.figma && figmaUrl(piece.figma) },
+		hyperframes: piece.hyperframes && { project: piece.hyperframes, send: sendLink(locals.user.id, piece.id, piece.hyperframes) },
 		now: formatInZone(nowMs()).slice(0, 16),
 		// A file that was never uploaded is left out rather than shown broken.
 		piece: { ...piece, posts: piece.posts.map((post) => ({ ...post, media: post.media.filter((name) => mediaFile(name)) })) },

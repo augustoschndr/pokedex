@@ -4,6 +4,8 @@ import { z } from 'zod';
 
 /** A flat file name with a known type: no slashes, so it can never leave the media folder. */
 export const MEDIA_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(png|jpe?g|webp|mp4|mov)$/;
+/** The folder of a HyperFrames project on your Mac. */
+export const PROJECT = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 const id = z
 	.string()
@@ -274,6 +276,7 @@ export const ingestSchema = z.object({
 				note: text.optional(),
 				format: id.optional(),
 				figma: z.string().max(500).refine((link) => readFigmaLink(link), 'use a figma.com link to a slide').optional(),
+				hyperframes: z.string().regex(PROJECT).optional(),
 				posts: z
 					.array(z.object({ label: z.string().trim().min(1).max(40).optional(), text: z.string().min(1).max(4000), media: z.array(z.string().regex(MEDIA_NAME)).max(10).default([]) }))
 					.min(1)
@@ -292,6 +295,7 @@ export const ingestSchema = z.object({
 				posts: z.array(z.object({ label: z.string().trim().min(1).max(40).optional(), text: z.string().trim().min(1).max(25_000) })).min(1).max(12).optional(),
 				film: z.object({ place: z.string().trim().min(1).max(400), action: z.string().trim().min(1).max(600), camera: z.string().trim().min(1).max(400).optional() }).optional(),
 				heard: z.string().trim().min(1).max(20_000).optional(),
+				hyperframes: z.string().regex(PROJECT).optional(),
 				video: z.string().regex(/^cut-[\w-]+\.(mp4|mov)$/).optional(),
 				from: z.array(z.string().regex(/^raw-[\w-]+\.(mp4|mov)$/)).max(20).optional(),
 				replace_edit: z.boolean().optional()

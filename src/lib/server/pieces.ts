@@ -24,6 +24,8 @@ export type PieceView = {
 	note: string | null;
 	/** Where its slides are drawn. */
 	figma: FigmaSpot | null;
+	/** The HyperFrames project on your Mac that its video is made in. */
+	hyperframes: string | null;
 	/** Which structure in Learn it copies, by format id. */
 	format: string | null;
 	posts: PiecePost[];
@@ -39,7 +41,7 @@ type Row = Omit<PieceView, 'posts' | 'edited' | 'goes_at' | 'reminds' | 'figma'>
 
 const view = ({ posts_json, edited_epoch, at, hand, figma, ...row }: Row): PieceView => ({ ...row, figma: figma ? readFigmaLink(figma) : null, goes_at: at ? formatInZone(at).slice(0, 16) : null, reminds: hand === 1, posts: JSON.parse(posts_json) as PiecePost[], edited: edited_epoch !== null });
 const COLUMNS =
-	"id, title, brand, channel, part, post_on, note, format, figma, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at, (SELECT account_id = '' FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled' ORDER BY at, account_id DESC LIMIT 1) AS hand";
+	"id, title, brand, channel, part, post_on, note, format, figma, hyperframes, posts_json, posted_day, edited_epoch, (SELECT MIN(at) FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled') AS at, (SELECT account_id = '' FROM publish WHERE user_id = piece.user_id AND piece_id = piece.id AND status = 'scheduled' ORDER BY at, account_id DESC LIMIT 1) AS hand";
 
 /** Everything Claude wrote for you to post, in the order it goes out. */
 export function listPieces(userId: string): PieceView[] {
@@ -177,7 +179,7 @@ export function cookDishes(userId: string, items: IngestPayload['cook'] = []): s
 		// Without the takes it came from, footage that arrived meanwhile would count as cut.
 		const video = item.video && (item.from || !dish.takes.length) && mediaFile(item.video) && files.every((name) => name.startsWith('cut-')) ? item.video : null;
 		if (video) posts = posts.map((post, i) => ({ ...post, media: i === mediaIndex(posts) ? [video] : [] }));
-		db().prepare('UPDATE piece SET title = ?, posts_json = ?, edited_epoch = CASE WHEN ? THEN NULL ELSE edited_epoch END, updated_at = ? WHERE user_id = ? AND id = ?').run((words && item.title) || piece.title, JSON.stringify(posts), words ? 1 : 0, nowIso(), userId, item.id);
+		db().prepare('UPDATE piece SET title = ?, posts_json = ?, hyperframes = COALESCE(?, hyperframes), edited_epoch = CASE WHEN ? THEN NULL ELSE edited_epoch END, updated_at = ? WHERE user_id = ? AND id = ?').run((words && item.title) || piece.title, JSON.stringify(posts), item.hyperframes ?? null, words ? 1 : 0, nowIso(), userId, item.id);
 		saveDish(userId, item.id, { ...dish, done: video ? [...new Set([...dish.done, ...(item.from ?? [])])] : dish.done, film: item.film ?? dish.film, cooked: dish.cooked || words !== null, heard: item.heard ?? dish.heard });
 		if (video) for (const name of files) if (name !== video) dropFile(userId, name);
 		return Boolean((item.posts && !words) || (item.video && !video));
@@ -267,6 +269,27 @@ export function changeMedia(userId: string, id: string, name: string, add: boole
 		const dish = dishOf(userId, id);
 		saveDish(userId, id, { ...dish, takes: [...dish.takes, footage] });
 	} else dropFile(userId, name);
+	return true;
+}
+
+/** The video from HyperFrames takes the slot of the last one it sent, else of your own, else of the brief's. Counts as your edit, and your footage counts as cut. */
+export function setVideo(userId: string, id: string, name: string): boolean {
+	const piece = getPiece(userId, id);
+	if (!piece || piece.posted_day || !OWN_FILE.test(name)) return false;
+	const target = mediaIndex(piece.posts);
+	const videos = piece.posts[target].media.filter(isVideo);
+	const old = videos.find((file) => file.startsWith('cut-')) ?? videos.find(isYours) ?? videos[0];
+	if (!old && piece.posts.flatMap((p) => p.media).length >= 10) return false;
+	const posts = piece.posts.map((post, i) => (i !== target ? post : { ...post, media: old ? post.media.map((file) => (file === old ? name : file)) : [...post.media, name] }));
+	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), isDish(id) && !piece.edited ? null : nowMs(), nowIso(), userId, id);
+	if (isDish(id)) {
+		const dish = dishOf(userId, id);
+		const footage = old?.startsWith('own-') && ownTarget(piece.channel) !== 'x' && !mediaLocked(old) ? ownToRaw(old) : null;
+		const takes = footage ? [...dish.takes, footage] : dish.takes;
+		saveDish(userId, id, { ...dish, takes, done: [...new Set([...dish.done, ...takes])] });
+	}
+	// shortcut: a video you added yourself stays on the disk, it may be the only copy; clean those up if the disk fills.
+	if (old?.startsWith('cut-')) dropFile(userId, old);
 	return true;
 }
 
