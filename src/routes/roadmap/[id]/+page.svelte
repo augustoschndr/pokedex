@@ -5,6 +5,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { formatShort, whenOf } from '$lib/calendar';
 	import FromFigma from '$lib/components/FromFigma.svelte';
+	import FromHyperFrames from '$lib/components/FromHyperFrames.svelte';
 	import DishPlan from '$lib/components/DishPlan.svelte';
 	import AddMedia from '$lib/components/AddMedia.svelte';
 	import NextUp from '$lib/components/NextUp.svelte';
@@ -213,6 +214,7 @@
 				{#if own === 'instagram'}<AddMedia first={false} any={filmed} />{/if}
 			{/if}
 		{:else if plan && (plan.platform === 'instagram' || byHand(plan.platform) || data.dish) && !piece.posted_day && !locked}<AddMedia first={plan.needsMedia} any={filmed} />{/if}
+		{#if data.hyperframes}<FromHyperFrames {...data.hyperframes} video={piece.posts.flatMap((p) => p.media.filter(isVideo)).join()} fixed={locked || piece.posted_day !== null} />{/if}
 		{#if pictures}<FromFigma {...data.figma} fixed={locked || piece.posted_day !== null} />{/if}
 		{#if data.dish && !piece.posted_day && !locked}
 			<form class="card day" method="POST" action="?/serve" use:enhance={keepForm((end) => (error = end === 'offline' ? OFFLINE : end === 'refused' ? 'Pick today or a later day.' : ''))}>

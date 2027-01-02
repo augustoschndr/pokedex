@@ -507,6 +507,35 @@ try {
 	assert.equal((await act('/roadmap/s7?/posted', { platform: 'instagram' })).type, 'success');
 	assert.deepEqual([row('s7').status, ig.posts.length], ['sent', igCount]);
 
+	// A video from HyperFrames: the Mac sends it with the link on the page, in chunks, in place of the old one
+	await ingest([{ ...piece('film', 'Instagram', [{ label: 'Script', text: 'Say this', media: ['v.mp4'] }, { label: 'Caption', text: 'A film', media: ['a.png', 'v.mp4'] }]), hyperframes: 'how-far' }]);
+	const filmPage = (await (await get('/roadmap/film')).text()).replaceAll('&amp;', '&');
+	assert.ok(filmPage.includes('pokedex-video://open/how-far'));
+	const key = new URL(/pokedex-video:\/\/send\/how-far\?[^"]+/.exec(filmPage)[0]).searchParams;
+	const filmOf = () => JSON.parse(store.prepare("SELECT posts_json FROM piece WHERE id = 'film'").get().posts_json).map((p) => p.media);
+	const sendFilm = (upload, offset, bytes, size, change = {}, id = 'film') =>
+		fetch(`${origin}/api/v1/pieces/${id}/video?${new URLSearchParams({ user: key.get('user'), until: key.get('until'), sig: key.get('sig'), upload, offset, size, ...change })}`, { method: 'PUT', headers: { 'content-type': 'video/mp4' }, body: bytes }).then(async (r) => [r.status, await r.json()]);
+	const half = Buffer.alloc(6 * 1024 * 1024, 5);
+	const all = 2 * half.length;
+	const cutA = crypto.randomUUID();
+	assert.equal((await sendFilm(cutA, 0, half, all, { sig: 'x' }))[0], 401);
+	assert.equal((await sendFilm(cutA, 0, half, all, { until: Number(key.get('until')) + 1 }))[0], 401, 'the time is signed');
+	assert.equal((await sendFilm(cutA, 0, half, all, {}, 'r1'))[0], 401, 'good for one post only');
+	assert.equal((await sendFilm('../x', 0, half, all))[0], 400);
+	assert.equal((await sendFilm(cutA, 0, half, 301 * 1024 * 1024))[0], 413);
+	assert.deepEqual(await sendFilm(cutA, 0, half, all), [200, { ok: true, size: half.length, done: false }]);
+	assert.deepEqual(filmOf()[1], ['a.png', 'v.mp4'], 'half a video changes nothing');
+	assert.equal((await sendFilm(cutA, half.length, half, all))[1].done, true);
+	assert.deepEqual(filmOf(), [['v.mp4'], ['a.png', `cut-${cutA}.mp4`]], 'the script keeps its example');
+	assert.equal((await sendFilm(cutA, half.length, half, all))[1].done, true, 'a lost answer can be asked again');
+	const cutB = crypto.randomUUID();
+	assert.equal((await sendFilm(cutB, 0, half, half.length))[1].done, true);
+	assert.deepEqual(filmOf()[1], ['a.png', `cut-${cutB}.mp4`]);
+	assert.equal((await get(`/api/v1/media/cut-${cutA}.mp4`)).status, 404, 'the old one is gone');
+	assert.equal((await order('film', [['instagram', '9']], tomorrow)).type, 'success');
+	assert.equal((await sendFilm(crypto.randomUUID(), 0, half, half.length))[0], 409, 'what waits for its time stays');
+	assert.ok(!(await (await get('/roadmap/film')).text()).includes('Update from HyperFrames'));
+
 	// Slides from Figma: asked for again after a change, in place of the old ones, and never on a post that waits
 	const link = 'https://www.figma.com/design/FILEFILEFILE/x?node-id=1-2';
 	await ingest([{ ...piece('fig', 'Instagram', [{ label: 'Caption', text: 'Slides', media: ['a.png'] }, { label: 'Slide 2', text: 'x', media: ['a.png'] }]), figma: link }]);

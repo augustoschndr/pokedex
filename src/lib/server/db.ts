@@ -475,6 +475,7 @@ export function db(): Database.Database {
 		}
 		splitPublish(database);
 		ensureColumn(database, 'piece', 'figma', 'figma TEXT');
+		ensureColumn(database, 'piece', 'hyperframes', 'hyperframes TEXT');
 		ensureColumn(database, 'piece', 'dish_json', 'dish_json TEXT');
 		ensureColumn(database, 'piece', 'kept_back', 'kept_back INTEGER NOT NULL DEFAULT 0');
 		ensureColumn(database, 'todo', 'status_epoch', 'status_epoch INTEGER');
@@ -1030,6 +1031,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 			// The format names a structure, not your words, so it lands on edited and posted pieces too. Left out, it stays.
 			const shape = db().prepare('UPDATE piece SET format = ? WHERE user_id = ? AND id = ?');
 			const drawn = db().prepare('UPDATE piece SET figma = ? WHERE user_id = ? AND id = ? AND (figma IS NULL OR edited_epoch IS NULL)');
+			const cut = db().prepare('UPDATE piece SET hyperframes = ? WHERE user_id = ? AND id = ?');
 			payload.pieces.forEach((item, index) => {
 				// One of your own, also one you threw away, never comes from a brief.
 				if (item.id.startsWith('dish-')) return;
@@ -1048,6 +1050,7 @@ export function applyIngest(userId: string, payload: IngestPayload): string {
 					now,
 					item.replace_edit ? 1 : 0
 				);
+				if (item.hyperframes) cut.run(item.hyperframes, userId, item.id);
 				if (item.figma) drawn.run(item.figma, userId, item.id);
 				if (item.format) shape.run(item.format, userId, item.id);
 			});
