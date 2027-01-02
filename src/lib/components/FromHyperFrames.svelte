@@ -9,25 +9,53 @@
 	let mac = $state(true);
 	onMount(() => (mac = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints));
 
+	const open = $derived(`pokedex-video://open/${project}`);
+
+	let copied = $state('');
+	let error = $state('');
+	/** Elsewhere the same links are copied, to paste into the browser on the Mac. */
+	async function copy(link: string) {
+		copied = error = '';
+		try {
+			await navigator.clipboard.writeText(link);
+			copied = link === open ? 'open' : 'send';
+			if (link === send) before = video;
+		} catch {
+			error = 'The browser blocked the copy. Try again.';
+		}
+	}
+
+	/** Without signal, loading the page's data again would reload the page and lose what you are typing. So it asks for a sign of life first. */
+	async function look() {
+		if (!document.hidden && (await fetch('/api/health').then((r) => r.ok, () => false))) await invalidateAll();
+	}
+
 	let before = $state<string | null>(null);
 	/** Every export arrives as a new `cut-` file. */
 	const arrived = $derived(before !== null && video.split(',').some((name) => name.startsWith('cut-') && !before!.split(',').includes(name)));
 	const waiting = $derived(before !== null && !arrived && !fixed);
 	$effect(() => {
 		if (!waiting) return;
-		const timer = setInterval(() => void invalidateAll(), 10_000);
+		const timer = setInterval(() => void look(), 10_000);
 		return () => clearInterval(timer);
 	});
 </script>
 
+<!-- The link to update is good for a day, and an iPad can keep this page open for longer. -->
+<svelte:document onvisibilitychange={() => void look()} />
+
 <div class="frames">
-	{#if !mac}<p class="small muted">Made in HyperFrames. Open this post on your Mac to change the video.</p>
+	{#if !mac}
+		<button class="pill secondary" type="button" onclick={() => copy(open)}>{copied === 'open' ? 'Copied' : 'Copy link to edit'}</button>
+		{#if !fixed}<div><button class="text-btn" type="button" onclick={() => copy(send)}>{copied === 'send' ? 'Copied' : 'Copy link to update'}</button></div>{/if}
+		<p class="small muted">Made in HyperFrames. Paste the link into the browser on your Mac.</p>
 	{:else}
 		{#if !fixed}<a class="pill secondary" href={send} onclick={() => (before = video)}>Update from HyperFrames</a>{/if}
-		<div><a class="text-btn" href="pokedex-video://open/{project}">Open in HyperFrames</a></div>
+		<div><a class="text-btn" href={open}>Open in HyperFrames</a></div>
 	{/if}
 	<div role="status">
-		{#if waiting}<p class="meta">Say yes if your browser asks. Your Mac then exports the video, which takes a few minutes, and it takes the place of the one here. You can close this page.</p>
+		{#if error}<p class="meta">{error}</p>
+		{:else if waiting && (mac || copied === 'send')}<p class="meta">{mac ? 'Say yes if your browser asks.' : 'Paste it on your Mac and say yes if the browser asks.'} Your Mac then exports the video, which takes a few minutes, and it takes the place of the one here. You can close this page.</p>
 		{:else if arrived}<p class="meta">The new video is in. Look at it once before you post.</p>{/if}
 	</div>
 </div>
