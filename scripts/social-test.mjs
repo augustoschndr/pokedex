@@ -507,8 +507,9 @@ try {
 	assert.equal((await act('/roadmap/s7?/posted', { platform: 'instagram' })).type, 'success');
 	assert.deepEqual([row('s7').status, ig.posts.length], ['sent', igCount]);
 
+	{
 	// A video from HyperFrames: the Mac sends it with the link on the page, in chunks, in place of the old one
-	await ingest([{ ...piece('film', 'Instagram', [{ label: 'Script', text: 'Say this', media: ['v.mp4'] }, { label: 'Caption', text: 'A film', media: ['a.png', 'v.mp4'] }]), hyperframes: 'how-far' }]);
+	await ingest([{ ...piece('film', 'Instagram', [{ label: 'Script', text: 'Say this', media: ['v.mp4'] }, { label: 'Caption', text: 'A film', media: ['v.mp4', 'a.png'] }]), hyperframes: 'how-far' }]);
 	const filmPage = (await (await get('/roadmap/film')).text()).replaceAll('&amp;', '&');
 	assert.ok(filmPage.includes('pokedex-video://open/how-far'));
 	const key = new URL(/pokedex-video:\/\/send\/how-far\?[^"]+/.exec(filmPage)[0]).searchParams;
@@ -524,17 +525,28 @@ try {
 	assert.equal((await sendFilm('../x', 0, half, all))[0], 400);
 	assert.equal((await sendFilm(cutA, 0, half, 301 * 1024 * 1024))[0], 413);
 	assert.deepEqual(await sendFilm(cutA, 0, half, all), [200, { ok: true, size: half.length, done: false }]);
-	assert.deepEqual(filmOf()[1], ['a.png', 'v.mp4'], 'half a video changes nothing');
+	assert.deepEqual(filmOf()[1], ['v.mp4', 'a.png'], 'half a video changes nothing');
 	assert.equal((await sendFilm(cutA, half.length, half, all))[1].done, true);
-	assert.deepEqual(filmOf(), [['v.mp4'], ['a.png', `cut-${cutA}.mp4`]], 'the script keeps its example');
+	assert.deepEqual(filmOf(), [['v.mp4'], [`cut-${cutA}.mp4`, 'a.png']], 'the slides keep their order, the script its example');
 	assert.equal((await sendFilm(cutA, half.length, half, all))[1].done, true, 'a lost answer can be asked again');
 	const cutB = crypto.randomUUID();
 	assert.equal((await sendFilm(cutB, 0, half, half.length))[1].done, true);
-	assert.deepEqual(filmOf()[1], ['a.png', `cut-${cutB}.mp4`]);
+	assert.deepEqual(filmOf()[1], [`cut-${cutB}.mp4`, 'a.png']);
 	assert.equal((await get(`/api/v1/media/cut-${cutA}.mp4`)).status, 404, 'the old one is gone');
+	// One of your own: the footage counts as cut, so it does not go back to Claude, and your own video becomes footage
+	const base = store.prepare("SELECT * FROM piece WHERE id = 'film'").get();
+	const made = crypto.randomUUID();
+	fs.writeFileSync(path.join(path.dirname(dbPath), 'media', `own-${made}.mp4`), half);
+	const dish = { ...base, id: 'dish-film', edited_epoch: null, post_on: null, posts_json: JSON.stringify([{ label: 'Script', text: 'Say', media: [] }, { label: 'Caption', text: 'Mine', media: [`own-${made}.mp4`] }]), dish_json: JSON.stringify({ takes: ['raw-1.mov'] }) };
+	store.prepare(`INSERT INTO piece (${Object.keys(dish)}) VALUES (${Object.keys(dish).map(() => '?')})`).run(Object.values(dish));
+	const dishKey = new URL(/pokedex-video:\/\/send\/how-far\?[^"]+/.exec((await (await get('/roadmap/dish-film')).text()).replaceAll('&amp;', '&'))[0]).searchParams;
+	assert.equal((await sendFilm(crypto.randomUUID(), 0, half, half.length, { sig: dishKey.get('sig'), until: dishKey.get('until') }, 'dish-film'))[1].done, true);
+	const after = JSON.parse(store.prepare("SELECT dish_json FROM piece WHERE id = 'dish-film'").get().dish_json);
+	assert.deepEqual([after.takes, after.done], [['raw-1.mov', `raw-${made}.mp4`], ['raw-1.mov', `raw-${made}.mp4`]]);
 	assert.equal((await order('film', [['instagram', '9']], tomorrow)).type, 'success');
 	assert.equal((await sendFilm(crypto.randomUUID(), 0, half, half.length))[0], 409, 'what waits for its time stays');
 	assert.ok(!(await (await get('/roadmap/film')).text()).includes('Update from HyperFrames'));
+	}
 
 	// Slides from Figma: asked for again after a change, in place of the old ones, and never on a post that waits
 	const link = 'https://www.figma.com/design/FILEFILEFILE/x?node-id=1-2';

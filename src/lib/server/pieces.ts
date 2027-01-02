@@ -272,19 +272,25 @@ export function changeMedia(userId: string, id: string, name: string, add: boole
 	return true;
 }
 
-/** The video from HyperFrames takes the place of the finished one. Counts as your edit; footage you filmed goes back to your footage. */
+/** The video from HyperFrames takes the slot of the last one it sent, else of your own, else of the brief's. Counts as your edit, and your footage counts as cut. */
 export function setVideo(userId: string, id: string, name: string): boolean {
 	const piece = getPiece(userId, id);
-	if (!piece || piece.posted_day) return false;
+	if (!piece || piece.posted_day || !OWN_FILE.test(name)) return false;
 	const target = mediaIndex(piece.posts);
-	const old = piece.posts[target].media.filter(isVideo);
-	return db().transaction(() => {
-		for (const file of old) changeMedia(userId, id, file, false);
-		// One that came with a brief is not taken off above.
-		const posts = getPiece(userId, id)!.posts.map((post, i) => (i === target ? { ...post, media: post.media.filter((file) => !old.includes(file)) } : post));
-		db().prepare('UPDATE piece SET posts_json = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), userId, id);
-		return changeMedia(userId, id, name, true);
-	})();
+	const videos = piece.posts[target].media.filter(isVideo);
+	const old = videos.find((file) => file.startsWith('cut-')) ?? videos.find(isYours) ?? videos[0];
+	if (!old && piece.posts.flatMap((p) => p.media).length >= 10) return false;
+	const posts = piece.posts.map((post, i) => (i !== target ? post : { ...post, media: old ? post.media.map((file) => (file === old ? name : file)) : [...post.media, name] }));
+	db().prepare('UPDATE piece SET posts_json = ?, edited_epoch = ?, updated_at = ? WHERE user_id = ? AND id = ?').run(JSON.stringify(posts), isDish(id) && !piece.edited ? null : nowMs(), nowIso(), userId, id);
+	if (isDish(id)) {
+		const dish = dishOf(userId, id);
+		const footage = old?.startsWith('own-') && ownTarget(piece.channel) !== 'x' && !mediaLocked(old) ? ownToRaw(old) : null;
+		const takes = footage ? [...dish.takes, footage] : dish.takes;
+		saveDish(userId, id, { ...dish, takes, done: [...new Set([...dish.done, ...takes])] });
+	}
+	// shortcut: a video you added yourself stays on the disk, it may be the only copy; clean those up if the disk fills.
+	if (old?.startsWith('cut-')) dropFile(userId, old);
+	return true;
 }
 
 /** New slides from Figma take the place of the finished pictures. Pictures on a script or shot list, and videos, stay. Counts as your edit. Returns what stopped it, or null. */

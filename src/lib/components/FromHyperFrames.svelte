@@ -10,7 +10,9 @@
 	onMount(() => (mac = /Mac/.test(navigator.platform) && !navigator.maxTouchPoints));
 
 	let before = $state<string | null>(null);
-	const waiting = $derived(before !== null && before === video);
+	/** Every export arrives as a new `cut-` file. */
+	const arrived = $derived(before !== null && video.split(',').some((name) => name.startsWith('cut-') && !before!.split(',').includes(name)));
+	const waiting = $derived(before !== null && !arrived && !fixed);
 	$effect(() => {
 		if (!waiting) return;
 		const timer = setInterval(() => void invalidateAll(), 10_000);
@@ -26,7 +28,7 @@
 	{/if}
 	<div role="status">
 		{#if waiting}<p class="meta">Say yes if your browser asks. Your Mac then exports the video, which takes a few minutes, and it takes the place of the one here. You can close this page.</p>
-		{:else if before !== null}<p class="meta">The new video is in. Look at it once before you post.</p>{/if}
+		{:else if arrived}<p class="meta">The new video is in. Look at it once before you post.</p>{/if}
 	</div>
 </div>
 
